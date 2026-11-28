@@ -60,11 +60,12 @@ main {
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .row input {
-  flex: 1;
+  flex: 1 1 260px;
   min-width: 0;
   padding: 12px 14px;
   font: inherit;
@@ -319,4 +320,9 @@ button:focus-visible {
 
 h2 + .passages {
   margin-top: 0;
+}
+
+/* the chip list is a block of its own; the heading after it needs the same room */
+.cited-pages + h2 {
+  margin-top: 28px;
 }
