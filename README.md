@@ -44,6 +44,14 @@ item), so a broken cache cannot quietly re-spend the day's requests. Both modes 
 with no key and no quota at all: `--stub-answer '{"answer":"…","citations":[1]}'` runs a fixed
 deterministic model through the real path (its cache entries are keyed to `stub-v1`).
 
+Web UI (`apps/web`, 2026-11-28): a Next.js App Router page with a thin `/api/ask` proxy route —
+the UI never re-implements retrieval (D4). It renders the answer with its model and prompt
+version, a **Cited pages** list built from `cited_ranks`, and every retrieved passage with doc,
+page, score and whether the answer used it. When `answer_error` is set (no key, provider outage,
+quota) it says so and still shows the retrieved passages, because those are what a grounded
+answer would have come from. The proxy relays FastAPI's status and validation errors unchanged
+and returns a 502 naming the start command when the API is not running.
+
 Chunks record both `word_pieces` (how the window is cut) and `tokens` (exact bge count). Quote
 tokens. No chunk exceeds bge's 512-token limit (`chunks_over_token_ceiling: 0`, checked per chunk),
 but retrieval still sees at most 512 tokens per chunk — see `docs/decisions.md` D9/D11.
@@ -99,6 +107,12 @@ curl -s -X POST 127.0.0.1:8000/ask -H 'content-type: application/json' \
      -d '{"question":"what law governs this agreement?","k":3}'
 ```
 
+```bash
+# 5. Web UI (Next.js App Router). It proxies /api/ask to the FastAPI service, so start the
+#    API first; API_BASE_URL overrides http://127.0.0.1:8000 if the API lives elsewhere.
+cd apps/web && bun install && bun run dev      # http://127.0.0.1:3000
+```
+
 Startup loads bge-small-en-v1.5 (~10 s on CPU) before the port opens, so `retrieval_ms` measures
 the query rather than a one-off model load (observed warm: 305–352 ms including the Neon round
 trip). The model adapter is cached per process, so **restart the API after editing
@@ -132,7 +146,7 @@ target is a one-line wrapper, so run the `uv run python -m ...` command directly
 | `make eval` | full 30-item pass (retrieval + answers), writes `services/eval/runs/<stamp>-full.json` | **done 2026-11-28** — retrieval baseline in `docs/results.md`; answer run partial (quota) |
 | `make eval-oracle` | generation only: the gold page is handed to the model, retrieval bypassed (D16) | **works** — no number yet (free tier 20 req/day) |
 | `make eval-fast` | 10-item subset; fits the free tier's 20 generate requests/day | **works** — a subset, not a second measurement |
-| `make api` / `make web` | FastAPI on :8000 / Next.js on :3000 | `/ask` retrieval + citations **now**, grounded answers when `GEMINI_API_KEY` is set; no web UI yet |
+| `make api` / `make web` | FastAPI on :8000 / Next.js on :3000 | **works** — the UI shows the answer, its cited pages and every retrieved passage, and falls back to citations + `answer_error` when generation is unavailable |
 | `make dev` | both, API killed when the web server exits | Step 3 |
 
 ## Layout
