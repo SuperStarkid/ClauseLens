@@ -52,7 +52,9 @@ quota) it says so and still shows the retrieved passages, because those are what
 answer would have come from. The proxy is a passthrough: it relays FastAPI's status and body
 unchanged, does **not** re-implement validation (FastAPI stays the single source of those rules,
 and the page formats both of its error shapes), and returns a 502 naming the start command when
-the API is not running.
+the API is not running. `apps/web/dev/stub_api.py` is a dependency-free stub of `/ask` that
+serves a fixed grounded response (and an `answer_error` one for questions containing "error"),
+so the answer card can be checked without an API key or generation quota.
 
 Chunks record both `word_pieces` (how the window is cut) and `tokens` (exact bge count). Quote
 tokens. No chunk exceeds bge's 512-token limit (`chunks_over_token_ceiling: 0`, checked per chunk),
@@ -113,6 +115,11 @@ curl -s -X POST 127.0.0.1:8000/ask -H 'content-type: application/json' \
 # 5. Web UI (Next.js App Router). It proxies /api/ask to the FastAPI service, so start the
 #    API first; API_BASE_URL overrides http://127.0.0.1:8000 if the API lives elsewhere.
 cd apps/web && bun install && bun run dev      # http://127.0.0.1:3000
+
+# To see the answer card without spending generation quota, point the same UI at the stub
+# fixture instead (Next runs one dev server per app, so stop the real one first):
+#   uv run python apps/web/dev/stub_api.py                     # http://127.0.0.1:8001
+#   cd apps/web && API_BASE_URL=http://127.0.0.1:8001 bun run dev
 ```
 
 Startup loads bge-small-en-v1.5 (~10 s on CPU) before the port opens, so `retrieval_ms` measures
