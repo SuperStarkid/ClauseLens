@@ -32,3 +32,8 @@ A metric may also be derived from a committed file **without** a new run:
 vs. clause-page recall at each k, per clause, and the items whose contract was found but whose
 page was not. That is how the split in `docs/results.md` was produced from
 `20261128T192629Z-full.json` — the file was not edited, and no retrieval was re-run.
+
+`uv run python -m services.eval.audit_pages --run <file>` goes one level deeper, still offline and
+still without a model call: it re-reads the source PDFs and the stored chunks to check whether a
+page miss is a wrongly derived `expected_page` or a clause that continues over a page break. Its
+verdicts for this run are in `docs/results.md`; the tool is a diagnostic, not a metric (D18).

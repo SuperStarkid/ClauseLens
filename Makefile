@@ -4,7 +4,7 @@
 PY := uv run python
 RUN ?= docs/runs/20261128T192629Z-full.json
 
-.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report dev api web clean
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean
 
 setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
 	uv sync
@@ -41,6 +41,9 @@ eval-fast:        ## 10-item subset; fits the free tier's 20 generate requests/d
 
 report:           ## contract-hit vs clause-page split of a run file: make report RUN=docs/runs/x.json
 	$(PY) -m services.eval.report $(RUN)
+
+audit:            ## offline: is each page miss a wrong derived page or a continuation page?
+	$(PY) -m services.eval.audit_pages --run $(RUN)
 
 api:              ## FastAPI on 127.0.0.1:8000 (retrieval + generation)
 	$(PY) -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000 --reload
