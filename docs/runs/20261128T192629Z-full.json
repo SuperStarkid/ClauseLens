@@ -1,0 +1,2079 @@
+{
+  "tag": "full",
+  "ran_at_utc": "2026-11-28T19:26:29+00:00",
+  "k": 8,
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "retrieval": "dense-only cosine, query instruction prefix, no reranking (D12/D13)",
+  "gold": {
+    "path": "datasets/gold-extractive.jsonl",
+    "count": 30,
+    "sha256": "78995446d50c7e3a1043eb805857ee4b7f8e3f89eebd001445f9537c788693f2",
+    "built_at_utc": "2026-11-28T19:25:57+00:00"
+  },
+  "metric_definitions": {
+    "page_rank": "1-based rank of the first retrieved chunk whose doc_id and page both equal the gold item's; None when no such chunk is in the returned list",
+    "recall@k": "share of gold items whose page_rank is <= k (an item is either in the top k or not)",
+    "mrr@k": "mean of 1/page_rank over all items, counting items not found in the top k as 0",
+    "doc_recall@k": "share of gold items with a chunk from the right document anywhere in the top k, ignoring page -- retrieved but cited the wrong page"
+  },
+  "metrics": {
+    "items": 30,
+    "recall@1": 0.0,
+    "doc_recall@1": 0.0,
+    "recall@3": 0.0667,
+    "doc_recall@3": 0.1,
+    "recall@8": 0.0667,
+    "doc_recall@8": 0.1333,
+    "mrr@8": 0.0222,
+    "page_miss_but_doc_hit": 2
+  },
+  "retrieval_ms_median": 275,
+  "wall_seconds": 30.9,
+  "unmeasured": [
+    "answer_correctness (generation not wired: GEMINI_API_KEY empty)",
+    "latency percentiles under load",
+    "cost (no API calls in this run)"
+  ],
+  "items": [
+    {
+      "item_id": "g001",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+      "expected_page": 13,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 12264,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g002",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 7,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 273,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g003",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 11,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 275,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g004",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+      "expected_page": 14,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 272,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g005",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 9,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 273,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g006",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+      "expected_page": 16,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 515,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g007",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+      "expected_page": 6,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 268,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g008",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+      "expected_page": 6,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 271,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g009",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+      "expected_page": 16,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 284,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g010",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+      "expected_page": 1,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 280,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g011",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+      "expected_page": 13,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 282,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g012",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+      "expected_page": 24,
+      "page_rank": null,
+      "doc_rank": 5,
+      "retrieval_ms": 269,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g013",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+      "expected_page": 5,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 270,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g014",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+      "expected_page": 5,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 271,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g015",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+      "expected_page": 8,
+      "page_rank": 3,
+      "doc_rank": 3,
+      "retrieval_ms": 272,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g016",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+      "expected_page": 4,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 274,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g017",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+      "expected_page": 6,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 269,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g018",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+      "expected_page": 17,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 274,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g019",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+      "expected_page": 23,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 275,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g020",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+      "expected_page": 15,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 274,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g021",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+      "expected_page": 26,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 271,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g022",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+      "expected_page": 12,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 275,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g023",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+      "expected_page": 28,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 275,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g024",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+      "expected_page": 32,
+      "page_rank": 3,
+      "doc_rank": 3,
+      "retrieval_ms": 5954,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g025",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+      "expected_page": 19,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 997,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g026",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+      "expected_page": 31,
+      "page_rank": null,
+      "doc_rank": 3,
+      "retrieval_ms": 764,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g027",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+      "expected_page": 19,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 516,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g028",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+      "expected_page": 6,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 520,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    },
+    {
+      "item_id": "g029",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+      "expected_page": 6,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 512,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+          "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+          "page": 6,
+          "score": 0.7597
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+          "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+          "page": 15,
+          "score": 0.7554
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.7523
+        },
+        {
+          "rank": 4,
+          "chunk_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement:p3:c0",
+          "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+          "page": 3,
+          "score": 0.7496
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p79:c1",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 79,
+          "score": 0.7392
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p24:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 24,
+          "score": 0.7304
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing:p10:c0",
+          "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+          "page": 10,
+          "score": 0.7288
+        },
+        {
+          "rank": 8,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p81:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 81,
+          "score": 0.7261
+        }
+      ]
+    },
+    {
+      "item_id": "g030",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+      "expected_page": 9,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 515,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.7702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement:p10:c0",
+          "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+          "page": 10,
+          "score": 0.7558
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.751
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 23,
+          "score": 0.7497
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.7469
+        },
+        {
+          "rank": 6,
+          "chunk_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing:p38:c0",
+          "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+          "page": 38,
+          "score": 0.746
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.7453
+        },
+        {
+          "rank": 8,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.7449
+        }
+      ]
+    }
+  ]
+}

@@ -1,13 +1,15 @@
 # Results
 
-Every number below comes from a run file under `services/eval/runs/` (gitignored, so the run
-JSON is the record: it carries the timestamp, model, k, gold-set hash and per-item ranks).
+Every number below comes from a run file committed under `docs/runs/` (the run JSON is the
+record: it carries the timestamp, model, k, gold-set hash and per-item ranks). New runs are
+written to `services/eval/runs/`, which is gitignored; a run is copied into `docs/runs/` when its
+numbers are published here, so a fresh clone can trace every value.
 Unmeasured things are written as `TODO`, never estimated. **Corpus statistics are not results**
 — the chunking table in `docs/decisions.md` D9 describes the data, not retrieval quality.
 
 ## 2026-11-28 — Week-1 dense baseline
 
-Run file: `services/eval/runs/20261128T192629Z-full.json` (tag `full`).
+Run file: `docs/runs/20261128T192629Z-full.json` (tag `full`).
 
 | field | value |
 |---|---|
@@ -33,7 +35,7 @@ Run file: `services/eval/runs/20261128T192629Z-full.json` (tag `full`).
 | median retrieval latency | 275 ms (single-threaded, includes the Neon round trip) |
 | wall clock for 30 items | 30.9 s |
 
-Subset run, same day, first 10 gold items (5 per clause): `20261128T192646Z-fast.json` —
+Subset run, same day, first 10 gold items (5 per clause): `docs/runs/20261128T192646Z-fast.json` —
 recall@1/3/8 = 0.0, doc_recall@8 = 0.0, MRR@8 = 0.0. It is a *subset*, not a second
 measurement: quote the 30-item numbers, not these.
 
@@ -61,12 +63,12 @@ must be measured against this exact run.
   its 0.0 rates without the 12/30 coverage.
 - Latency percentiles under concurrency: `TODO` (single-threaded only; generation median 64 s is
   recorded in the answer run).
-- Cost per question in currency: `TODO` — $0.00 on the free tier, token counts are recorded per
-  item in every run file (see `docs/cost-log.md` when one exists).
+- Cost per question in currency: `TODO` — $0.00 on the free tier; token counts are recorded per
+  item in every run file, and the measured limit and totals are in `docs/cost-log.md`.
 
 ## Answer correctness — 2026-11-28 (**partial run**, quota-limited)
 
-Run file: `services/eval/runs/20261128T195209Z-answers.json`. This is the first run with a real
+Run file: `docs/runs/20261128T195209Z-answers.json`. This is the first run with a real
 key. Read the coverage line before the rates: **18 of 30 calls failed provider-side**, so the two
 correctness rates describe a 12-item sample plus 18 outages, not a clean 30-item measurement.
 

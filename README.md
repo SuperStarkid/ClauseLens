@@ -22,7 +22,8 @@ blocked by a missing key or a provider failure: those return the citations plus 
 the default is `gemini-3.8-flash`.
 Step 4: `services/eval/` scores a frozen 30-item CUAD gold set through that same retrieval call
 and, when a key is present, the same generation call, writing each run to
-`services/eval/runs/`. Measured retrieval baseline (2026-11-28, k=8, 1659 chunks):
+`services/eval/runs/` (gitignored; published runs are committed under `docs/runs/`). Measured
+retrieval baseline (2026-11-28, k=8, 1659 chunks):
 **recall@8 = 0.0667 (2/30) page-level**, doc_recall@8 = 0.1333, MRR@8 = 0.0222. The first
 answer-correctness run (same day) is **partial and labelled as such**: 12 of 30 items got an
 answer (`answer_coverage 0.4`; 10 × 503, 8 × 429), `answer_containment` and
@@ -143,10 +144,12 @@ services/api/      FastAPI /ask (same code path the eval runner uses)
 services/eval/     eval runner + metrics + run files (prompt: pending generation)
 packages/core/     schema, db, embed, retrieve, generate, model adapters
 datasets/          frozen eval sets, fetch/build scripts, hash manifest
-docs/              decisions, measured results, cost log, notes
+docs/              decisions, measured results, cost log, committed run files (runs/), notes
 ```
 
 ## Reproducibility rule
 
 Every number in `docs/results.md` must come from a recorded run and carry the date, model name,
-prompt version and dataset hash. Unmeasured values are written as `TODO`, never estimated.
+prompt version and dataset hash. Unmeasured values are written as `TODO`, never estimated. The
+run file itself is committed under `docs/runs/` when a number is published, so a fresh clone can
+check the claim instead of trusting it.

@@ -5,3 +5,7 @@
 # datasets/manifest.json, so git must not rewrite its bytes (CRLF would change the hash and
 # make every run refuse to start with a misleading "gold set changed" error).
 datasets/gold-extractive.jsonl -text
+
+# Committed eval run files are evidence: keep their bytes exactly as the runner wrote them,
+# so a reader can compare a hash against a run they reproduce.
+docs/runs/*.json -text
