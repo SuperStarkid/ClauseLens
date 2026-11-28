@@ -1,35 +1,29 @@
-"""Stub of POST /ask, for developing the web UI without spending generation quota.
+"""Stub of POST /ask: a fixed grounded response, for checking the web UI without generation quota.
 
-This is a dev fixture, not the service. It returns a fixed but realistic grounded response --
-an answer, `cited_ranks: [1, 3]` and three citations -- so the answer card, the cited-page
-chips and the cited-passage highlights can be exercised with no API key and no Gemini calls.
+Not the service -- no retrieval, no model, no key. It answers with an answer, `cited_ranks`
+and three citations so the answer card, its cited-page chips and its cited-passage highlights
+can be exercised; any question containing "error" returns the `answer_error` shape instead,
+which is what the card degrades to when generation is unavailable.
 
-Ask a question containing "error" to get the `answer_error` shape instead (retrieval
-succeeded, generation did not), which is what the card degrades to when the provider is out
-of quota.
+    uv run python apps/web/dev/stub_api.py          # http://127.0.0.1:8001
+    cd apps/web && API_BASE_URL=http://127.0.0.1:8001 bun run dev
 
-    uv run python apps/web/dev/stub_api.py            # http://127.0.0.1:8001
-    uv run python apps/web/dev/stub_api.py 8123       # or another port
-
-Then point the UI at it, from apps/web:
-
-    API_BASE_URL=http://127.0.0.1:8001 bun run dev
-
-Next allows one dev server per app, so stop the one talking to the real API first. The
-payload below is the shape `services/api/app.py` returns; keep them in step when it changes.
+Next runs one dev server per app: stop the one talking to the real API first.
 """
 
 import json
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+# Ranks 1 and 3 are cited and rank 2 is not: the chips and the "cited" highlights both come
+# from `cited_ranks`, so a UI that mistook the citation list for the cited list shows three
+# chips. Long doc ids are deliberate -- the chips truncate them.
 CITATIONS = [
     {
         "rank": 1,
-        "chunk_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing:p6:c0",
+        "chunk_id": "stub-1",
         "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
         "page": 6,
-        "chunk_index": 0,
         "score": 0.7597,
         "token_count": 402,
         "text": (
@@ -41,10 +35,9 @@ CITATIONS = [
     },
     {
         "rank": 2,
-        "chunk_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement:p15:c0",
+        "chunk_id": "stub-2",
         "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
         "page": 15,
-        "chunk_index": 0,
         "score": 0.7554,
         "token_count": 311,
         "text": (
@@ -55,10 +48,9 @@ CITATIONS = [
     },
     {
         "rank": 3,
-        "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p23:c0",
+        "chunk_id": "stub-3",
         "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
         "page": 23,
-        "chunk_index": 0,
         "score": 0.7501,
         "token_count": 288,
         "text": (
@@ -69,9 +61,6 @@ CITATIONS = [
     },
 ]
 
-# A grounded answer that cites ranks 1 and 3 but not 2: the chips and the "cited" highlights
-# come from `cited_ranks`, so a UI that mistook the citation list for the cited list shows
-# three chips instead of two.
 ANSWERED = {
     "question": "what law governs this agreement?",
     "k": 3,
@@ -92,7 +81,7 @@ ANSWERED = {
     "citations": CITATIONS,
 }
 
-# Same retrieval, no answer: this is the card's degraded state.
+# Same retrieval, no answer: the card's degraded state.
 UNANSWERED = {
     **ANSWERED,
     "generation_ms": 1180,
@@ -100,40 +89,38 @@ UNANSWERED = {
     "answer_model": None,
     "cited_ranks": [],
     "grounded": False,
-    "answer_error": 'stub: no answer generated for questions containing "error"',
+    "answer_error": 'stub: generation disabled for questions containing "error"',
 }
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _json(self, status: int, body: dict) -> None:
+    def do_GET(self) -> None:  # readiness probe
+        self._json({"status": "ok", "stub": True})
+
+    def do_POST(self) -> None:
+        length = int(self.headers.get("content-length") or 0)
+        try:
+            payload = json.loads(self.rfile.read(length) or b"{}")
+        except json.JSONDecodeError:
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+
+        asked = str(payload.get("question", ""))
+        body = dict(UNANSWERED if "error" in asked.lower() else ANSWERED)
+        body["k"] = payload.get("k", body["k"])  # the list is labelled "top {k}"
+        self._json(body)
+
+    def _json(self, body: dict) -> None:
         data = json.dumps(body).encode("utf-8")
-        self.send_response(status)
+        self.send_response(200)
         self.send_header("content-type", "application/json")
         self.send_header("content-length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
-    def do_GET(self) -> None:  # /health
-        self._json(200, {"status": "ok", "stub": True})
-
-    def do_POST(self) -> None:  # /ask
-        length = int(self.headers.get("content-length") or 0)
-        try:
-            payload = json.loads(self.rfile.read(length) or b"{}")
-        except json.JSONDecodeError:
-            self._json(400, {"detail": "body must be JSON"})
-            return
-        if not isinstance(payload, dict):
-            payload = {}
-
-        question = payload.get("question") or ANSWERED["question"]
-        body = dict(UNANSWERED if "error" in str(question).lower() else ANSWERED)
-        body["question"] = question
-        body["k"] = payload.get("k", body["k"])
-        self._json(200, body)
-
-    def log_message(self, format: str, *args) -> None:  # keep the terminal readable
-        pass
+    def log_message(self, format: str, *args) -> None:  # one short line per request
+        print(f"{self.command} {self.path}", flush=True)
 
 
 if __name__ == "__main__":
