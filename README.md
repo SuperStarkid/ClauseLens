@@ -49,8 +49,10 @@ the UI never re-implements retrieval (D4). It renders the answer with its model 
 version, a **Cited pages** list built from `cited_ranks`, and every retrieved passage with doc,
 page, score and whether the answer used it. When `answer_error` is set (no key, provider outage,
 quota) it says so and still shows the retrieved passages, because those are what a grounded
-answer would have come from. The proxy relays FastAPI's status and validation errors unchanged
-and returns a 502 naming the start command when the API is not running.
+answer would have come from. The proxy is a passthrough: it relays FastAPI's status and body
+unchanged, does **not** re-implement validation (FastAPI stays the single source of those rules,
+and the page formats both of its error shapes), and returns a 502 naming the start command when
+the API is not running.
 
 Chunks record both `word_pieces` (how the window is cut) and `tokens` (exact bge count). Quote
 tokens. No chunk exceeds bge's 512-token limit (`chunks_over_token_ceiling: 0`, checked per chunk),

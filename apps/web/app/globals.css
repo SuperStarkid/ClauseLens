@@ -42,13 +42,6 @@ main {
   color: var(--muted);
 }
 
-.api-link {
-  display: inline-block;
-  margin-top: 12px;
-  color: var(--accent);
-  font-size: 14px;
-}
-
 /* ---- form ---- */
 
 .ask {
@@ -136,10 +129,6 @@ button:focus-visible {
 }
 
 /* ---- status / notices ---- */
-
-.status:empty {
-  display: none;
-}
 
 .notice {
   margin: 16px 0;

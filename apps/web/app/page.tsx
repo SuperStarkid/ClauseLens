@@ -46,6 +46,26 @@ function seconds(ms: number | null): string | null {
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 }
 
+/** FastAPI sends `detail: "…"` for HTTPException and `detail: [{ msg }]` for validation. */
+function errorMessage(payload: unknown, status: number): string {
+  const detail =
+    payload && typeof payload === "object"
+      ? (payload as { detail?: unknown }).detail
+      : undefined;
+  if (typeof detail === "string" && detail) return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((entry) =>
+        entry && typeof entry === "object" && "msg" in entry
+          ? String((entry as { msg: unknown }).msg)
+          : String(entry),
+      )
+      .filter(Boolean);
+    if (messages.length > 0) return messages.join("; ");
+  }
+  return `request failed with HTTP ${status}`;
+}
+
 export default function Page() {
   const [question, setQuestion] = useState(EXAMPLES[0]);
   const [k, setK] = useState(8);
@@ -54,6 +74,7 @@ export default function Page() {
   const [error, setError] = useState<string | null>(null);
 
   const cited = new Set(result?.cited_ranks ?? []);
+  const generationLabel = result ? seconds(result.generation_ms) : null;
 
   async function ask(event: React.FormEvent) {
     event.preventDefault();
@@ -71,11 +92,7 @@ export default function Page() {
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        const detail =
-          payload && typeof payload === "object" && "detail" in payload
-            ? String((payload as { detail: unknown }).detail)
-            : `request failed with HTTP ${response.status}`;
-        setError(detail);
+        setError(errorMessage(payload, response.status));
         return;
       }
       setResult(payload as AskResponse);
@@ -94,9 +111,6 @@ export default function Page() {
           Answers over 50 CUAD commercial contracts, with the page each claim comes from.
           Retrieval and generation run in one Python service; this page is a proxy and a view.
         </p>
-        <a className="api-link" href="http://127.0.0.1:8000/docs" target="_blank" rel="noreferrer">
-          API docs
-        </a>
       </header>
 
       <form className="ask" onSubmit={ask}>
@@ -139,14 +153,16 @@ export default function Page() {
         </div>
       </form>
 
-      <div className="status" role="status" aria-live="polite">
-        {loading && <p className="muted">Retrieving passages, then generating an answer…</p>}
-        {error && (
-          <div className="notice error">
-            <strong>Request failed.</strong> {error}
-          </div>
-        )}
-      </div>
+      {(loading || error) && (
+        <div className="status" role="status" aria-live="polite">
+          {loading && <p className="muted">Retrieving passages, then generating an answer…</p>}
+          {error && (
+            <div className="notice error">
+              <strong>Request failed.</strong> {error}
+            </div>
+          )}
+        </div>
+      )}
 
       {result && (
         <section className="result">
@@ -158,7 +174,7 @@ export default function Page() {
                 </span>
                 <span className="muted">
                   {result.answer_model} · prompt {result.prompt_version}
-                  {seconds(result.generation_ms) ? ` · ${seconds(result.generation_ms)}` : ""}
+                  {generationLabel ? ` · ${generationLabel}` : ""}
                 </span>
               </div>
               <p>{result.answer}</p>
@@ -228,7 +244,7 @@ export default function Page() {
 
           <footer className="timings muted small">
             retrieval {result.retrieval_ms} ms
-            {seconds(result.generation_ms) ? ` · generation ${seconds(result.generation_ms)}` : ""}
+            {generationLabel ? ` · generation ${generationLabel}` : ""}
           </footer>
         </section>
       )}
