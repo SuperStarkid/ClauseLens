@@ -1,0 +1,222 @@
+"""Step 3b: grounded generation -- retrieved chunks in, cited answer out.
+
+Grounding contract (D15):
+1. The model sees **only** the retrieved passages, numbered `[1]..[k]`, each labelled with
+   the doc id and page it came from. It is told to answer only from them.
+2. It replies with JSON: `{"answer": "...", "citations": [<passage numbers>]}`.
+3. The cited numbers are validated against the passages that were actually sent: numbers
+   outside `1..k` are discarded, duplicates collapsed. `grounded` is true only when at least
+   one valid citation survives.
+4. Citation objects returned to clients are built from **our retrieval rows**, never from
+   model text, so a hallucinated chunk id cannot become a citation.
+
+This module is provider-neutral: it talks to `packages.core.models.base.Model`, and the
+Gemini adapter is the only place a vendor SDK is imported (D1). The API and the eval call
+`generate_answer()` with the same system prompt and the same `PROMPT_VERSION` (D4), so a
+recorded answer-correctness number describes what `/ask` really does.
+
+Usage:
+    uv run python -m packages.core.generate "what law governs this agreement?" --k 4
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import textwrap
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from packages.core import settings
+from packages.core.models import get_model
+from packages.core.models.base import Generation, Model, ModelError, MissingKeyError
+
+PROMPT_VERSION = "v1"
+MAX_CONTEXT_CHARS = 14_000  # ~3.5k tokens; 8 chunks of <=512 tokens fit with room to spare
+
+SYSTEM = """You answer questions about commercial contracts using ONLY the numbered passages provided.
+
+Rules:
+1. Base every statement on the passages. Do not use outside knowledge about law or about
+   these companies.
+2. Cite the passage numbers you relied on. Only numbers that appear in the passages are valid.
+3. If the passages do not answer the question, say exactly what is missing. Never guess, and
+   never present a plausible legal rule as if it came from the contract.
+4. Quote the operative wording where it matters, and keep the answer under 120 words.
+5. Reply with JSON only, in this shape:
+   {"answer": "<answer text>", "citations": [<passage numbers>]}
+"""
+
+
+PAYLOAD_FIELDS = (
+    "text",
+    "model",
+    "prompt_version",
+    "cited_ranks",
+    "grounded",
+    "latency_ms",
+    "input_tokens",
+    "output_tokens",
+)
+
+
+@dataclass(slots=True)
+class Answer:
+    """A generated answer plus everything needed to audit or price it."""
+
+    text: str
+    model: str
+    prompt_version: str
+    cited_ranks: list[int]
+    grounded: bool
+    latency_ms: int
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    raw: str = field(default="", repr=False)
+
+    def to_payload(self) -> dict[str, Any]:
+        """The fields a cache entry needs (`raw` is deliberately dropped)."""
+        return {name: getattr(self, name) for name in PAYLOAD_FIELDS}
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> "Answer":
+        """Rebuild from a cache entry, or raise ValueError naming what is missing."""
+        missing = [name for name in PAYLOAD_FIELDS if name not in payload]
+        if missing:
+            raise ValueError(f"cached answer is missing {', '.join(missing)}")
+        return cls(**{name: payload[name] for name in PAYLOAD_FIELDS})
+
+
+def build_prompt(question: str, hits: list[dict[str, Any]], max_chars: int = MAX_CONTEXT_CHARS) -> str:
+    """Render the retrieved chunks as numbered passages under a size budget.
+
+    Chunk text is verbatim contract text: it is quoted, not paraphrased, so the model can
+    copy the operative wording and a reader can check it against the cited page.
+    """
+    lines = [f"Question: {' '.join(question.split())}", "", "Passages:"]
+    used = 0
+    for rank, hit in enumerate(hits, start=1):
+        text = " ".join(hit["text"].split())
+        budget = max_chars - used
+        if budget <= 0:
+            break
+        if len(text) > budget:
+            text = text[:budget].rstrip() + " ..."
+        used += len(text)
+        lines.append(f"[{rank}] doc_id={hit['doc_id']} page={hit['page']} chunk={hit['chunk_index']}")
+        lines.append(text)
+        lines.append("")
+    lines.append("JSON answer:")
+    return "\n".join(lines)
+
+
+def parse_model_json(raw: str) -> tuple[str, list[int]]:
+    """Pull `answer` and `citations` out of the model's reply, or raise `ModelError`.
+
+    Tolerant about wrappers (a stray sentence before the JSON) and about citation types
+    (`3`, `"3"`, `3.0`), strict about the two things that matter: there is answer text, and
+    every citation can be compared to a passage number.
+    """
+    start = raw.find("{")
+    if start < 0:
+        raise ModelError(f"model did not return JSON: {raw[:160]!r}")
+    try:
+        payload, _ = json.JSONDecoder().raw_decode(raw[start:])
+    except json.JSONDecodeError as exc:
+        raise ModelError(f"model JSON did not parse: {exc}: {raw[:160]!r}") from exc
+    if not isinstance(payload, dict):
+        raise ModelError(f"model JSON was {type(payload).__name__}, not an object")
+
+    answer = payload.get("answer")
+    if not isinstance(answer, str) or not answer.strip():
+        raise ModelError("model JSON had no non-empty 'answer' string")
+
+    ranks: list[int] = []
+    for value in payload.get("citations") or []:
+        if isinstance(value, bool):
+            continue
+        try:
+            ranks.append(int(value))
+        except (TypeError, ValueError):
+            continue
+    return " ".join(answer.split()), ranks
+
+
+def generate_answer(
+    question: str,
+    hits: list[dict[str, Any]],
+    model: Model | None = None,
+    prompt: str | None = None,
+) -> Answer:
+    """Answer `question` from `hits` alone. Raises MissingKeyError / ModelError.
+
+    `prompt` lets a caller pass the exact rendered prompt it already built (the eval caches on
+    that text, so it must be the same string that was sent); it is rebuilt when omitted.
+    """
+    if not hits:
+        raise ModelError("no passages were retrieved, so there is nothing to ground an answer in")
+    model = model or get_model()
+    if model is None:
+        raise MissingKeyError(
+            "GEMINI_API_KEY is not set. Put it in .env (see .env.example) and restart the API."
+        )
+
+    started = time.perf_counter()
+    generation: Generation = model.generate(SYSTEM, prompt or build_prompt(question, hits))
+    text, raw_ranks = parse_model_json(generation.text)
+    valid_ranks = sorted({rank for rank in raw_ranks if 1 <= rank <= len(hits)})
+
+    return Answer(
+        text=text,
+        model=generation.model,
+        prompt_version=PROMPT_VERSION,
+        cited_ranks=valid_ranks,
+        grounded=bool(valid_ranks),
+        latency_ms=generation.latency_ms or round((time.perf_counter() - started) * 1000),
+        input_tokens=generation.input_tokens,
+        output_tokens=generation.output_tokens,
+        raw=generation.text,
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Grounded answer over retrieved contract chunks")
+    parser.add_argument("question", help="natural-language question")
+    parser.add_argument("--k", type=int, default=4, help="chunks to retrieve and show the model")
+    parser.add_argument("--no-answer", action="store_true", help="print the prompt only, no API call")
+    args = parser.parse_args(argv)
+
+    from packages.core.retrieve import retrieve
+
+    hits = retrieve(args.question, k=args.k)
+    if args.no_answer:
+        print(build_prompt(args.question, hits))
+        return 0
+
+    if not settings.has_gemini_key():
+        print("GEMINI_API_KEY is empty: retrieval works, generation cannot run.")
+        print("Put the key in .env (see .env.example) and re-run.")
+        return 1
+
+    try:
+        answer = generate_answer(args.question, hits)
+    except (MissingKeyError, ModelError) as exc:
+        print(f"generation failed: {exc}")
+        return 1
+    print(textwrap.fill(answer.text, 100))
+    print(
+        f"\nmodel={answer.model} prompt={answer.prompt_version} "
+        f"grounded={answer.grounded} latency={answer.latency_ms} ms "
+        f"tokens={answer.input_tokens}->{answer.output_tokens}"
+    )
+    for rank in answer.cited_ranks:
+        hit = hits[rank - 1]
+        print(f"  [{rank}] {hit['doc_id']} p{hit['page']} score={hit['score']:.4f}")
+    if not answer.grounded:
+        print("  WARNING: the model cited no valid passage; the answer is ungrounded.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

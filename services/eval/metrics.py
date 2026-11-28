@@ -1,0 +1,146 @@
+"""Metrics for the Step 4 retrieval eval (definitions fixed in D14).
+
+Deliberately small and explicit: a metric that is not defined here does not appear in
+`docs/results.md`, and the runner records `METRIC_DEFINITIONS` alongside every run so a
+number can always be traced back to the rule that produced it.
+
+One gold item asks one question about one contract. Retrieval searches the whole 1659-
+chunk corpus, so an item is correct only when a retrieved chunk comes from the expected
+document **and** the expected page. Document-level hits are reported too, because a page
+miss with a document hit usually means the D7 page derivation is at fault, not retrieval.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Iterable, Sequence
+
+from packages.core.text import normalise
+
+DEFAULT_KS = (1, 3, 8)
+
+METRIC_DEFINITIONS = {
+    "page_rank": (
+        "1-based rank of the first retrieved chunk whose doc_id and page both equal the "
+        "gold item's; None when no such chunk is in the returned list"
+    ),
+    "recall@k": "share of gold items whose page_rank is <= k (an item is either in the top k or not)",
+    "mrr@k": "mean of 1/page_rank over all items, counting items not found in the top k as 0",
+    "doc_recall@k": (
+        "share of gold items with a chunk from the right document anywhere in the top k, "
+        "ignoring page -- retrieved but cited the wrong page"
+    ),
+    "answer_coverage": (
+        "share of gold items that produced an answer at all; provider failures count against "
+        "coverage, never silently out of the denominator"
+    ),
+    "answer_containment": (
+        "share of **all** gold items whose generated answer contains the normalised CUAD answer "
+        "span verbatim; an item with no answer counts as not contained. Strict -- a correct "
+        "paraphrase scores 0, so this is a floor, not a measure of legal correctness"
+    ),
+    "answer_citation_correct": (
+        "share of **all** gold items where the answer cited the expected document and page, "
+        "independent of whether the wording matched; no answer counts as not correct"
+    ),
+    "grounded": (
+        "share of **answered** items where the model cited at least one retrieved passage "
+        "(a property of the answers that exist, not of provider reliability)"
+    ),
+}
+
+
+def page_rank(hits: Sequence[dict[str, Any]], doc_id: str, page: int) -> int | None:
+    """Rank of the first hit that cites exactly this document page."""
+    for rank, hit in enumerate(hits, start=1):
+        if hit["doc_id"] == doc_id and hit["page"] == page:
+            return rank
+    return None
+
+
+def doc_rank(hits: Sequence[dict[str, Any]], doc_id: str) -> int | None:
+    """Rank of the first hit from this document, whatever page it cites."""
+    for rank, hit in enumerate(hits, start=1):
+        if hit["doc_id"] == doc_id:
+            return rank
+    return None
+
+
+def summarise(rows: Iterable[dict[str, Any]], ks: Sequence[int] = DEFAULT_KS) -> dict[str, Any]:
+    """Aggregate per-item `page_rank` / `doc_rank` into the published metrics."""
+    rows = list(rows)
+    if not rows:
+        raise ValueError("no items to score")
+    top_k = max(ks)
+    metrics: dict[str, Any] = {"items": len(rows)}
+    for k in ks:
+        metrics[f"recall@{k}"] = round(
+            sum(1 for row in rows if row["page_rank"] is not None and row["page_rank"] <= k)
+            / len(rows),
+            4,
+        )
+        metrics[f"doc_recall@{k}"] = round(
+            sum(1 for row in rows if row["doc_rank"] is not None and row["doc_rank"] <= k)
+            / len(rows),
+            4,
+        )
+    metrics[f"mrr@{top_k}"] = round(
+        sum(
+            1.0 / row["page_rank"]
+            for row in rows
+            if row["page_rank"] is not None and row["page_rank"] <= top_k
+        )
+        / len(rows),
+        4,
+    )
+    metrics["page_miss_but_doc_hit"] = sum(
+        1
+        for row in rows
+        if row["page_rank"] is None and row["doc_rank"] is not None and row["doc_rank"] <= top_k
+    )
+    return metrics
+
+
+def answer_contains_expected(answer: str | None, expected_text: str) -> bool:
+    """Strict containment: the answer repeats the gold span (normalised), or it does not.
+
+    Deliberately crude. An answer can be right and phrased differently and still score 0, so
+    this number is a floor, not a grade -- state that wherever the number is published.
+    """
+    if not answer:
+        return False
+    needle = normalise(expected_text)
+    return bool(needle) and needle in normalise(answer)
+
+
+def summarise_answers(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Answer-side metrics over **all** gold items, so provider failures cannot inflate them.
+
+    `answer_coverage` exposes how many items actually got an answer; when it is below 1.0 the
+    two correctness rates are a lower bound that includes outages, and must be published with
+    the coverage figure attached.
+    """
+    rows = list(rows)
+    answered = [row for row in rows if row.get("answer") is not None]
+    if not rows:
+        return {
+            "answered": 0,
+            "answer_coverage": 0.0,
+            "answer_containment": 0.0,
+            "answer_citation_correct": 0.0,
+            "grounded": 0.0,
+        }
+    return {
+        "answered": len(answered),
+        "answer_coverage": round(len(answered) / len(rows), 4),
+        "answer_containment": round(
+            sum(1 for row in rows if row.get("answer_contains_expected")) / len(rows), 4
+        ),
+        "answer_citation_correct": round(
+            sum(1 for row in rows if row.get("cited_expected_page")) / len(rows), 4
+        ),
+        "grounded": round(
+            sum(1 for row in answered if row.get("grounded")) / len(answered), 4
+        )
+        if answered
+        else 0.0,
+    }

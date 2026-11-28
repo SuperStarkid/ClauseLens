@@ -1,0 +1,360 @@
+"""Eval runner with two separately-reported modes (D16), sharing the API's code path (D4).
+
+`--mode retrieval` (default) asks the real question of the real retriever, then generates from
+the top-k chunks. That number is the product number, and it is capped by retrieval.
+
+`--mode oracle` skips retrieval entirely and hands the model **every chunk on the gold page**.
+It measures the generation step alone: if answer accuracy is low here, the prompt/answer path is
+at fault; if it is high here and low in retrieval mode, retrieval is. Retrieval metrics are not
+computed in this mode -- they would be 1.0 by construction and mean nothing.
+
+Answers are cached on (model, prompt version, system instruction, exact prompt text), so
+rerunning a report, a metric or a crashed run does not spend the free tier's 20 requests/day
+(D16). Only successes are cached, and any cache read/write failure is recorded rather than
+swallowed.
+
+A run is written to `services/eval/runs/<timestamp>-<tag>.json` with model, prompt version, mode,
+k, gold-set hash, per-item ranks, citations, answers, answer checks and cache counts. Numbers in
+`docs/results.md` are copied from a run file, never typed from memory.
+
+The gold set is frozen: the runner refuses to run when `datasets/gold-extractive.jsonl` does not
+match the sha256 recorded in `datasets/manifest.json` (D8).
+
+Usage:
+    uv run python -m services.eval.run_eval                          # retrieval + answers
+    uv run python -m services.eval.run_eval --mode oracle            # generation only
+    uv run python -m services.eval.run_eval --limit 10 --tag fast
+    uv run python -m services.eval.run_eval --no-generate            # retrieval only, no API calls
+    uv run python -m services.eval.run_eval --no-cache               # ignore cached answers
+    uv run python -m services.eval.run_eval --stub-answer '{"answer":"x","citations":[1]}'
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from packages.core import db, settings
+from packages.core.generate import PROMPT_VERSION, SYSTEM, Answer, build_prompt, generate_answer
+from packages.core.models import get_model
+from packages.core.models.base import MissingKeyError, ModelError
+from packages.core.models.stub import StubModel
+from packages.core.retrieve import DEFAULT_K, retrieve
+from services.eval import cache as answer_cache
+from services.eval.metrics import (
+    DEFAULT_KS,
+    METRIC_DEFINITIONS,
+    answer_contains_expected,
+    doc_rank,
+    page_rank,
+    summarise,
+    summarise_answers,
+)
+
+REPO = Path(__file__).resolve().parents[2]
+MANIFEST_PATH = REPO / "datasets" / "manifest.json"
+GOLD_PATH = REPO / "datasets" / "gold-extractive.jsonl"
+RUNS_DIR = REPO / "services" / "eval" / "runs"
+MODES = ("retrieval", "oracle")
+ITEM_FIELDS = ("item_id", "clause", "question", "doc_id", "expected_page")
+
+
+def load_gold(limit: int = 0) -> list[dict[str, Any]]:
+    """Read the frozen gold set, refusing to run if its hash drifted from the manifest."""
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    expected = manifest.get("gold", {}).get("sha256")
+    if not expected:
+        raise SystemExit("datasets/manifest.json has no gold entry; build it: make gold")
+    actual = hashlib.sha256(GOLD_PATH.read_bytes()).hexdigest()
+    if actual != expected:
+        raise SystemExit(
+            f"gold set changed since it was frozen (manifest {expected[:12]}..., file "
+            f"{actual[:12]}...). The eval set must not be edited after the first measured "
+            "run (D8): rebuild deliberately with `make gold` and re-run every number."
+        )
+    items = [json.loads(line) for line in GOLD_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return items[:limit] if limit else items
+
+
+def _hits_json(hits: list[dict[str, Any]], with_score: bool) -> list[dict[str, Any]]:
+    """The citations a run file keeps: rank + address, plus the score retrieval produced."""
+    return [
+        {
+            "rank": rank,
+            "chunk_id": hit["chunk_id"],
+            "doc_id": hit["doc_id"],
+            "page": hit["page"],
+            **({"score": round(hit["score"], 4)} if with_score else {}),
+        }
+        for rank, hit in enumerate(hits, start=1)
+    ]
+
+
+def _context(
+    item: dict[str, Any], conn: Any, mode: str, k: int, started: float
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The chunks this item's mode feeds the model, plus the mode's timing/rank fields."""
+    if mode == "oracle":
+        hits = db.page_chunks(conn, item["doc_id"], item["expected_page"])
+        return hits, {
+            "context_ms": round((time.perf_counter() - started) * 1000),
+            "context_chunks": len(hits),
+        }
+    hits = retrieve(item["question"], k=k, conn=conn)
+    return hits, {
+        "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
+        "doc_rank": doc_rank(hits, item["doc_id"]),
+        "retrieval_ms": round((time.perf_counter() - started) * 1000),
+    }
+
+
+def _apply_answer(
+    row: dict[str, Any], answer: Answer, item: dict[str, Any], hits: list[dict[str, Any]]
+) -> None:
+    """Record an answer (fresh or cached) and the two correctness checks against the gold item."""
+    cited = [hits[rank - 1] for rank in answer.cited_ranks if 0 < rank <= len(hits)]
+    row.update(
+        {
+            "answer": answer.text,
+            "answer_model": answer.model,
+            "prompt_version": answer.prompt_version,
+            "cited_ranks": answer.cited_ranks,
+            "grounded": answer.grounded,
+            "generation_ms": answer.latency_ms,
+            "input_tokens": answer.input_tokens,
+            "output_tokens": answer.output_tokens,
+            "answer_contains_expected": answer_contains_expected(
+                answer.text, item["expected_text"]
+            ),
+            "cited_expected_page": any(
+                hit["doc_id"] == item["doc_id"] and hit["page"] == item["expected_page"]
+                for hit in cited
+            ),
+        }
+    )
+
+
+def evaluate(
+    items: list[dict[str, Any]],
+    k: int,
+    model: Any | None,
+    generate: bool,
+    mode: str,
+    use_cache: bool = True,
+    cache_root: Path | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Retrieve (or fetch the gold page), then optionally answer, once per gold item."""
+    rows: list[dict[str, Any]] = []
+    counts = {"hits": 0, "misses": 0, "load_errors": 0, "write_errors": 0}
+    conn = db.connect()
+    try:
+        for item in items:
+            started = time.perf_counter()
+            hits, fields = _context(item, conn, mode, k, started)
+            row: dict[str, Any] = {
+                **{field: item[field] for field in ITEM_FIELDS},
+                **fields,
+                "hits": _hits_json(hits, with_score=mode == "retrieval"),
+            }
+            if not hits:
+                row["context_error"] = f"{mode} context returned no chunks"
+                rows.append(row)
+                continue
+
+            if generate and model is not None:
+                prompt = build_prompt(item["question"], hits)
+                key = answer_cache.answer_cache_key(prompt, model.name, PROMPT_VERSION, SYSTEM)
+                answer = None
+                if use_cache:
+                    try:
+                        payload = answer_cache.load(key, cache_root)
+                        answer = Answer.from_payload(payload) if payload else None
+                    except (answer_cache.CacheError, ValueError) as exc:
+                        # A broken entry is not a miss: say so, then re-buy it once.
+                        counts["load_errors"] += 1
+                        row["cache_load_error"] = str(exc)
+
+                if answer is not None:
+                    counts["hits"] += 1
+                    row["cached"] = True
+                else:
+                    # A miss is "not cached", whether or not the call then succeeded, so a
+                    # quota-blocked run reports the attempts it made.
+                    counts["misses"] += 1
+                    row["cached"] = False
+                    try:
+                        answer = generate_answer(item["question"], hits, model=model, prompt=prompt)
+                    except (MissingKeyError, ModelError) as exc:
+                        # Not cached: a quota/outage is a "try again", not a fact about the item.
+                        row["answer"] = None
+                        row["generation_error"] = str(exc)
+                    else:
+                        if use_cache:
+                            try:
+                                answer_cache.store(key, answer.to_payload(), cache_root)
+                            except answer_cache.CacheError as exc:
+                                # Keep the answer (already paid for) but never hide the lost write.
+                                counts["write_errors"] += 1
+                                row["cache_write_error"] = str(exc)
+                if answer is not None:
+                    _apply_answer(row, answer, item, hits)
+
+            rows.append(row)
+    finally:
+        conn.close()
+    return rows, counts
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--mode", choices=MODES, default="retrieval", help="context to generate from")
+    parser.add_argument("--limit", type=int, default=0, help="score only the first N gold items")
+    parser.add_argument("--k", type=int, default=DEFAULT_K, help="chunks retrieved per question")
+    parser.add_argument("--tag", default=None, help="label in the run filename (default: the mode)")
+    parser.add_argument("--no-generate", action="store_true", help="retrieval only; no API calls")
+    parser.add_argument("--no-cache", action="store_true", help="ignore cached answers, always call the model")
+    parser.add_argument(
+        "--cache-dir",
+        default=None,
+        metavar="PATH",
+        help="answer cache directory (default: services/eval/cache/answers); lets cache-hit and "
+        "cache-failure behaviour be exercised without touching the real cache",
+    )
+    parser.add_argument(
+        "--stub-answer",
+        default=None,
+        metavar="JSON",
+        help="stub model that always replies with this JSON (e.g. '{\"answer\":\"x\",\"citations\":[1]}'); "
+        "no API call, no key, no quota -- for verifying the harness",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="print metrics, write no run file")
+    args = parser.parse_args(argv)
+
+    if args.mode == "oracle" and args.no_generate:
+        raise SystemExit(
+            "--mode oracle exists to measure generation, so it cannot be combined with "
+            "--no-generate; drop --no-generate (or use --mode retrieval)"
+        )
+
+    tag = args.tag or args.mode
+    items = load_gold(args.limit)
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+
+    if args.stub_answer:
+        model: Any | None = StubModel(args.stub_answer)
+        print(f"stub model '{model.name}': fixed reply, no API call, no quota spent")
+    elif args.no_generate:
+        model = None
+        print("--no-generate: running retrieval only, answer checks will be unmeasured.")
+    else:
+        model = get_model()
+        if model is None:
+            print("GEMINI_API_KEY is empty: running retrieval only, answer checks will be unmeasured.")
+
+    cache_root = Path(args.cache_dir) if args.cache_dir else None
+    started = time.perf_counter()
+    rows, counts = evaluate(
+        items,
+        args.k,
+        model,
+        generate=not args.no_generate,
+        mode=args.mode,
+        use_cache=not args.no_cache,
+        cache_root=cache_root,
+    )
+    seconds = time.perf_counter() - started
+
+    if args.mode == "retrieval":
+        metrics = summarise(rows, ks=(1, 3, args.k) if args.k not in DEFAULT_KS else DEFAULT_KS)
+        answer_note = (
+            "answer rates are capped by retrieval recall; --mode oracle isolates generation"
+        )
+    else:
+        metrics = {"items": len(rows)}
+        answer_note = (
+            "retrieval metrics not computed: oracle mode hands the model the gold page, so "
+            "recall/MRR would be 1.0 by construction"
+        )
+    metrics.update(summarise_answers(rows))
+
+    unmeasured = ["latency percentiles under load"]
+    if model is None:
+        reason = "--no-generate" if args.no_generate else "GEMINI_API_KEY empty"
+        unmeasured.append(f"answer containment / citation correctness (no generation: {reason})")
+    else:
+        unmeasured.append(answer_note)
+
+    run = {
+        "tag": tag,
+        "mode": args.mode,
+        "context": (
+            "retrieved top-k chunks"
+            if args.mode == "retrieval"
+            else "all chunks on the gold page (oracle: retrieval bypassed)"
+        ),
+        "ran_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "k": args.k if args.mode == "retrieval" else None,
+        "embed_model": settings.embed_model() if args.mode == "retrieval" else None,
+        "retrieval": (
+            "dense-only cosine, query instruction prefix, no reranking (D12/D13)"
+            if args.mode == "retrieval"
+            else "bypassed (oracle context)"
+        ),
+        "generation": {
+            "enabled": model is not None,
+            "model": getattr(model, "name", None),
+            "prompt_version": PROMPT_VERSION if model is not None else None,
+            "temperature": 0.0 if model is not None else None,
+            "response_format": "json {answer, citations}" if model is not None else None,
+        },
+        "cache": {
+            "dir": str(cache_root or answer_cache.DEFAULT_ROOT),
+            "enabled": not args.no_cache,
+            **counts,
+        },
+        "gold": {
+            "path": manifest["gold"]["path"],
+            "count": len(items),
+            "sha256": manifest["gold"]["sha256"],
+            "built_at_utc": manifest["gold"].get("built_at_utc"),
+        },
+        "metric_definitions": METRIC_DEFINITIONS,
+        "metrics": metrics,
+        "wall_seconds": round(seconds, 1),
+        "unmeasured": unmeasured,
+        "items": rows,
+    }
+
+    print(f"{args.mode} mode | gold items: {len(items)} | generation: {run['generation']['model'] or 'disabled'}")
+    for key, value in metrics.items():
+        print(f"  {key}: {value}")
+    print(
+        f"  cache: {counts['hits']} hit(s), {counts['misses']} miss(es), "
+        f"{counts['load_errors']} read error(s), {counts['write_errors']} write error(s); "
+        f"wall {run['wall_seconds']}s"
+    )
+    if counts["write_errors"] or counts["load_errors"]:
+        print(
+            "  WARNING: the answer cache is broken, so this run's answers may not be reusable "
+            "and a rerun can spend provider quota again. See items[].cache_*_error."
+        )
+
+    if args.dry_run:
+        print("\n--dry-run: no run file written")
+        return 0
+
+    RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    path = RUNS_DIR / f"{stamp}-{tag}.json"
+    path.write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")
+    print(f"\nwrote {path.relative_to(REPO)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

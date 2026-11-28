@@ -1,0 +1,267 @@
+# Decision log
+
+One entry per decision that would be expensive to reverse or that a reader might
+reasonably question. Dates are ISO. Anything unverified is flagged as unverified —
+not asserted.
+
+---
+
+## D1 — Generation provider: Google Gemini API, free tier
+**2026-11-28.** Chosen by the project owner between Gemini free tier, Groq free tier and
+local Ollama. Rationale: no card required, documented free tier, and structured JSON output
+matters because the answer format is JSON-with-citations. Cost: free tier may use submitted
+prompts to improve products — acceptable here because CUAD contracts are already public
+EDGAR filings, and revisited before any non-public contract is ever used.
+Sits behind `packages/core/models/base.py` so swapping provider is one file.
+**Unverified:** current RPM/RPD/token limits. Check <https://ai.google.dev/gemini-api/docs/pricing>
+before a long eval run and record what you observed in `docs/cost-log.md`.
+**Measured 2026-11-28:** free tier on `gemini-3.8-flash` allows **20 generate requests/day**
+(the 429 body names `generate_content_free_tier_requests, limit: 20`), so a 30-item answer eval
+does not fit in one day; the 10-item subset does. Latency was 7–118 s per answer (median 64 s),
+which is a real product problem, not just an eval one. Numbers in `docs/results.md`.
+**Updated 2026-11-28:** a real key was added and `gemini-2.5-flash` answered `404 NOT_FOUND` —
+*"This model is no longer available to new users. Please update your code to use
+models/gemini-3.8-flash"*. The default and `.env.example` now use `gemini-3.8-flash`, which is
+the model every answer-correctness number in `docs/results.md` was produced with. The 404 was
+surfaced as a `ModelError` (not a crash), which is why the swap was a one-line change.
+
+## D2 — Database: Neon free tier, Postgres + pgvector
+**2026-11-28.** Chosen over Supabase and local Docker. Rationale: no Docker/psql on this
+machine, zero install, and it matches the eventual deployed shape so Week 2+ does not migrate.
+Connection string lives in `.env` only (`DATABASE_URL`).
+**Unverified:** free-tier storage/compute limits and idle-suspend behaviour. Check
+<https://neon.com/pricing>; the first query after idle is expected to be slow.
+
+## D3 — Python 3.12, not the system 3.14
+**2026-11-28.** Machine has 3.14.6 as system Python; uv already has 3.12.15. Pinned in
+`.python-version` because ML wheels lag new interpreter releases and a failed wheel build
+mid-project is a bad trade. Not a claim that any specific package is broken on 3.14 —
+if you want 3.14, test `uv sync --all-groups` first.
+
+## D4 — One code path for UI and eval (FastAPI service)
+**2026-11-28.** Retrieval and generation live in Python (`packages/core`). The Next.js route
+handler `apps/web/src/app/api/ask/route.ts` proxies to FastAPI rather than re-implementing
+retrieval in TypeScript. Reason: otherwise the eval harness measures code the UI never runs,
+and every published number becomes a lie about the product.
+
+## D5 — Chunking: naive fixed windows (parameters live in D9)
+**2026-11-28.** Deliberately naive, per scope: contiguous fixed-size windows with no clause
+awareness. Clause-aware chunking is Week 2+ work and will be compared against this baseline,
+which is the point of building the baseline first.
+
+The window's actual parameters — 510-token budget, 50-token overlap, 50-word-piece floor with a
+single-chunk-page exemption — are recorded **once, in D9**. This entry deliberately does not
+repeat them: an earlier version of it said "~500-token windows" while D9 measured the real
+window at ~677 tokens, and the two entries contradicted each other. One number, one home.
+
+## D6 — CUAD licence status
+**2026-11-28.** CUAD v1 is licensed **CC BY 4.0** — stated by The Atticus Project
+(<https://www.atticusprojectai.org/cuad/>), on the HF dataset card, and on the Zenodo record
+(DOI 10.5281/zenodo.4595826). The dataset's datasheet adds: *"we make no representations or
+warranties regarding the license status of the underlying contracts, which are publicly
+available and downloadable from EDGAR."* So: our annotations/labels are CC BY 4.0 with
+attribution; the contracts are public filings that Atticus does not license to us. Attribution
+is in `README.md`. Do not represent this repo as licensing the contracts.
+
+## D7 — `expected_page` is derived, not given (affects Step 4)
+**2026-11-28.** CUAD's SQuAD-style labels carry character offsets into contract text but **no
+page numbers**. `expected_page` must therefore be computed by locating each gold answer's text
+inside our own pdfplumber page text. Ambiguous or unmatched items (hyphenation, repeated
+boilerplate, multi-page clauses) are reported as a located/unlocated count in the manifest
+rather than silently dropped. This is the most likely place for a baseline recall number to be
+quietly wrong, so it gets an explicit report line in `docs/results.md`.
+
+## D8 — Eval set is frozen and separate from prompt development
+**2026-11-28.** `datasets/gold-extractive.jsonl` (30 items, governing law + termination for
+convenience only) is frozen at build time and hashed in `datasets/manifest.json`. Prompt work
+uses `datasets/dev-questions.jsonl`, deliberately disjoint from the 30. No gold item is read
+while editing `services/eval/prompts.py`.
+
+## D9 — Chunk window: 510-token budget, 50-token overlap, 50-word-piece floor
+**2026-11-28, revised twice: first with measured token counts, then cut in tokens instead of
+words.** This entry is the single home for the window parameters (D5 defers to it).
+
+`services/ingest/chunk.py` encodes each page once with the real bge tokenizer, maps tokens onto
+whitespace words, and cuts windows that fit `max_tokens - 2` = **510** (the 2 reserves
+[CLS]/[SEP]). Every chunk's token count is re-measured after the cut and an oversized chunk
+**raises** instead of being written, so the ceiling is enforced rather than hoped for. Windows
+never cross a page boundary, so `page` in a citation stays exact (cost: a clause split by a page
+break is cut in half). A page that produced exactly one window is **exempt from the floor**, so a
+short page is never deleted from the index.
+
+Measured runs, 2026-11-28 (`python -m services.ingest.ingest`), 50 documents, 1025 pages, 0 pages
+without a text layer:
+
+| metric | word-piece windows (rejected) | token-budget windows (current) |
+|---|---|---|
+| chunks before floor | 1356 | 1698 |
+| chunks kept | 1283 | 1659 |
+| chunks dropped | 73 | 39 |
+| pages left with no chunk | **73** | **0** |
+| chunks over 512 tokens | 650 | **0** |
+| tokens never embedded | 76,986 (13.3%) | **0** |
+| tokens median / max | 519 / 919 | 417 / 512 |
+| tokens total | 580,889 | 594,253 |
+| tokens per word piece | 1.354 | 1.356 |
+
+These are corpus statistics, **not eval metrics** — never quote them as results.
+
+The 39 dropped chunks are all trailing windows on pages that produced another chunk, and each one
+shares at least 50 tokens with the window before it, so the unique text they remove is small but
+**not zero**. If that matters, lower `--min` (or set it to 0) and re-run — it is one flag.
+
+## D10 — Extracted text is not clean; comparisons must normalise
+**2026-11-28.** Extracted contract text contains stray Unicode from the original PDF font
+encodings — e.g. `U+037E` (GREEK QUESTION MARK) where a semicolon belongs. Anything that
+compares answer text (`expected_text` vs. chunk text, answer-correctness checks) must fold
+Unicode (NFKC) and normalise punctuation first, otherwise recall/correctness will be
+understated for reasons unrelated to retrieval quality. Same issue makes Windows `cp1252`
+console printing crash on such text — set `PYTHONIOENCODING=utf-8` when printing corpus text.
+
+## D11 — Chunks were bigger than the embedder could read (resolved 2026-11-28)
+**Problem.** bge-small-en-v1.5 has `max_position_embeddings: 512`, verified against
+`BAAI/bge-small-en-v1.5/config.json` rather than assumed. With word-piece windows the median
+chunk was 519 tokens and **650 of 1283 chunks (max 919) exceeded the limit**, so the embedder
+silently truncated them: **76,986 tokens, 13.3% of all chunk text, was never embedded.**
+
+**Resolution.** Windows are now cut in tokens and every chunk is re-encoded after cutting, so
+`chunks_over_token_ceiling` is **0** and `tokens_never_embedded` is **0** (before/after table in
+D9). Checked independently by re-encoding a random sample of stored chunks straight out of
+`chunks.jsonl`, not by trusting the ingest run's own report.
+
+**Still true, and not a bug to forget:** retrieval sees at most 512 tokens per chunk by
+construction, and what does not fit is cut at page boundaries, not clause boundaries.
+
+## D12 — Query and chunk embeddings are deliberately asymmetric
+**2026-11-28.** Chunks are embedded as plain passage text. Questions are embedded with bge's
+documented retrieval instruction (`"Represent this sentence for searching relevant passages: "`)
+prefixed, in `packages/core/retrieve.py` only. This is the model's intended short-query-to-passage
+usage, not a retrieval trick: dropping the prefix degrades bge v1.5 on exactly this task.
+Consequence to state honestly: the asymmetry lives in one constant (`QUERY_PREFIX`), so an
+ablation is one line -- and the eval set must never be used to tune it (D8).
+
+## D13 — Cosine distance, HNSW, and truncate-then-reload
+**2026-11-28.** Vectors are L2-normalised in `embed.py` and the index is
+`hnsw (embedding vector_cosine_ops)`, so scores are plain cosine similarity and an
+inner-product index would give the same ranking. HNSW is approximate; at 1659 rows it is
+effectively exact, and `top-k = 8` keeps recall high. `replace_chunks` **truncates and
+reloads** rather than upserting: a partial load would leave vectors from two models in one
+index and silently corrupt every score, which is worse than a failed load. The embedder owns
+the whole table; `corpus_meta` records which model and chunking produced it.
+
+## D14 — Eval metrics fixed before the first measured run
+**2026-11-28.** Written here *before* `services/eval/run_eval.py` produced any number, because a
+metric defined after seeing the result is a choice, not a measurement.
+
+- **page_rank** — 1-based rank of the first retrieved chunk whose `doc_id` **and** `page` both
+equal the gold item's; `None` if no such chunk is in the returned list.
+- **recall@k** — share of gold items with `page_rank <= k`. Page-level, not document-level:
+the product cites a page, so the page is the unit.
+- **MRR@k** — mean of `1/page_rank`, counting items not in the top k as 0.
+- **doc_recall@k** — share of items with a chunk from the right document anywhere in the top k,
+ignoring page. Reported because a page miss with a document hit usually means the derived
+`expected_page` (D7) is at fault, not the ranking.
+
+The gold set is 30 items over two clause types (governing law, termination for convenience),
+round-robin in manifest order, frozen and hashed; the runner refuses to run when the hash no
+longer matches the manifest. Gold items come from the span annotations in `CUAD_v1.json` (the
+CSV's short answers — "Delaware", "Yes" — cannot be located on a page) and `expected_page` is
+derived by locating a normalised prefix of the span on exactly one page of our own pdfplumber
+text; ambiguous or unmatched spans would be counted in the manifest, not dropped silently (0
+occurred on this corpus). Answer correctness is **not** measured: generation is not wired yet,
+so it is recorded as unmeasured rather than approximated by a rule.
+
+## D15 — Generation contract: passages-only, JSON citations, validated ranks
+**2026-11-28.** `packages/core/generate.py` (prompt `v1`) sends the model **only** the retrieved
+passages, numbered `[1]..[k]` with `doc_id` and `page`, and asks for
+`{"answer": "...", "citations": [passage numbers]}` with `temperature=0` and
+`response_mime_type="application/json"`. The ranks are validated against the passages that were
+actually sent: out-of-range numbers are dropped, duplicates collapsed, and `grounded` is true
+only when at least one valid rank survives. Citation objects returned to clients are built from
+our own retrieval rows, never from model text, so a hallucinated chunk id cannot become a
+citation — but `grounded` means "cited a retrieved passage", **not** "cited passage supports the
+claim". Nothing here semantically verifies the answer.
+
+Why the provider sits behind `packages/core/models/base.py`: one protocol (`generate()`), one
+vendor import (`models/gemini.py`), so an ablation or a provider swap does not touch the API or
+the eval (D4). The adapter is cached per process, so a key/model change needs an API restart —
+stated in the README rather than silently re-reading env per request.
+
+Failure behaviour: a missing key or a provider/parse failure leaves retrieval intact and returns
+`answer: null` with `answer_error`; it is not a 500, because the citations are still a valid
+answer to the retrieval half of the question.
+
+**Answer correctness, as measured (and not more):** `answer_containment` is strict verbatim
+containment of the normalised CUAD span in the normalised answer, and `answer_citation_correct`
+checks the cited page. Both are cheap, reproducible and weak: a correct paraphrase scores 0 on
+the first, and the second says nothing about whether the cited page supports the sentence. They
+are published as a floor with that sentence attached, and the frozen gold set is never used to
+tune the prompt (D8).
+
+Both rates are computed over **all** gold items: an item that produced no answer (provider
+outage, quota) counts as not correct, and `answer_coverage` is published beside them so a
+failure-heavy run cannot look like a clean one. `grounded` is the exception — it is a property
+of the answers that exist, so it is computed over answered items only and labelled that way.
+
+## D16 — Two eval modes, reported separately; answers cached per prompt
+**2026-11-28.** The 2026-11-28 answer run reported `answer_containment = 0` and
+`answer_citation_correct = 0`, but retrieval recall@8 was 6.7%, so those rates described the
+retriever far more than the generator. Conflating the two makes the answer metrics
+uninterpretable and invites tuning the wrong step.
+
+`services/eval/run_eval.py` now has two modes that are **never averaged together**:
+
+- `--mode retrieval` (default) — the product path: question → top-k chunks → answer. Its answer
+  rates are capped by retrieval and are published as the end-to-end number.
+- `--mode oracle` — generation only: retrieval is bypassed and the model receives **every chunk
+  on the gold page** (`db.page_chunks`, ordered by `chunk_index`), through the same prompt `v1`
+  and the same model. Retrieval metrics are deliberately not computed in this mode (recall/MRR
+  would be 1.0 by construction). A low oracle rate means the prompt/answer path is at fault; a
+  high oracle rate next to a low retrieval-mode rate means retrieval is.
+
+Oracle rows carry `context_chunks` and `context_ms`; they have no `page_rank`/`doc_rank`, and the
+run file records `mode` and `context` so a number can never be quoted under the wrong mode.
+
+**Answer cache.** The measured free-tier limit is 20 generate requests/day (D1), so re-running a
+report or a metric must not re-spend quota. Each successful answer is cached under
+`services/eval/cache/answers/<key>.json` (gitignored), keyed by sha256 over the model name, the
+prompt version, the **system instruction** and the **exact prompt text** — question, passages,
+labels. Change any of those and the key changes, so a stale answer cannot be scored as a new one.
+The system instruction is in the key because `SYSTEM` can be edited without bumping
+`PROMPT_VERSION`; leaving it out would have served old answers to a new prompt. Only successes are cached:
+a 429/503 is a "try again later", and caching it would make one quota day permanent. `--no-cache`
+bypasses the cache; the run file records `cache.hits` / `cache.misses` so a run that reused old
+answers says so.
+
+**A broken cache must be loud.** `services/eval/cache.py` raises `CacheError` on read/write
+failure instead of logging and continuing: a cache that silently fails to write is
+indistinguishable from one that works, and the next run quietly spends the day's 20 requests
+again. The runner keeps the answers it already has (they were paid for), records
+`cache.load_errors` / `cache.write_errors` and the failing path on the item, prints a warning,
+and writes the counts into the run file. A missing entry is still an ordinary miss; only an
+entry that exists and cannot be read is an error.
+
+**Verifying without quota.** `--stub-answer '<json>'` swaps in `packages/core/models/stub.py`,
+which returns a fixed JSON reply and names itself `stub-v1`. It exercises the real path (gold
+item → oracle context → prompt → JSON parsing → citation validation → cache) with no key and no
+API call, and its cache entries are keyed to `stub-v1` so they can never be served to a real
+model. Two identical oracle runs over 2 gold items were measured with it: 2 misses then 2 hits.
+Stub runs are harness proofs, not results, and must never be quoted as answer quality.
+
+---
+
+## Open questions to resolve before they bite
+
+1. **Free-tier rate limits** (D1) — read the pricing page, record observed limits in the cost log.
+2. ~~**Recall@8 definition**~~ — **resolved 2026-11-28 in D14** (exact match on the derived
+   `expected_page`, with `doc_recall` reported alongside), copied verbatim into
+   `docs/results.md`.
+3. ~~**Answer correctness**~~ — **implemented and first measured 2026-11-28 in D15**: containment
+   and cited-page accuracy, both labelled weak, with a partial (12/30) run in `docs/results.md`
+   because the free tier caps generate requests at 20/day.
+4. **Cost log** — token counts are recorded per item in every run file (42,288 in / 1,803 out for
+   the 2026-11-28 answer run). Currency cost is $0.00 on the free tier; a paid-tier run would
+   need its price per token recorded here.
+5. ~~**Chunk window vs. embedder limit**~~ — **resolved 2026-11-28 in D11**: re-chunked in
+   tokens, `chunks_over_token_ceiling: 0`, so the published baseline retrieves over complete
+   chunks.

@@ -1,0 +1,54 @@
+# ClauseLens entry points. Run from the repo root on Windows Git Bash / macOS / Linux.
+# Targets that need files from a later step will fail until that step is built.
+
+PY := uv run python
+
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast dev api web clean
+
+setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
+	uv sync
+
+setup-all:        ## every group: embeddings, model adapters, api server
+	uv sync --all-groups
+
+fetch:            ## stage the first 50 CUAD contracts as PDFs in data/raw/
+	$(PY) datasets/fetch_cuad.py --limit 50
+
+ingest:           ## pdfplumber -> fixed-window chunks -> Postgres
+	$(PY) -m services.ingest.ingest
+
+embed:            ## bge-small-en-v1.5 embeddings computed offline, written to Postgres
+	$(PY) -m packages.core.embed
+
+db-init:          ## create the pgvector schema (idempotent); needs DATABASE_URL
+	$(PY) -m packages.core.db --init
+
+retrieve:         ## top-k chunks for one question: make retrieve q="..."
+	$(PY) -m packages.core.retrieve "$(q)" --debug
+
+gold:             ## freeze datasets/gold-extractive.jsonl from CUAD span annotations (hashes it)
+	$(PY) -m datasets.build_gold
+
+eval:             ## full 30-item pass: retrieval + answers (the product number)
+	$(PY) -m services.eval.run_eval --tag full
+
+eval-oracle:      ## generation only: gold page handed to the model, retrieval bypassed
+	$(PY) -m services.eval.run_eval --mode oracle --tag oracle
+
+eval-fast:        ## 10-item subset; fits the free tier's 20 generate requests/day
+	$(PY) -m services.eval.run_eval --limit 10 --tag fast
+
+api:              ## FastAPI on 127.0.0.1:8000 (retrieval + generation)
+	$(PY) -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000 --reload
+
+web:              ## Next.js dev server on 127.0.0.1:3000
+	cd apps/web && bun run dev
+
+dev:              ## both of the above; the API is killed when the web server exits
+	@$(PY) -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000 & \
+	API_PID=$$!; \
+	trap 'kill $$API_PID 2>/dev/null || true' EXIT INT TERM; \
+	cd apps/web && bun run dev
+
+clean:            ## remove derived data and eval runs (keeps data/raw)
+	rm -rf data/chunks services/eval/runs .venv apps/web/.next

@@ -1,0 +1,193 @@
+# Results
+
+Every number below comes from a run file under `services/eval/runs/` (gitignored, so the run
+JSON is the record: it carries the timestamp, model, k, gold-set hash and per-item ranks).
+Unmeasured things are written as `TODO`, never estimated. **Corpus statistics are not results**
+— the chunking table in `docs/decisions.md` D9 describes the data, not retrieval quality.
+
+## 2026-11-28 — Week-1 dense baseline
+
+Run file: `services/eval/runs/20261128T192629Z-full.json` (tag `full`).
+
+| field | value |
+|---|---|
+| date (UTC) | 2026-11-28T19:26:29Z |
+| retriever | dense only: bge-small-en-v1.5, cosine, query instruction prefix, **no** BM25/reranking/filters (D12, D13) |
+| embed model | `BAAI/bge-small-en-v1.5` (384d, L2-normalised) |
+| corpus | 50 CUAD contracts, 1659 chunks, loaded 2026-11-28 |
+| corpus selection hash | `08d28f3660d3da00d5f29d43c774c19b88dd3a203b9f83b1e5f55a108a334c26` |
+| gold set | `datasets/gold-extractive.jsonl`, 30 items (15 governing law, 15 termination for convenience), sha256 `78995446…693f2`, built 2026-11-28T19:25:57Z |
+| k | 8 |
+| generation | **none** — `answer` is `null`; this run measures retrieval only |
+| prompt version | n/a (no prompt exists yet) |
+| cost | $0.00 — no API calls in this run |
+
+| metric | value |
+|---|---|
+| recall@1 (right doc **and** page) | **0.0000** (0/30) |
+| recall@3 | **0.0667** (2/30) |
+| recall@8 | **0.0667** (2/30) |
+| doc_recall@8 (right contract, any page) | **0.1333** (4/30) |
+| MRR@8 | **0.0222** |
+| items with a document hit but a page miss in the top 8 | 2 |
+| median retrieval latency | 275 ms (single-threaded, includes the Neon round trip) |
+| wall clock for 30 items | 30.9 s |
+
+Subset run, same day, first 10 gold items (5 per clause): `20261128T192646Z-fast.json` —
+recall@1/3/8 = 0.0, doc_recall@8 = 0.0, MRR@8 = 0.0. It is a *subset*, not a second
+measurement: quote the 30-item numbers, not these.
+
+### What this says, and what it does not
+
+Out of 1659 chunks, 8 retrieved chunks per question, a page-level recall@8 of 2/30 is the
+honest baseline for this naive retriever. Two cautions before anyone quotes it:
+
+- **n = 30 is small.** One item is worth 3.3 points of recall, so treat these as a direction,
+  not a precise level. A single number cannot separate "weak retriever" from "weak gold pages".
+- **4 of 30 items retrieved the right *document*** but only 2 of those cited the right page,
+  and 2 items had a document hit with the wrong page. That pattern is what D7 predicted: the
+  derived `expected_page` is the most likely place for this metric to be wrong, so the
+  doc-vs-page gap is reported rather than hidden.
+
+Known contributor, not a get-out: retrieval scores cluster tightly (0.71–0.76 on the
+hand-written smoke queries), and bge-small is being asked to rank 1659 chunks with no
+reranking, no hybrid signal and no metadata filter. Step 5 candidates (reranking, BM25 fusion)
+must be measured against this exact run.
+
+### What is not measured
+
+- **Answer correctness / citation faithfulness** — measured 2026-11-28, but **partially**: 12 of
+  30 items got an answer before the free-tier quota ran out. See the next section; do not quote
+  its 0.0 rates without the 12/30 coverage.
+- Latency percentiles under concurrency: `TODO` (single-threaded only; generation median 64 s is
+  recorded in the answer run).
+- Cost per question in currency: `TODO` — $0.00 on the free tier, token counts are recorded per
+  item in every run file (see `docs/cost-log.md` when one exists).
+
+## Answer correctness — 2026-11-28 (**partial run**, quota-limited)
+
+Run file: `services/eval/runs/20261128T195209Z-answers.json`. This is the first run with a real
+key. Read the coverage line before the rates: **18 of 30 calls failed provider-side**, so the two
+correctness rates describe a 12-item sample plus 18 outages, not a clean 30-item measurement.
+
+| field | value |
+|---|---|
+| date (UTC) | 2026-11-28T19:52:09Z |
+| generation | `gemini-3.8-flash`, prompt `v1`, `temperature=0`, JSON `{answer, citations}` |
+| gold set | 30 items, sha256 `78995446…693f2` (unchanged) |
+| k | 8 |
+| cost | $0.00 — free tier; **20 generate requests/day**, cap reached during this run |
+
+| metric | value |
+|---|---|
+| answer_coverage | **0.4000 (12/30 answered)**; 10 × `503 UNAVAILABLE`, 8 × `429` daily quota |
+| answer_containment (all 30 items) | **0.0000** (0/30; among the 12 answered: 0/12) |
+| answer_citation_correct (all 30 items) | **0.0000** (0/30; among the 12 answered: 0/12) |
+| grounded (among the 12 answered) | **1.0000** (12/12) |
+| tokens | 42,288 in / 1,803 out (includes retried/streamed attempts) |
+| generation latency | median 64.4 s among answered (range 7.3–117.6 s) |
+| wall clock | 755.5 s for 30 items |
+
+Traceability note: this run file was written before the answer-metric denominator was corrected
+to cover **all** gold items, so its `metrics` block reports 0.0 over the 12 answered items. Both
+denominators are quoted above (0/12 and 0/30, identical values) and the per-item flags
+(`answer_contains_expected`, `cited_expected_page`, `grounded`) are in the run file, so the
+numbers are re-derivable without trusting the stored summary.
+
+### What these numbers mean, and what they cannot mean
+
+- **`answer_containment` = 0 is a floor, not a grade.** The check is strict verbatim containment
+  of a normalised ~150-character CUAD span, so a correct paraphrase scores 0 even with the
+  right page given to the model. It is reproducible and cheap; it is not legal-answer quality
+  (D15).
+- **`answer_citation_correct` = 0 is explained by the two steps before it, not by the model.**
+  Only 2 of 30 items had their gold page in the top-8 at all (`recall@8 = 0.0667`), and **both of
+  those items (`g015`, `g024`) were among the 18 failed calls**. With retrieval at 6.7 %, this
+  metric is capped at 0.0667 for the run and could not have exceeded 0/30 once those two failed.
+  This run therefore says almost nothing about generation quality — which is why `--mode oracle`
+  exists (D16), and why its numbers must be published beside these, not merged with them.
+- **`grounded` = 12/12 is the one clean signal**: every answer the model produced cited real
+  retrieved passages (validated ranks, not model-invented ids), and none was returned ungrounded.
+  It says the grounding contract holds; it says nothing about whether the cited page supports the
+  claim.
+- Provider failures are **inside** the denominators of the two correctness rates (an answer that
+  never arrived is not a correct answer) and are surfaced separately as `answer_coverage`. Do not
+  quote the 0.0 rates without the 12/30 coverage.
+
+### Measured free-tier limit (new, D1)
+
+The 429 body is explicit: `generate_content_free_tier_requests, limit: 20, model:
+gemini-3.8-flash, description: Generate content requests per day limit exceeded`. A 30-item
+answer eval therefore cannot run in one day on the free tier. Options, in order of preference:
+run the 10-item subset (`--limit 10 --tag answers-fast`) which fits in 20/day, enable billing, or
+split the 30 items across days and say so in the run file.
+
+## Generation-only (oracle context) — **not yet measured**
+
+`--mode oracle` bypasses retrieval and hands the model every chunk on the gold page, through the
+same prompt `v1` and model. That is the number that isolates the answer step from the 6.7 % recall
+above: if it is also ~0, the prompt/answer path needs work; if it is high, retrieval is the
+bottleneck.
+
+No value is recorded here yet. The free tier allows 20 generate requests/day and that quota was
+exhausted by the 2026-11-28 answer run, so the oracle run has not happened. When it does:
+
+```bash
+uv run python -m services.eval.run_eval --mode oracle --tag oracle            # 30 items (needs billing or 2 days)
+uv run python -m services.eval.run_eval --mode oracle --limit 10 --tag oracle-fast   # fits 20/day
+```
+
+Quote it as its own row with the mode in the label — an oracle number is not comparable to the
+retrieval-mode number above, and the run file records `mode` so the two cannot be confused.
+Answers are cached per prompt (D16), so re-running the same commands costs no quota.
+
+The mechanism itself **has** been verified end to end, without spending quota: two identical
+oracle runs over 2 gold items with the `stub-v1` model (fixed JSON reply) produced
+`2 miss(es)` then `2 hit(s)`. Those runs are harness proofs, not results — never quote their
+`answer_citation_correct: 1.0` as answer quality.
+
+## Answer correctness — method
+
+`uv run python -m services.eval.run_eval --tag answers` generates an answer for every gold item
+and records, per item, the answer text, cited ranks, input/output tokens and the two checks
+above. Metrics are computed over **all** gold items (`answer_coverage` exposes how many actually
+got an answer), so a provider outage can only lower a rate, never shrink its denominator.
+
+## Gold set construction (2026-11-28)
+
+Built by `uv run python -m datasets.build_gold`, from CUAD's span annotations
+(`CUAD_v1/CUAD_v1.json`), not the short answers in `master_clauses.csv` — "Delaware" and "Yes"
+cannot be located on a page.
+
+| field | value |
+|---|---|
+| documents with annotations | 50 / 50 |
+| candidate spans located | 66 (48 governing law, 18 termination for convenience) |
+| spans unlocated | **0** (no ambiguous or unmatched prefixes) |
+| frozen items | 30 (15 + 15), round-robin in document order |
+| page locator | normalised prefix of the CUAD span, longest match that hits exactly one page (D7) |
+
+The 30 items are frozen and hashed. `services/eval/run_eval.py` refuses to run if the file no
+longer matches `datasets/manifest.json`, so a "tuned" gold set cannot be measured by accident
+(D8). Rebuilding is one command (`make gold`) and invalidates every number above.
+
+## Metric definitions (copied from `services/eval/metrics.py`, fixed before the first run)
+
+- **page_rank** — 1-based rank of the first retrieved chunk whose `doc_id` and `page` both equal
+  the gold item's; `None` when no such chunk is in the returned list.
+- **recall@k** — share of gold items whose `page_rank` is `<= k` (an item is either in the top k
+  or not).
+- **MRR@k** — mean of `1/page_rank` over all items, counting items not found in the top k as 0.
+- **doc_recall@k** — share of gold items with a chunk from the right document anywhere in the
+  top k, ignoring page — retrieved but cited the wrong page.
+
+## Reproducing
+
+```bash
+uv run python -m datasets.build_gold                    # freeze the 30-item gold set (hashes it)
+uv run python -m services.eval.run_eval --tag full      # 30 items, k=8, writes a run file
+uv run python -m services.eval.run_eval --limit 10 --tag fast
+```
+
+`make` is not installed on the Windows host that produced these numbers; `make gold` and
+`make eval` are one-line wrappers around the `uv run python -m ...` commands above.

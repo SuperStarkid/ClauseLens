@@ -1,0 +1,438 @@
+{
+  "dataset": "CUAD v1",
+  "source": {
+    "huggingface": "https://huggingface.co/datasets/theatticusproject/cuad",
+    "doi": "10.5281/zenodo.4595826",
+    "revision": "main",
+    "master_csv": "CUAD_v1/master_clauses.csv"
+  },
+  "licence": "CUAD v1 annotations are CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The underlying contracts are public SEC EDGAR filings and the dataset authors make no warranty about their licence status.",
+  "fetched_at_utc": "2026-11-28T17:48:42+00:00",
+  "count": 50,
+  "selection_rule": "first N contract names in CUAD_v1 master_clauses.csv file order that match a PDF in the dataset",
+  "selection_hash": "08d28f3660d3da00d5f29d43c774c19b88dd3a203b9f83b1e5f55a108a334c26",
+  "documents": [
+    {
+      "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+      "original_name": "CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Affiliate_Agreements/CybergyHoldingsInc_20140520_10-Q_EX-10.27_8605784_EX-10.27_Affiliate Agreement.pdf",
+      "file": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement.pdf",
+      "pdf_sha256": "5ff941d3f3f1b098af57818d5b78fb6226a9f2abe6e910f6e22cdaab95a4f3bd",
+      "bytes": 134300
+    },
+    {
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "original_name": "EuromediaHoldingsCorp_20070215_10SB12G_EX-10.B(01)_525118_EX-10.B(01)_Content License Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/License_Agreements/EuromediaHoldingsCorp_20070215_10SB12G_EX-10.B(01)_525118_EX-10.B(01)_Content License Agreement.pdf",
+      "file": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice.pdf",
+      "pdf_sha256": "ccff5be7dd06007d9f33c2b7da5eda90b2bf36113037aa01f033e1f3cab2c8dd",
+      "bytes": 159478
+    },
+    {
+      "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+      "original_name": "FulucaiProductionsLtd_20131223_10-Q_EX-10.9_8368347_EX-10.9_Content License Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/License_Agreements/FulucaiProductionsLtd_20131223_10-Q_EX-10.9_8368347_EX-10.9_Content License Agreement.pdf",
+      "file": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre.pdf",
+      "pdf_sha256": "6a030ed8d8f65605e86f7e6e48316aa823800a0b5ece674ad7fea0147e1a00ad",
+      "bytes": 110262
+    },
+    {
+      "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+      "original_name": "GopageCorp_20140221_10-K_EX-10.1_8432966_EX-10.1_Content License Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/License_Agreements/GopageCorp_20140221_10-K_EX-10.1_8432966_EX-10.1_Content License Agreement.pdf",
+      "file": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement.pdf",
+      "pdf_sha256": "e47c0a306605c8fe15d018a7adfbda09dd19d7995bd0e9693df363ee9a75d4dd",
+      "bytes": 139643
+    },
+    {
+      "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+      "original_name": "IdeanomicsInc_20160330_10-K_EX-10.26_9512211_EX-10.26_Content License Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/License_Agreements/IdeanomicsInc_20160330_10-K_EX-10.26_9512211_EX-10.26_Content License Agreement.pdf",
+      "file": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement.pdf",
+      "pdf_sha256": "70a096f54dc6627a28c12d1ff75efce19f6b54d781b7b69fd322ca811e38f0ce",
+      "bytes": 266980
+    },
+    {
+      "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+      "original_name": "DeltathreeInc_19991102_S-1A_EX-10.19_6227850_EX-10.19_Co-Branding Agreement_ Service Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Co_Branding/DeltathreeInc_19991102_S-1A_EX-10.19_6227850_EX-10.19_Co-Branding Agreement_ Service Agreement.pdf",
+      "file": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv.pdf",
+      "pdf_sha256": "5f15f443209546416c92da26878043bd0b3a17098ed2425d16e228c10a8bfb17",
+      "bytes": 126438
+    },
+    {
+      "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+      "original_name": "EdietsComInc_20001030_10QSB_EX-10.4_2606646_EX-10.4_Co-Branding Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Co_Branding/EdietsComInc_20001030_10QSB_EX-10.4_2606646_EX-10.4_Co-Branding Agreement.pdf",
+      "file": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement.pdf",
+      "pdf_sha256": "2982db831b823da1eeca18d68049da85bf4a8dc9d60b0dac30014b4ba814a53e",
+      "bytes": 141144
+    },
+    {
+      "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+      "original_name": "IntegrityMediaInc_20010329_10-K405_EX-10.17_2373875_EX-10.17_Co-Branding Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Co_Branding/IntegrityMediaInc_20010329_10-K405_EX-10.17_2373875_EX-10.17_Co-Branding Agreement.pdf",
+      "file": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme.pdf",
+      "pdf_sha256": "327a022acfd7492855d0b19c898eec8a78031367b759da6691129240cf17913d",
+      "bytes": 62746
+    },
+    {
+      "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+      "original_name": "MusclepharmCorp_20170208_10-KA_EX-10.38_9893581_EX-10.38_Co-Branding Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Co_Branding/MusclepharmCorp_20170208_10-KA_EX-10.38_9893581_EX-10.38_Co-Branding Agreement.pdf",
+      "file": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement.pdf",
+      "pdf_sha256": "2a449f040e6b724bc4de62c5901b78ede23c6df75df91c36a476ee11cb06a38b",
+      "bytes": 275429
+    },
+    {
+      "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+      "original_name": "TomOnlineInc_20060501_20-F_EX-4.46_749700_EX-4.46_Co-Branding Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Co_Branding/TomOnlineInc_20060501_20-F_EX-4.46_749700_EX-4.46_Co-Branding Agreement.pdf",
+      "file": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement.pdf",
+      "pdf_sha256": "79d7376a8d3961ab2e72632a919735da62e4bdc1d30aaf573ed24479980b7611",
+      "bytes": 278409
+    },
+    {
+      "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+      "original_name": "ConformisInc_20191101_10-Q_EX-10.6_11861402_EX-10.6_Development Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Development/ConformisInc_20191101_10-Q_EX-10.6_11861402_EX-10.6_Development Agreement.pdf",
+      "file": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement.pdf",
+      "pdf_sha256": "1898e7e28a41e73106b3def7876002da7428d79bd42971bdddfbea6570947f82",
+      "bytes": 262917
+    },
+    {
+      "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+      "original_name": "EtonPharmaceuticalsInc_20191114_10-Q_EX-10.1_11893941_EX-10.1_Development Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Development/EtonPharmaceuticalsInc_20191114_10-Q_EX-10.1_11893941_EX-10.1_Development Agreement.pdf",
+      "file": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem.pdf",
+      "pdf_sha256": "713dd19746ead7a3f5f2d1d3f23b81c3beb3485eba8b267845fb76af7d53bee9",
+      "bytes": 247649
+    },
+    {
+      "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+      "original_name": "FuelcellEnergyInc_20191106_8-K_EX-10.1_11868007_EX-10.1_Development Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Development/FuelcellEnergyInc_20191106_8-K_EX-10.1_11868007_EX-10.1_Development Agreement.pdf",
+      "file": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement.pdf",
+      "pdf_sha256": "641f3ea87cb562b1977c4732d45e4d13bb85c0ffca4f477950e40ae0b5e18d85",
+      "bytes": 292361
+    },
+    {
+      "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+      "original_name": "ReedsInc_20191113_10-Q_EX-10.4_11888303_EX-10.4_Development Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Development/ReedsInc_20191113_10-Q_EX-10.4_11888303_EX-10.4_Development Agreement.pdf",
+      "file": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement.pdf",
+      "pdf_sha256": "6648dce9a8d19d1d2e56bc660dd42e64a4e677ffcddedc4635b092d10fc17c4a",
+      "bytes": 187096
+    },
+    {
+      "doc_id": "fusemedicalinc-20190321-10-k-ex-10-43-11575454-ex-10-43-distributor-agreement",
+      "original_name": "FuseMedicalInc_20190321_10-K_EX-10.43_11575454_EX-10.43_Distributor Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Distributor/FuseMedicalInc_20190321_10-K_EX-10.43_11575454_EX-10.43_Distributor Agreement.pdf",
+      "file": "fusemedicalinc-20190321-10-k-ex-10-43-11575454-ex-10-43-distributor-agreement.pdf",
+      "pdf_sha256": "692444f7ad492a7a15297115d7af9b44412d616570f4df9c72243895a8f7df93",
+      "bytes": 168013
+    },
+    {
+      "doc_id": "gentechholdingsinc-20190808-1-a-ex1a-6-mat-ctrct-11776814-ex1a-6-mat-ctrct-distr",
+      "original_name": "GentechHoldingsInc_20190808_1-A_EX1A-6 MAT CTRCT_11776814_EX1A-6 MAT CTRCT_Distributor Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Distributor/GentechHoldingsInc_20190808_1-A_EX1A-6 MAT CTRCT_11776814_EX1A-6 MAT CTRCT_Distributor Agreement.pdf",
+      "file": "gentechholdingsinc-20190808-1-a-ex1a-6-mat-ctrct-11776814-ex1a-6-mat-ctrct-distr.pdf",
+      "pdf_sha256": "54764f10e7bb726a380443e2cc69898c2727d8da278b74efd793aeb30c9614b6",
+      "bytes": 156725
+    },
+    {
+      "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+      "original_name": "ImineCorp_20180725_S-1_EX-10.5_11275970_EX-10.5_Distributor Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Distributor/ImineCorp_20180725_S-1_EX-10.5_11275970_EX-10.5_Distributor Agreement.pdf",
+      "file": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement.pdf",
+      "pdf_sha256": "570c3ae4bdf0b54427ed4bde77bdf9b63eeef613c206a65efce575d84e153921",
+      "bytes": 147750
+    },
+    {
+      "doc_id": "innerscopehearingtechnologiesinc-20181109-8-k-ex-10-6-11419704-ex-10-6-distribut",
+      "original_name": "InnerscopeHearingTechnologiesInc_20181109_8-K_EX-10.6_11419704_EX-10.6_Distributor Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Distributor/InnerscopeHearingTechnologiesInc_20181109_8-K_EX-10.6_11419704_EX-10.6_Distributor Agreement.pdf",
+      "file": "innerscopehearingtechnologiesinc-20181109-8-k-ex-10-6-11419704-ex-10-6-distribut.pdf",
+      "pdf_sha256": "ac0b23b019fabd43ccaef6b8e721604535888a5f8f98b77794af9c783aee3dc7",
+      "bytes": 145957
+    },
+    {
+      "doc_id": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement",
+      "original_name": "WaterNowInc_20191120_10-Q_EX-10.12_11900227_EX-10.12_Distributor Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Distributor/WaterNowInc_20191120_10-Q_EX-10.12_11900227_EX-10.12_Distributor Agreement.pdf",
+      "file": "waternowinc-20191120-10-q-ex-10-12-11900227-ex-10-12-distributor-agreement.pdf",
+      "pdf_sha256": "0349e39572970797cbd841453b8c9e7963f8c902c87f192b5a81f038b8fca015",
+      "bytes": 240529
+    },
+    {
+      "doc_id": "gridironbionutrientsinc-20171206-8-k-ex-10-2-10972556-ex-10-2-endorsement-agreem",
+      "original_name": "GridironBionutrientsInc_20171206_8-K_EX-10.2_10972556_EX-10.2_Endorsement Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Endorsement/GridironBionutrientsInc_20171206_8-K_EX-10.2_10972556_EX-10.2_Endorsement Agreement.pdf",
+      "file": "gridironbionutrientsinc-20171206-8-k-ex-10-2-10972556-ex-10-2-endorsement-agreem.pdf",
+      "pdf_sha256": "70242fc7cf247c23199e77c3eb3d6a9496412b79c2431655ed8ade17adfff876",
+      "bytes": 160922
+    },
+    {
+      "doc_id": "ecosciencesolutionsinc-20171117-8-k-ex-10-1-10956472-ex-10-1-endorsement-agreeme",
+      "original_name": "EcoScienceSolutionsInc_20171117_8-K_EX-10.1_10956472_EX-10.1_Endorsement Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Endorsement/EcoScienceSolutionsInc_20171117_8-K_EX-10.1_10956472_EX-10.1_Endorsement Agreement.pdf",
+      "file": "ecosciencesolutionsinc-20171117-8-k-ex-10-1-10956472-ex-10-1-endorsement-agreeme.pdf",
+      "pdf_sha256": "ffe63f581a42b207da816789a35816689d053dc5481168d2ef011fa2a7ff680f",
+      "bytes": 123193
+    },
+    {
+      "doc_id": "nakedbrandgroupinc-20150731-pos-am-on-s-1-ex-10-75-9196027-ex-10-75-endorsement",
+      "original_name": "NakedBrandGroupInc_20150731_POS AM (on S-1)_EX-10.75_9196027_EX-10.75_Endorsement Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Endorsement/NakedBrandGroupInc_20150731_POS AM (on S-1)_EX-10.75_9196027_EX-10.75_Endorsement Agreement.pdf",
+      "file": "nakedbrandgroupinc-20150731-pos-am-on-s-1-ex-10-75-9196027-ex-10-75-endorsement.pdf",
+      "pdf_sha256": "1e23197c52f7df6560111b727fa7d4a56b83a9a520563f77c75149da84baadea",
+      "bytes": 244901
+    },
+    {
+      "doc_id": "rgcresourcesinc-20151216-8-k-ex-10-3-9372751-ex-10-3-franchise-agreement",
+      "original_name": "RgcResourcesInc_20151216_8-K_EX-10.3_9372751_EX-10.3_Franchise Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Franchise/RgcResourcesInc_20151216_8-K_EX-10.3_9372751_EX-10.3_Franchise Agreement.pdf",
+      "file": "rgcresourcesinc-20151216-8-k-ex-10-3-9372751-ex-10-3-franchise-agreement.pdf",
+      "pdf_sha256": "d238b2639eb25207d179381eee57a0b04af6e42fd416acc22d20aebebb462239",
+      "bytes": 103990
+    },
+    {
+      "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+      "original_name": "SimplicityEsportsGamingCompany_20181130_8-K_EX-10.1_11444071_EX-10.1_Franchise Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Franchise/SimplicityEsportsGamingCompany_20181130_8-K_EX-10.1_11444071_EX-10.1_Franchise Agreement.pdf",
+      "file": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a.pdf",
+      "pdf_sha256": "bef0da88d542d5f6bca89795103c8aac859b92d0d0cb0b9bb70950f655e013d6",
+      "bytes": 152483
+    },
+    {
+      "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+      "original_name": "Freecook_20180605_S-1_EX-10.3_11233807_EX-10.3_Hosting Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Hosting/Freecook_20180605_S-1_EX-10.3_11233807_EX-10.3_Hosting Agreement.pdf",
+      "file": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement.pdf",
+      "pdf_sha256": "4f7f73fad7d3f00c1f17c11894ac56867d049a7de006b38f172120e5c7bf458e",
+      "bytes": 133030
+    },
+    {
+      "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+      "original_name": "PareteumCorp_20081001_8-K_EX-99.1_2654808_EX-99.1_Hosting Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Hosting/PareteumCorp_20081001_8-K_EX-99.1_2654808_EX-99.1_Hosting Agreement.pdf",
+      "file": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement.pdf",
+      "pdf_sha256": "72031417b50f6e52fef4056c57923b08f6d643413b5770a838aa9069a717aa47",
+      "bytes": 278128
+    },
+    {
+      "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+      "original_name": "VitalibisInc_20180316_8-K_EX-10.2_11100168_EX-10.2_Hosting Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Hosting/VitalibisInc_20180316_8-K_EX-10.2_11100168_EX-10.2_Hosting Agreement.pdf",
+      "file": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement.pdf",
+      "pdf_sha256": "28fcfe953491d7f677b7518e40d934773047e636a9b09fde364e9bc3c0e5bd6f",
+      "bytes": 232210
+    },
+    {
+      "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+      "original_name": "QuantumGroupIncFl_20090120_8-K_EX-99.2_3672910_EX-99.2_Hosting Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Hosting/QuantumGroupIncFl_20090120_8-K_EX-99.2_3672910_EX-99.2_Hosting Agreement.pdf",
+      "file": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement.pdf",
+      "pdf_sha256": "d2538508941599f64bd7831cf89d74a8bfc55bd4c3bd43022337ead91c5ac381",
+      "bytes": 430391
+    },
+    {
+      "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+      "original_name": "CerenceInc_20191002_8-K_EX-10.4_11827494_EX-10.4_Intellectual Property Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/IP/CerenceInc_20191002_8-K_EX-10.4_11827494_EX-10.4_Intellectual Property Agreement.pdf",
+      "file": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement.pdf",
+      "pdf_sha256": "90f601b037396d105278da91ff3db5edc973a673fa87da986327016e5f9a63d6",
+      "bytes": 193486
+    },
+    {
+      "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+      "original_name": "GarrettMotionInc_20181001_8-K_EX-2.4_11364532_EX-2.4_Intellectual Property Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/IP/GarrettMotionInc_20181001_8-K_EX-2.4_11364532_EX-2.4_Intellectual Property Agreement.pdf",
+      "file": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree.pdf",
+      "pdf_sha256": "f92c484e33943e0adb94e80e52fa17d6dcef3126ad355db4b1307d22a4185d51",
+      "bytes": 214178
+    },
+    {
+      "doc_id": "rareelementresourcesltd-20171019-sc-13d-ex-99-4-10897534-ex-99-4-intellectual-pr",
+      "original_name": "RareElementResourcesLtd_20171019_SC 13D_EX-99.4_10897534_EX-99.4_Intellectual Property Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/IP/RareElementResourcesLtd_20171019_SC 13D_EX-99.4_10897534_EX-99.4_Intellectual Property Agreement.pdf",
+      "file": "rareelementresourcesltd-20171019-sc-13d-ex-99-4-10897534-ex-99-4-intellectual-pr.pdf",
+      "pdf_sha256": "dc26906de897464aacabde5c10965acfc7a78c7e5aaae6f058687fa5a725e8c2",
+      "bytes": 180502
+    },
+    {
+      "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+      "original_name": "ArtaraTherapeuticsInc_20200110_8-K_EX-10.5_11943350_EX-10.5_License Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/License_Agreements/ArtaraTherapeuticsInc_20200110_8-K_EX-10.5_11943350_EX-10.5_License Agreement.pdf",
+      "file": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement.pdf",
+      "pdf_sha256": "228f04dd3e07108465434974bce69306fe29e9fa26fba4a2e117b3d24381ca06",
+      "bytes": 227144
+    },
+    {
+      "doc_id": "gpaqacquisitionholdingsinc-20200123-s-4a-ex-10-6-11951677-ex-10-6-license-agreem",
+      "original_name": "GpaqAcquisitionHoldingsInc_20200123_S-4A_EX-10.6_11951677_EX-10.6_License Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/License_Agreements/GpaqAcquisitionHoldingsInc_20200123_S-4A_EX-10.6_11951677_EX-10.6_License Agreement.pdf",
+      "file": "gpaqacquisitionholdingsinc-20200123-s-4a-ex-10-6-11951677-ex-10-6-license-agreem.pdf",
+      "pdf_sha256": "f4e98d86568f818283da3ffba389eb543de84e7e71089b631bdc40c8ead896b8",
+      "bytes": 218517
+    },
+    {
+      "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+      "original_name": "CytodynInc_20200109_10-Q_EX-10.5_11941634_EX-10.5_License Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/License_Agreements/CytodynInc_20200109_10-Q_EX-10.5_11941634_EX-10.5_License Agreement.pdf",
+      "file": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement.pdf",
+      "pdf_sha256": "7338829142b4005fa66bc899505d56e6ce46ab8e5ccde9fa69a5e2a9cfcb1452",
+      "bytes": 346013
+    },
+    {
+      "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+      "original_name": "VirtuosoSurgicalInc_20191227_1-A_EX1A-6 MAT CTRCT_11933379_EX1A-6 MAT CTRCT_License Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/License_Agreements/VirtuosoSurgicalInc_20191227_1-A_EX1A-6 MAT CTRCT_11933379_EX1A-6 MAT CTRCT_License Agreement.pdf",
+      "file": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice.pdf",
+      "pdf_sha256": "e0662f69d153fc3fb97351871313886aaae50d0d923c38c2be3cd7a20a8086f6",
+      "bytes": 197269
+    },
+    {
+      "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+      "original_name": "AtnInternationalInc_20191108_10-Q_EX-10.1_11878541_EX-10.1_Maintenance Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Maintenance/AtnInternationalInc_20191108_10-Q_EX-10.1_11878541_EX-10.1_Maintenance Agreement.pdf",
+      "file": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement.pdf",
+      "pdf_sha256": "70d0b708cb1858d18ebfc2711a44595a0e8f7d5256b305cf0d65a4fdb57a37cd",
+      "bytes": 477104
+    },
+    {
+      "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+      "original_name": "BloomEnergyCorp_20180321_DRSA (on S-1)_EX-10_11240356_EX-10_Maintenance Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Maintenance/BloomEnergyCorp_20180321_DRSA (on S-1)_EX-10_11240356_EX-10_Maintenance Agreement.pdf",
+      "file": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement.pdf",
+      "pdf_sha256": "f8d3645cbe61a17aa12b674c7d976683280319c14b2d0bb05345fe7cc111652d",
+      "bytes": 366384
+    },
+    {
+      "doc_id": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement",
+      "original_name": "HerImports_20161018_8-KA_EX-10.14_9765707_EX-10.14_Maintenance Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Maintenance/HerImports_20161018_8-KA_EX-10.14_9765707_EX-10.14_Maintenance Agreement.pdf",
+      "file": "herimports-20161018-8-ka-ex-10-14-9765707-ex-10-14-maintenance-agreement.pdf",
+      "pdf_sha256": "09f0aa439b6f1b49e8c46972498520d8218b117fa366a4a30ac131e0dc068c3a",
+      "bytes": 133480
+    },
+    {
+      "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+      "original_name": "InmodeLtd_20190729_F-1A_EX-10.9_11743243_EX-10.9_Manufacturing Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Manufacturing/InmodeLtd_20190729_F-1A_EX-10.9_11743243_EX-10.9_Manufacturing Agreement.pdf",
+      "file": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement.pdf",
+      "pdf_sha256": "7dfa0206dbcf443dc8334a2b1dcc50a824bf5666a75603b8c63b141aaaceacee",
+      "bytes": 177402
+    },
+    {
+      "doc_id": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing",
+      "original_name": "NeuroboPharmaceuticalsInc_20190903_S-4_EX-10.36_11802165_EX-10.36_Manufacturing Agreement_ Supply Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Manufacturing/NeuroboPharmaceuticalsInc_20190903_S-4_EX-10.36_11802165_EX-10.36_Manufacturing Agreement_ Supply Agreement.pdf",
+      "file": "neurobopharmaceuticalsinc-20190903-s-4-ex-10-36-11802165-ex-10-36-manufacturing.pdf",
+      "pdf_sha256": "e2e4e4112c04c2ab1938845660e880c1335866edfc1dedd577e4171d4aec5398",
+      "bytes": 193616
+    },
+    {
+      "doc_id": "kitovpharmaltd-20190326-20-f-ex-4-15-11584449-ex-4-15-manufacturing-agreement",
+      "original_name": "KitovPharmaLtd_20190326_20-F_EX-4.15_11584449_EX-4.15_Manufacturing Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Manufacturing/KitovPharmaLtd_20190326_20-F_EX-4.15_11584449_EX-4.15_Manufacturing Agreement.pdf",
+      "file": "kitovpharmaltd-20190326-20-f-ex-4-15-11584449-ex-4-15-manufacturing-agreement.pdf",
+      "pdf_sha256": "5850e801153af9b95cc558739ba1aef8d094042edf928163c8bbf5f8f00ef746",
+      "bytes": 216322
+    },
+    {
+      "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+      "original_name": "UpjohnInc_20200121_10-12G_EX-2.6_11948692_EX-2.6_Manufacturing Agreement_ Supply Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Manufacturing/UpjohnInc_20200121_10-12G_EX-2.6_11948692_EX-2.6_Manufacturing Agreement_ Supply Agreement.pdf",
+      "file": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply.pdf",
+      "pdf_sha256": "893909bf198d75e1b608756b10eea3b698b42cc0d5de30d984f0da48e797ecbb",
+      "bytes": 484132
+    },
+    {
+      "doc_id": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing",
+      "original_name": "CcRealEstateIncomeFundadv_20181205_POS 8C_EX-99.(H)(3)_11447739_EX-99.(H)(3)_Marketing Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Marketing/CcRealEstateIncomeFundadv_20181205_POS 8C_EX-99.(H)(3)_11447739_EX-99.(H)(3)_Marketing Agreement.pdf",
+      "file": "ccrealestateincomefundadv-20181205-pos-8c-ex-99-h-3-11447739-ex-99-h-3-marketing.pdf",
+      "pdf_sha256": "50f0d2742c2e4294c12a7a9f4f53498de7b97660fdc3f42c1ce902905c16854e",
+      "bytes": 211866
+    },
+    {
+      "doc_id": "emmiscommunicationscorp-20191125-8-k-ex-10-6-11906433-ex-10-6-marketing-agreemen",
+      "original_name": "EmmisCommunicationsCorp_20191125_8-K_EX-10.6_11906433_EX-10.6_Marketing Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Marketing/EmmisCommunicationsCorp_20191125_8-K_EX-10.6_11906433_EX-10.6_Marketing Agreement.pdf",
+      "file": "emmiscommunicationscorp-20191125-8-k-ex-10-6-11906433-ex-10-6-marketing-agreemen.pdf",
+      "pdf_sha256": "0c43a046cf9ce251146dc49980e0a804f4bbe39bcd73d0caab432846678aa377",
+      "bytes": 140747
+    },
+    {
+      "doc_id": "todosmedicalltd-20190328-20-f-ex-4-10-11587157-ex-4-10-marketing-agreement-resel",
+      "original_name": "TodosMedicalLtd_20190328_20-F_EX-4.10_11587157_EX-4.10_Marketing Agreement_ Reseller Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Marketing/TodosMedicalLtd_20190328_20-F_EX-4.10_11587157_EX-4.10_Marketing Agreement_ Reseller Agreement.pdf",
+      "file": "todosmedicalltd-20190328-20-f-ex-4-10-11587157-ex-4-10-marketing-agreement-resel.pdf",
+      "pdf_sha256": "e0e2e96e105138d030e44a2d0d94072264bb166a54ac1f7272fd6cff952bf578",
+      "bytes": 197615
+    },
+    {
+      "doc_id": "vertexenergyinc-20200113-8-k-ex-10-1-11943624-ex-10-1-marketing-agreement",
+      "original_name": "VertexEnergyInc_20200113_8-K_EX-10.1_11943624_EX-10.1_Marketing Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Marketing/VertexEnergyInc_20200113_8-K_EX-10.1_11943624_EX-10.1_Marketing Agreement.pdf",
+      "file": "vertexenergyinc-20200113-8-k-ex-10-1-11943624-ex-10-1-marketing-agreement.pdf",
+      "pdf_sha256": "499d5177fa01e042ff344a1f9ae3a5f5d700abe9f7efd5beabe5f169755cab08",
+      "bytes": 200914
+    },
+    {
+      "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+      "original_name": "XpresspaGroupInc_20190401_10-K_EX-10.28_11599457_EX-10.28_Marketing Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Marketing/XpresspaGroupInc_20190401_10-K_EX-10.28_11599457_EX-10.28_Marketing Agreement.pdf",
+      "file": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement.pdf",
+      "pdf_sha256": "f58e78e987e71bdb8c3756fa5d0980b04a667bb47ba016c4e5c435e3cd88745d",
+      "bytes": 216432
+    },
+    {
+      "doc_id": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement",
+      "original_name": "FerroglobePlc_20150624_F-4A_EX-10.20_9154746_EX-10.20_Outsourcing Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Outsourcing/FerroglobePlc_20150624_F-4A_EX-10.20_9154746_EX-10.20_Outsourcing Agreement.pdf",
+      "file": "ferroglobeplc-20150624-f-4a-ex-10-20-9154746-ex-10-20-outsourcing-agreement.pdf",
+      "pdf_sha256": "9d8734bf7d20fe8e2e2503c7608e5f19f4ebf5858c65a26ef38cb84bc79eeaa3",
+      "bytes": 230276
+    },
+    {
+      "doc_id": "imperialgardenresortinc-20161028-drs-on-f-1-ex-10-13-9963189-ex-10-13-outsourcin",
+      "original_name": "ImperialGardenResortInc_20161028_DRS (on F-1)_EX-10.13_9963189_EX-10.13_Outsourcing Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Outsourcing/ImperialGardenResortInc_20161028_DRS (on F-1)_EX-10.13_9963189_EX-10.13_Outsourcing Agreement.pdf",
+      "file": "imperialgardenresortinc-20161028-drs-on-f-1-ex-10-13-9963189-ex-10-13-outsourcin.pdf",
+      "pdf_sha256": "76fc84de3c64d411971268fda2a5efa607dd26bf80c2ca336922dcd700db712c",
+      "bytes": 127411
+    },
+    {
+      "doc_id": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing",
+      "original_name": "ParatekPharmaceuticalsInc_20170505_10-KA_EX-10.29_10323872_EX-10.29_Outsourcing Agreement.pdf",
+      "source_path": "CUAD_v1/full_contract_pdf/Part_I/Outsourcing/ParatekPharmaceuticalsInc_20170505_10-KA_EX-10.29_10323872_EX-10.29_Outsourcing Agreement.pdf",
+      "file": "paratekpharmaceuticalsinc-20170505-10-ka-ex-10-29-10323872-ex-10-29-outsourcing.pdf",
+      "pdf_sha256": "efdc607a19a80f5dd4d5a385baf876a08c5e51fdbaa08bc8332f16c422d4ae7e",
+      "bytes": 322773
+    }
+  ],
+  "unmatched_csv_names": [],
+  "gold": {
+    "path": "datasets/gold-extractive.jsonl",
+    "count": 30,
+    "sha256": "78995446d50c7e3a1043eb805857ee4b7f8e3f89eebd001445f9537c788693f2",
+    "built_at_utc": "2026-11-28T19:25:57+00:00",
+    "clauses": [
+      "governing_law",
+      "termination_for_convenience"
+    ],
+    "selection_rule": "round-robin over the two clause types in datasets/manifest.json document order, first N located annotation spans; an item is located only when a normalised prefix of the CUAD answer span occurs on exactly one page of that document",
+    "candidates_per_clause": {
+      "governing_law": 48,
+      "termination_for_convenience": 18
+    },
+    "selected_per_clause": {
+      "governing_law": 15,
+      "termination_for_convenience": 15
+    },
+    "spans_unlocated": 0,
+    "unlocated_reasons": {}
+  }
+}

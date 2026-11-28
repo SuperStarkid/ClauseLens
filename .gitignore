@@ -1,0 +1,29 @@
+# ---- secrets: never committed, .env.example is the template ----
+.env
+.env.*
+!.env.example
+
+# ---- python ----
+.venv/
+__pycache__/
+*.py[cod]
+
+# ---- node / next.js ----
+node_modules/
+.next/
+out/
+.turbo/
+
+# ---- data: large or regenerable, rebuilt by `make ingest` / `make embed` ----
+data/raw/
+data/chunks/
+data/embeddings/
+
+# ---- eval run outputs (numbers live in docs/results.md, not in committed runs) ----
+services/eval/runs/
+# per-item answer cache: machine-local, avoids re-spending provider quota (D16)
+services/eval/cache/
+
+# ---- os noise ----
+.DS_Store
+Thumbs.db

@@ -1,0 +1,30 @@
+-- ClauseLens schema (Step 2b). Idempotent: safe to re-run.
+-- Apply with: uv run python -m packages.core.db --init
+
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE IF NOT EXISTS chunks (
+    chunk_id     text    PRIMARY KEY,   -- "<doc_id>:p<page>:c<i>", stable for a given ingest
+    doc_id       text    NOT NULL,
+    page         integer NOT NULL,      -- 1-based PDF page; citations point here
+    chunk_index  integer NOT NULL,
+    text         text    NOT NULL,      -- verbatim page substring, never reflowed
+    word_pieces  integer NOT NULL,
+    token_count  integer NOT NULL,      -- bge tokens incl. [CLS]/[SEP]; always <= 512
+    embedding    vector(384) NOT NULL   -- bge-small-en-v1.5, L2-normalised
+);
+
+-- Page lookups (eval inspection, "show me the cited page").
+CREATE INDEX IF NOT EXISTS chunks_doc_page_idx ON chunks (doc_id, page);
+
+-- Approximate nearest neighbour over cosine distance. Safe to create on an empty
+-- table; `make embed` truncates and reloads in place.
+CREATE INDEX IF NOT EXISTS chunks_embedding_idx
+    ON chunks USING hnsw (embedding vector_cosine_ops);
+
+-- Provenance for whatever is loaded right now: embedding model, chunk window,
+-- corpus selection hash. Lets an eval number be traced back without local files.
+CREATE TABLE IF NOT EXISTS corpus_meta (
+    key   text PRIMARY KEY,
+    value jsonb NOT NULL
+);

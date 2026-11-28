@@ -1,0 +1,159 @@
+"""Postgres + pgvector access: connection, schema, bulk load, ANN query.
+
+One module so the eval runner and the API execute the same SQL -- if retrieval
+changes, both see it (D4).
+
+Vectors are passed as pgvector text literals (`'[0.1,0.2,...]'::vector`) rather than
+registering the `vector` type on the connection. That keeps this module importable
+and its CLI usable before the extension exists, at the cost of ~5 KB of text per
+query, which is nothing next to the model call.
+
+Every statement runs on an autocommit connection: Neon is remote, so a transaction
+spanning the whole load would hold locks for the duration of a network transfer.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any, Iterable, Sequence
+
+import psycopg
+from dotenv import load_dotenv
+
+SCHEMA_PATH = Path(__file__).with_name("schema.sql")
+DIM = 384  # bge-small-en-v1.5 hidden size; also the vector(384) column
+
+
+def dsn() -> str:
+    """Connection string, or a clear failure explaining how to set it."""
+    load_dotenv()
+    url = (os.environ.get("DATABASE_URL") or "").strip()
+    if not url:
+        raise SystemExit(
+            "DATABASE_URL is not set. Put the Neon connection string (keep ?sslmode=require)\n"
+            "in .env, then re-run. See .env.example."
+        )
+    return url
+
+
+def connect() -> psycopg.Connection:
+    """Autocommit connection with a short connect timeout."""
+    return psycopg.connect(dsn(), autocommit=True, connect_timeout=15)
+
+
+def init_schema(conn: psycopg.Connection) -> None:
+    """Create extension, tables and indexes (idempotent)."""
+    try:
+        conn.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
+    except psycopg.errors.InsufficientPrivilege as exc:  # pragma: no cover - env specific
+        raise SystemExit(
+            f"could not create the vector extension: {exc}\n"
+            "Enable pgvector on this database (on Neon: SQL editor -> "
+            "`CREATE EXTENSION vector;`) and re-run."
+        ) from exc
+
+
+def vector_literal(values: Sequence[float]) -> str:
+    """Render a vector as pgvector's text form. Fixed precision keeps writes deterministic."""
+    return "[" + ",".join(f"{float(v):.7f}" for v in values) + "]"
+
+
+def count_chunks(conn: psycopg.Connection) -> int:
+    return conn.execute("SELECT count(*) FROM chunks").fetchone()[0]
+
+
+def replace_chunks(conn: psycopg.Connection, rows: Iterable[dict[str, Any]]) -> int:
+    """Truncate `chunks` and insert `rows`. Returns rows written.
+
+    Truncate-then-insert rather than upsert: the embedder owns the whole table, and a
+    partial update would leave vectors from two different models in one index, which
+    would quietly corrupt every retrieval score.
+    """
+    payload = [
+        (
+            row["chunk_id"],
+            row["doc_id"],
+            row["page"],
+            row["chunk_index"],
+            row["text"],
+            row["word_pieces"],
+            row["token_count"],
+            vector_literal(row["embedding"]),
+        )
+        for row in rows
+    ]
+    if not payload:
+        raise SystemExit("refusing to truncate chunks: no rows to load")
+    conn.execute("TRUNCATE chunks")
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO chunks (chunk_id, doc_id, page, chunk_index, text, word_pieces,"
+            " token_count, embedding) VALUES (%s,%s,%s,%s,%s,%s,%s,%s::vector)",
+            payload,
+        )
+    return len(payload)
+
+
+def set_meta(conn: psycopg.Connection, values: dict[str, Any]) -> None:
+    """Write provenance key/values into corpus_meta."""
+    with conn.cursor() as cur:
+        for key, value in values.items():
+            cur.execute(
+                "INSERT INTO corpus_meta (key, value) VALUES (%s, %s::jsonb)"
+                " ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                (key, json.dumps(value)),
+            )
+
+
+def search(
+    conn: psycopg.Connection, query_vector: Sequence[float], k: int = 8
+) -> list[dict[str, Any]]:
+    """Top-k chunks by cosine distance, nearest first. `score` is cosine similarity."""
+    literal = vector_literal(query_vector)
+    sql = (
+        "SELECT chunk_id, doc_id, page, chunk_index, text, token_count,"
+        " 1 - (embedding <=> %s::vector) AS score"
+        " FROM chunks ORDER BY embedding <=> %s::vector LIMIT %s"
+    )
+    with conn.cursor() as cur:
+        cur.execute(sql, (literal, literal, k))
+        columns = [c.name for c in cur.description]
+        return [dict(zip(columns, row)) for row in cur.fetchall()]
+
+
+def page_chunks(conn: psycopg.Connection, doc_id: str, page: int) -> list[dict[str, Any]]:
+    """Every chunk cut from one page, in chunk order -- the oracle eval's context (D16).
+
+    These chunks carry no `score`: they were not ranked, they were *given* to the model, so a
+    cosine score here would be a fiction. Callers that print one must handle its absence.
+    """
+    sql = (
+        "SELECT chunk_id, doc_id, page, chunk_index, text, token_count"
+        " FROM chunks WHERE doc_id = %s AND page = %s ORDER BY chunk_index"
+    )
+    with conn.cursor() as cur:
+        cur.execute(sql, (doc_id, page))
+        columns = [c.name for c in cur.description]
+        return [dict(zip(columns, row)) for row in cur.fetchall()]
+
+
+def _main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="ClauseLens database utilities")
+    parser.add_argument("--init", action="store_true", help="apply schema.sql (idempotent)")
+    args = parser.parse_args(argv)
+
+    conn = connect()
+    if args.init:
+        init_schema(conn)
+        print(f"schema applied ({SCHEMA_PATH.name})")
+    print("chunks in database:", count_chunks(conn))
+    conn.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())

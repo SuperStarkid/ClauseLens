@@ -1,0 +1,7 @@
+# Normalise source line endings on every platform.
+* text=auto eol=lf
+
+# Except the frozen gold set: services/eval/run_eval.py verifies its sha256 against
+# datasets/manifest.json, so git must not rewrite its bytes (CRLF would change the hash and
+# make every run refuse to start with a misleading "gold set changed" error).
+datasets/gold-extractive.jsonl -text
