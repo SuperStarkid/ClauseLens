@@ -28,7 +28,9 @@ retrieval baseline (2026-11-28, k=8, 1659 chunks):
 questions name no contract, so that 2/30 splits into a contract-hit half and a page half:
 **4/30 found the right contract, 2/4 of those also found the page** (`uv run python -m
 services.eval.report docs/runs/20261128T192629Z-full.json`) — identification is the binding
-ceiling, and both page misses were off by exactly one page. The first
+ceiling; both page misses returned the page after the annotated one, and an offline audit
+against the PDFs showed the derived pages are correct (one is the continuation page of a clause
+split by a page break, the other a different termination article). The first
 answer-correctness run (same day) is **partial and labelled as such**: 12 of 30 items got an
 answer (`answer_coverage 0.4`; 10 × 503, 8 × 429), `answer_containment` and
 `answer_citation_correct` both 0/30, `grounded` 12/12 among the answers that exist. The free

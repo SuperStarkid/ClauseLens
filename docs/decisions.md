@@ -269,11 +269,18 @@ identification is fixed by putting a document in the query or by lexical/hybrid 
 page accuracy is fixed by D7's derivation and by reranking. Reported as one number they would
 have pointed at the wrong one.
 
-**Suspicion, unverified:** both page misses (`g012` expected p24, returned p25; `g026` expected
-p31, returned p32) landed on the page immediately after the expected one. That is the shape of
-the derived `expected_page` being off by one, or of the retriever picking the continuation page
-of a clause that spans a page break — not of it finding an unrelated clause. Check the span→page
-derivation before rerunning and before treating conditional recall as the clause-finding rate.
+**Suspicion, checked 2026-11-28 — rejected.** Both page misses (`g012` expected p24, returned
+p25; `g026` expected p31, returned p32) landed on the page after the expected one, which looked
+like D7's derived page being off by one. It is not: the gold span sits on the expected page in
+both the extracted PDF and the stored chunks (only that page contains it; the DB and PDF page
+numbering agree), so the derivation stands and no D7 change is needed. The two misses are
+different failures — `g026` is the *continuation page of the same clause* (`§11.2` splits across
+the p31→p32 break and the retriever took the half with the sub-items), while `g012` is a
+*different termination article* (`§18` on p25 rather than the annotated `§17.2` on p24).
+Consequence: page-exact `page_rank` scores a clause split by a page break the same as a wrong
+clause. Deciding whether an adjacent/continuation page should count as a hit is an open metric
+question, not something to change silently — the published `recall@8 = 0.0667` is scored under
+the definition in force.
 
 ---
 
@@ -286,9 +293,11 @@ derivation before rerunning and before treating conditional recall as the clause
 3. ~~**Answer correctness**~~ — **implemented and first measured 2026-11-28 in D15**: containment
    and cited-page accuracy, both labelled weak, with a partial (12/30) run in `docs/results.md`
    because the free tier caps generate requests at 20/day.
-3b. **Page derivation (D7)** — suspected off by one on 2 of the 4 items whose contract was found
-   (D17). Ambiguous when a clause spans a page break; decide whether a near miss should count
-   before the next retrieval run.
+3b. ~~**Page derivation (D7)**~~ — **resolved 2026-11-28**: checked against the PDFs, the span is
+   on the derived page for both suspects; the misses are a clause continuing onto the next page
+   (`g026`, metric question) and a different termination article (`g012`, retrieval question). The
+   open part is now *whether a continuation page should count as a hit* (D17), to be decided
+   before any change to `page_rank`.
 4. **Cost log** — token counts are recorded per item in every run file (42,288 in / 1,803 out for
    the 2026-11-28 answer run). Currency cost is $0.00 on the free tier; a paid-tier run would
    need its price per token recorded here.

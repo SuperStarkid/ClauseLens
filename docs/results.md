@@ -92,12 +92,41 @@ found on the page whenever the contract is found: every contract has a governing
 nearly identical wording, which is the measured form of the 0.71–0.76 score spread — dense
 cosine barely separates the agreements from each other.
 
-**The two page misses are off by exactly one page**, and both are termination-for-convenience
-items: `g012`
-expected p24 and returned p25 of the right document (doc rank 5), `g026` expected p31 and
-returned p32 (doc rank 3). A clause that starts on one page and continues on the next is the
-shape of D7's derived `expected_page` being off by one, or of the retriever legitimately
-choosing the continuation page of the same clause. Either way it is not an unrelated clause.
+### The two page misses, audited: D7 is right, the retriever is not
+
+Both misses returned the page immediately after the expected one, which looked like an off-by-one
+in D7's derived `expected_page`. Checked 2026-11-28 against the source PDFs and the stored chunks,
+with no API call: **the derivation is correct for both items**, and the two misses have different
+causes.
+
+| item | expected page | span on that page? | returned page | span on returned page? |
+|---|---|---|---|---|
+| `g012` | 24 | **yes**, char 2993 of 3548 (chunk `c1`) | 25 (doc rank 5) | no |
+| `g026` | 31 | **yes**, char 3504 of 4210 (chunk `c1`) | 32 (doc rank 3) | no |
+
+Method: normalise the gold span (129 chars for `g012`, 70 for `g026`), then search the text of
+pages *p−1, p, p+1* in both the extracted PDF and the Postgres chunks. Only page *p* contains it,
+in both sources, and the DB page numbering agrees with the PDF (page *p* text identical at the
+start). The gold page is not off by one; nothing in D7 needs changing.
+
+What the returned pages actually are:
+
+- **`g012` — a different termination article.** Page 24 carries `§17.2` ("the agreement may be
+  terminated by both parties with a notification period of …"), the annotated span. Page 25 opens
+  `18 termination of agreement 18.1`, a *separate* termination article in the same contract. The
+  retriever found the right contract and a plausible termination clause, but not the annotated
+  one — a genuine retrieval error, not a bookkeeping one.
+- **`g026` — the continuation page of the same clause.** Page 31 ends mid `§11.2(a)` ("… then
+  Vyera may terminate this agreement pursuant to this section 11.2(a) prior to the second 2nd
+  anniversary upon notice …"); page 32 opens `b following the occurrence of a commercial failure
+  …`. This is one clause split across a page break, and the retriever chose the half with the
+  operative sub-items (12 occurrences of "terminat*" against 6 on page 31).
+
+So page-exact scoring treats two unlike things as one failure. `g026` is "found the clause, page
+boundary disagreed with the annotator"; `g012` is "found the wrong clause". Whether an
+adjacent-or-continuation page should count as a hit is a **metric decision that has not been made
+or measured** — no alternative number is quoted here, and the published `recall@8 = 0.0667`
+stands as scored under the definition in force (`page_rank` requires the exact page).
 
 Two limits on this table, stated rather than blurred:
 
