@@ -56,6 +56,61 @@ hand-written smoke queries), and bge-small is being asked to rank 1659 chunks wi
 reranking, no hybrid signal and no metadata filter. Step 5 candidates (reranking, BM25 fusion)
 must be measured against this exact run.
 
+### Where the 6.7 % goes: wrong agreement, or wrong page?
+
+`recall@8` answers two questions at once, because **the gold questions name no contract**:
+"What law governs this agreement?" is asked 15 times against 15 different documents. An item
+can only put the right page first if it picks the right contract first, so the two failures are
+nested. They are re-derived from the same committed run file — no second retrieval, no API call,
+no quota — with:
+
+```bash
+uv run python -m services.eval.report docs/runs/20261128T192629Z-full.json
+```
+
+| k | contract hit@k (`doc_recall@k`) | clause page@k (`recall@k`) | given contract identified | identified |
+|---|---|---|---|---|
+| 1 | 0.0000 (0/30) | 0.0000 (0/30) | — | 0 |
+| 3 | 0.1000 (3/30) | 0.0667 (2/30) | 0.6667 (2/3) | 3 |
+| 8 | 0.1333 (4/30) | 0.0667 (2/30) | 0.5000 (2/4) | 4 |
+
+The identity to read it with is `recall@k = doc_recall@k × clause_recall_given_contract@k`; at
+k=8 that is `4/30 × 2/4 = 2/30`. **The contract half is the binding ceiling:** with these 30
+questions, page recall could not have exceeded 0.1333 at k=8 however good the within-contract
+ranking was. The 6.7 % is therefore mostly *failing to pick the right agreement*, not failing to
+find the clause inside it.
+
+By clause, at k=8:
+
+| clause | contract hit@8 | clause page@8 | given contract |
+|---|---|---|---|
+| governing_law | 0.0667 (1/15) | 0.0667 (1/15) | 1.0000 (1/1) |
+| termination_for_convenience | 0.2000 (3/15) | 0.0667 (1/15) | 0.3333 (1/3) |
+
+Governing law is the harder half for contract identification (1 of 15) even though its clause is
+found on the page whenever the contract is found: every contract has a governing-law section in
+nearly identical wording, which is the measured form of the 0.71–0.76 score spread — dense
+cosine barely separates the agreements from each other.
+
+**The two page misses are off by exactly one page**, and both are termination-for-convenience
+items: `g012`
+expected p24 and returned p25 of the right document (doc rank 5), `g026` expected p31 and
+returned p32 (doc rank 3). A clause that starts on one page and continues on the next is the
+shape of D7's derived `expected_page` being off by one, or of the retriever legitimately
+choosing the continuation page of the same clause. Either way it is not an unrelated clause.
+
+Two limits on this table, stated rather than blurred:
+
+- The conditional rate rests on **4 identified items**, i.e. two of them landing on the page.
+  It is a direction, not a rate; do not quote 0.5 as "half the clauses are findable".
+- Conditional recall is not monotone in k, and that is arithmetic, not regression: k=8 identifies
+  one more contract (`g012`) whose page is missed, so the denominator grows while the numerator
+  does not.
+
+What this buys: contract identification and clause-page recall now have separate owners and
+separate fixes (query/document selection vs. page derivation and reranking), and future run
+files record both under `identified@k` and `clause_recall_given_contract@k`.
+
 ### What is not measured
 
 - **Answer correctness / citation faithfulness** — measured 2026-11-28, but **partially**: 12 of
@@ -181,7 +236,15 @@ longer matches `datasets/manifest.json`, so a "tuned" gold set cannot be measure
   or not).
 - **MRR@k** — mean of `1/page_rank` over all items, counting items not found in the top k as 0.
 - **doc_recall@k** — share of gold items with a chunk from the right document anywhere in the
-  top k, ignoring page — retrieved but cited the wrong page.
+  top k, ignoring page — retrieved but cited the wrong page. Read it as the **contract-hit
+  rate**: the gold questions name no contract.
+- **identified@k** — number of gold items whose contract appears anywhere in the top k; the
+  denominator of the metric below.
+- **clause_recall_given_contract@k** — among the gold items whose contract was identified in the
+  top k, the share whose expected page was also in it. Added 2026-11-28, **after** the first
+  measured run: it changes no existing definition and no published value (every earlier number
+  is re-derivable from the same run file), and it exists so "wrong agreement" and "right
+  agreement, wrong page" are never reported as one number again.
 
 ## Reproducing
 
@@ -189,6 +252,7 @@ longer matches `datasets/manifest.json`, so a "tuned" gold set cannot be measure
 uv run python -m datasets.build_gold                    # freeze the 30-item gold set (hashes it)
 uv run python -m services.eval.run_eval --tag full      # 30 items, k=8, writes a run file
 uv run python -m services.eval.run_eval --limit 10 --tag fast
+uv run python -m services.eval.report docs/runs/20261128T192629Z-full.json   # split, from the file
 ```
 
 `make` is not installed on the Windows host that produced these numbers; `make gold` and

@@ -24,7 +24,11 @@ Step 4: `services/eval/` scores a frozen 30-item CUAD gold set through that same
 and, when a key is present, the same generation call, writing each run to
 `services/eval/runs/` (gitignored; published runs are committed under `docs/runs/`). Measured
 retrieval baseline (2026-11-28, k=8, 1659 chunks):
-**recall@8 = 0.0667 (2/30) page-level**, doc_recall@8 = 0.1333, MRR@8 = 0.0222. The first
+**recall@8 = 0.0667 (2/30) page-level**, doc_recall@8 = 0.1333, MRR@8 = 0.0222. The gold
+questions name no contract, so that 2/30 splits into a contract-hit half and a page half:
+**4/30 found the right contract, 2/4 of those also found the page** (`uv run python -m
+services.eval.report docs/runs/20261128T192629Z-full.json`) — identification is the binding
+ceiling, and both page misses were off by exactly one page. The first
 answer-correctness run (same day) is **partial and labelled as such**: 12 of 30 items got an
 answer (`answer_coverage 0.4`; 10 × 503, 8 × 429), `answer_containment` and
 `answer_citation_correct` both 0/30, `grounded` 12/12 among the answers that exist. The free

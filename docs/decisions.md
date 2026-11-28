@@ -250,6 +250,33 @@ Stub runs are harness proofs, not results, and must never be quoted as answer qu
 
 ---
 
+## D17 — Split recall into contract hit and clause-page-given-contract
+**2026-11-28.** Added **after** the first measured run, because one number was carrying two
+failures: the gold questions name no contract ("What law governs this agreement?" is asked 15
+times against 15 documents), so an item must pick the right agreement out of 50 before its page
+can possibly be in the top k. Re-derived from the committed run file, with no second retrieval
+and no quota spent (`uv run python -m services.eval.report docs/runs/20261128T192629Z-full.json`):
+contract hit@8 = **4/30**, clause page@8 = **2/30**, and **2/4** of the identified items also hit
+the page. Page recall is therefore capped at 0.1333 for this eval however good within-contract
+ranking is; identification is the binding constraint, and governing law is its worst case
+(1/15 contract hits against 3/15 for termination for convenience).
+
+No existing definition or published value changed — the older numbers are re-derivable from the
+same file — and both are now recorded per run (`identified@k`,
+`clause_recall_given_contract@k` in `services/eval/metrics.py`, printed by
+`services/eval/report.py`). Keeping them separate matters for the roadmap: contract
+identification is fixed by putting a document in the query or by lexical/hybrid ranking, while
+page accuracy is fixed by D7's derivation and by reranking. Reported as one number they would
+have pointed at the wrong one.
+
+**Suspicion, unverified:** both page misses (`g012` expected p24, returned p25; `g026` expected
+p31, returned p32) landed on the page immediately after the expected one. That is the shape of
+the derived `expected_page` being off by one, or of the retriever picking the continuation page
+of a clause that spans a page break — not of it finding an unrelated clause. Check the span→page
+derivation before rerunning and before treating conditional recall as the clause-finding rate.
+
+---
+
 ## Open questions to resolve before they bite
 
 1. **Free-tier rate limits** (D1) — read the pricing page, record observed limits in the cost log.
@@ -259,6 +286,9 @@ Stub runs are harness proofs, not results, and must never be quoted as answer qu
 3. ~~**Answer correctness**~~ — **implemented and first measured 2026-11-28 in D15**: containment
    and cited-page accuracy, both labelled weak, with a partial (12/30) run in `docs/results.md`
    because the free tier caps generate requests at 20/day.
+3b. **Page derivation (D7)** — suspected off by one on 2 of the 4 items whose contract was found
+   (D17). Ambiguous when a clause spans a page break; decide whether a near miss should count
+   before the next retrieval run.
 4. **Cost log** — token counts are recorded per item in every run file (42,288 in / 1,803 out for
    the 2026-11-28 answer run). Currency cost is $0.00 on the free tier; a paid-tier run would
    need its price per token recorded here.

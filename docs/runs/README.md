@@ -26,3 +26,9 @@ Two schema notes for readers of older files:
 
 `docs/results.md` is still the source of truth for what a number *means*; these files are the
 evidence for what was measured.
+
+A metric may also be derived from a committed file **without** a new run:
+`uv run python -m services.eval.report <file>` reads the per-item ranks and prints contract hit
+vs. clause-page recall at each k, per clause, and the items whose contract was found but whose
+page was not. That is how the split in `docs/results.md` was produced from
+`20261128T192629Z-full.json` — the file was not edited, and no retrieval was re-run.

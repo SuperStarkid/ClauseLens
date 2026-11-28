@@ -12,7 +12,8 @@ miss with a document hit usually means the D7 page derivation is at fault, not r
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from typing import Any
 
 from packages.core.text import normalise
 
@@ -27,7 +28,16 @@ METRIC_DEFINITIONS = {
     "mrr@k": "mean of 1/page_rank over all items, counting items not found in the top k as 0",
     "doc_recall@k": (
         "share of gold items with a chunk from the right document anywhere in the top k, "
-        "ignoring page -- retrieved but cited the wrong page"
+        "ignoring page -- the contract-hit rate, since the gold questions name no contract"
+    ),
+    "identified@k": (
+        "number of gold items whose contract appears anywhere in the top k; the denominator of "
+        "clause_recall_given_contract@k"
+    ),
+    "clause_recall_given_contract@k": (
+        "among the gold items whose contract was identified in the top k, the share whose "
+        "expected page was also in it. recall@k = doc_recall@k * this, so it separates 'wrong "
+        "agreement' from 'right agreement, wrong page'; None when nothing was identified"
     ),
     "answer_coverage": (
         "share of gold items that produced an answer at all; provider failures count against "
@@ -65,7 +75,9 @@ def doc_rank(hits: Sequence[dict[str, Any]], doc_id: str) -> int | None:
     return None
 
 
-def summarise(rows: Iterable[dict[str, Any]], ks: Sequence[int] = DEFAULT_KS) -> dict[str, Any]:
+def summarise(
+    rows: Iterable[dict[str, Any]], ks: Sequence[int] = DEFAULT_KS
+) -> dict[str, Any]:
     """Aggregate per-item `page_rank` / `doc_rank` into the published metrics."""
     rows = list(rows)
     if not rows:
@@ -74,14 +86,34 @@ def summarise(rows: Iterable[dict[str, Any]], ks: Sequence[int] = DEFAULT_KS) ->
     metrics: dict[str, Any] = {"items": len(rows)}
     for k in ks:
         metrics[f"recall@{k}"] = round(
-            sum(1 for row in rows if row["page_rank"] is not None and row["page_rank"] <= k)
+            sum(
+                1
+                for row in rows
+                if row["page_rank"] is not None and row["page_rank"] <= k
+            )
             / len(rows),
             4,
         )
         metrics[f"doc_recall@{k}"] = round(
-            sum(1 for row in rows if row["doc_rank"] is not None and row["doc_rank"] <= k)
+            sum(
+                1
+                for row in rows
+                if row["doc_rank"] is not None and row["doc_rank"] <= k
+            )
             / len(rows),
             4,
+        )
+        identified = [
+            row for row in rows if row["doc_rank"] is not None and row["doc_rank"] <= k
+        ]
+        on_page = [
+            row
+            for row in identified
+            if row["page_rank"] is not None and row["page_rank"] <= k
+        ]
+        metrics[f"identified@{k}"] = len(identified)
+        metrics[f"clause_recall_given_contract@{k}"] = (
+            round(len(on_page) / len(identified), 4) if identified else None
         )
     metrics[f"mrr@{top_k}"] = round(
         sum(
@@ -95,7 +127,9 @@ def summarise(rows: Iterable[dict[str, Any]], ks: Sequence[int] = DEFAULT_KS) ->
     metrics["page_miss_but_doc_hit"] = sum(
         1
         for row in rows
-        if row["page_rank"] is None and row["doc_rank"] is not None and row["doc_rank"] <= top_k
+        if row["page_rank"] is None
+        and row["doc_rank"] is not None
+        and row["doc_rank"] <= top_k
     )
     return metrics
 

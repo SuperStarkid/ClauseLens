@@ -2,8 +2,9 @@
 # Targets that need files from a later step will fail until that step is built.
 
 PY := uv run python
+RUN ?= docs/runs/20261128T192629Z-full.json
 
-.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast dev api web clean
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report dev api web clean
 
 setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
 	uv sync
@@ -37,6 +38,9 @@ eval-oracle:      ## generation only: gold page handed to the model, retrieval b
 
 eval-fast:        ## 10-item subset; fits the free tier's 20 generate requests/day
 	$(PY) -m services.eval.run_eval --limit 10 --tag fast
+
+report:           ## contract-hit vs clause-page split of a run file: make report RUN=docs/runs/x.json
+	$(PY) -m services.eval.report $(RUN)
 
 api:              ## FastAPI on 127.0.0.1:8000 (retrieval + generation)
 	$(PY) -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000 --reload
