@@ -123,10 +123,37 @@ What the returned pages actually are:
   operative sub-items (12 occurrences of "terminat*" against 6 on page 31).
 
 So page-exact scoring treats two unlike things as one failure. `g026` is "found the clause, page
-boundary disagreed with the annotator"; `g012` is "found the wrong clause". Whether an
-adjacent-or-continuation page should count as a hit is a **metric decision that has not been made
-or measured** — no alternative number is quoted here, and the published `recall@8 = 0.0667`
-stands as scored under the definition in force (`page_rank` requires the exact page).
+boundary disagreed with the annotator"; `g012` is "found the wrong clause".
+
+Reproducible from the repo, offline and without quota:
+
+```bash
+uv run python -m services.eval.audit_pages --run docs/runs/20261128T192629Z-full.json
+```
+
+It prints, per item, where the span actually is (PDF and DB), the page-numbering check, and a
+verdict for each retrieved hit from that document: `exact`, `continuation` (adjacent page whose
+body resumes mid-clause), `new_section` (adjacent page opening a numbered article) or `other`.
+On this run it returns `g012 new_section`, `g026 continuation`, `0 with a wrongly derived page`.
+
+The verdict is a **layout heuristic** (it strips the document footer and the running header the
+two pages share, then reads what the page opens with), which is why it stays a diagnostic and
+not a metric:
+
+| definition | value | how |
+|---|---|---|
+| `recall@8` — exact page (published headline) | **0.0667 (2/30)** | `page_rank`, unchanged |
+| `page_or_adjacent@8` — exact or neighbouring page | **0.1333 (4/30)** | mechanical, from the run file |
+| continuation-aware — exact, plus a page that resumes the same clause | **0.1000 (3/30)** | audited: 2 exact + `g026` |
+
+**Decision (D18): a continuation page does not count in `recall@k`.** `page_or_adjacent@8` is
+the ceiling and it is wrong in the direction that matters: it credits `g012` — a different
+termination article on the next page — as readily as `g026`. A rule that could tell them apart
+needs the page text and a heuristic validated on two items, and adopting it would replace a
+checkable definition with a guess while hiding the one failure worth fixing. So `page_rank`
+stays exact, `recall@8 = 0.0667` stands, and both alternatives are published beside it. A future
+run would have to measure continuation-aware scoring over a sample large enough to validate the
+classifier before it could become the headline.
 
 Two limits on this table, stated rather than blurred:
 
@@ -274,6 +301,10 @@ longer matches `datasets/manifest.json`, so a "tuned" gold set cannot be measure
   measured run: it changes no existing definition and no published value (every earlier number
   is re-derivable from the same run file), and it exists so "wrong agreement" and "right
   agreement, wrong page" are never reported as one number again.
+- **page_or_adjacent@k** — share of gold items with a top-k chunk from the right document on the
+  expected page **or on an adjacent page**. Mechanical ceiling, published beside `recall@k` and
+  never in place of it: without the page text it cannot tell a clause continuing over a page
+  break from a different article next door (D18).
 
 ## Reproducing
 
@@ -282,6 +313,7 @@ uv run python -m datasets.build_gold                    # freeze the 30-item gol
 uv run python -m services.eval.run_eval --tag full      # 30 items, k=8, writes a run file
 uv run python -m services.eval.run_eval --limit 10 --tag fast
 uv run python -m services.eval.report docs/runs/20261128T192629Z-full.json   # split, from the file
+uv run python -m services.eval.audit_pages --run docs/runs/20261128T192629Z-full.json  # span vs page
 ```
 
 `make` is not installed on the Windows host that produced these numbers; `make gold` and

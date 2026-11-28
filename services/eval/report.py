@@ -23,7 +23,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from services.eval.metrics import DEFAULT_KS, summarise
+from services.eval.metrics import DEFAULT_KS, page_or_adjacent, summarise
 
 
 def split_at(rows: list[dict[str, Any]], k: int) -> dict[str, Any]:
@@ -104,14 +104,16 @@ def report(path: Path, ks: tuple[int, ...] = DEFAULT_KS) -> int:
 
     print()
     print(
-        "   k  contract hit@k      clause page@k       | given contract     identified"
+        "   k  contract hit@k      clause page@k       page|adjacent@k     | given contract"
     )
     for k in ks:
         s = split_at(rows, k)
         given = "n/a" if s["given_contract"] is None else f"{s['given_contract']:.4f}"
+        adjacent = sum(1 for row in rows if page_or_adjacent(row, k))
         print(
             f"  {k:2d}  {_rate(s['identified'], s['items']):<18}"
-            f"  {_rate(s['page_hits'], s['items']):<18} | {given:<18} {s['identified']}"
+            f"  {_rate(s['page_hits'], s['items']):<18}"
+            f"  {_rate(adjacent, len(rows)):<18} | {given}"
         )
 
     top = max(ks)

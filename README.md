@@ -30,7 +30,9 @@ questions name no contract, so that 2/30 splits into a contract-hit half and a p
 services.eval.report docs/runs/20261128T192629Z-full.json`) — identification is the binding
 ceiling; both page misses returned the page after the annotated one, and an offline audit
 against the PDFs showed the derived pages are correct (one is the continuation page of a clause
-split by a page break, the other a different termination article). The first
+split by a page break, the other a different termination article). Exactness is kept on purpose:
+counting an adjacent page (`page_or_adjacent@8 = 0.1333`) would credit the wrong-article case too;
+the audited continuation-aware figure is 3/30 (D18). The first
 answer-correctness run (same day) is **partial and labelled as such**: 12 of 30 items got an
 answer (`answer_coverage 0.4`; 10 × 503, 8 × 429), `answer_containment` and
 `answer_citation_correct` both 0/30, `grounded` 12/12 among the answers that exist. The free

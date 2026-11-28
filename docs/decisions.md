@@ -284,6 +284,35 @@ the definition in force.
 
 ---
 
+## D18 — A clause's continuation page does not count as a page hit
+**2026-11-28.** Decision after auditing the two page misses (`services/eval/audit_pages.py`,
+offline, no quota). The question was whether `page_rank` should credit a hit on the page next to
+the annotated one, since a clause can run over a page break.
+
+What the audit found: `g026` is a genuine continuation (page 31 ends mid-`§11.2(a)`, page 32 opens
+at sub-item `b`), while `g012` is a *different* termination article (`§18`) on the page after the
+annotated `§17.2`. Both were adjacent, so adjacency alone cannot separate them.
+
+Measured, all from the committed run (definitions in `docs/results.md`):
+
+| definition | value |
+|---|---|
+| exact page, `recall@8` (unchanged headline) | 0.0667 (2/30) |
+| `page_or_adjacent@8` (mechanical ceiling) | 0.1333 (4/30) |
+| continuation-aware (audited: 2 exact + `g026`) | 0.1000 (3/30) |
+
+Reasons for keeping `page_rank` exact: adjacency credits the wrong clause (`g012`); a
+continuation-aware rule needs page text at scoring time and a layout heuristic whose only
+validation is 2 items; and the exact number is the one a reader can re-derive without trusting a
+classifier. Both alternatives are published instead, so the cost of exactness is visible rather
+than argued.
+
+**Unverified / open:** the continuation classifier (footer + shared header stripped, then "does
+the page open a numbered section or resume mid-clause?") is a heuristic. It must be validated on
+a larger audited sample before continuation-aware scoring could ever become a headline number.
+
+---
+
 ## Open questions to resolve before they bite
 
 1. **Free-tier rate limits** (D1) — read the pricing page, record observed limits in the cost log.
@@ -293,11 +322,11 @@ the definition in force.
 3. ~~**Answer correctness**~~ — **implemented and first measured 2026-11-28 in D15**: containment
    and cited-page accuracy, both labelled weak, with a partial (12/30) run in `docs/results.md`
    because the free tier caps generate requests at 20/day.
-3b. ~~**Page derivation (D7)**~~ — **resolved 2026-11-28**: checked against the PDFs, the span is
-   on the derived page for both suspects; the misses are a clause continuing onto the next page
-   (`g026`, metric question) and a different termination article (`g012`, retrieval question). The
-   open part is now *whether a continuation page should count as a hit* (D17), to be decided
-   before any change to `page_rank`.
+3b. ~~**Page derivation (D7)**~~ — **resolved 2026-11-28**: the span is on the derived page for
+   both suspects; the misses are a clause continuing onto the next page (`g026`) and a different
+   termination article (`g012`). Whether a continuation page counts as a hit was decided in
+   **D18**: it does not, but the adjacency ceiling and the audited continuation-aware figure are
+   both published.
 4. **Cost log** — token counts are recorded per item in every run file (42,288 in / 1,803 out for
    the 2026-11-28 answer run). Currency cost is $0.00 on the free tier; a paid-tier run would
    need its price per token recorded here.

@@ -34,6 +34,12 @@ METRIC_DEFINITIONS = {
         "number of gold items whose contract appears anywhere in the top k; the denominator of "
         "clause_recall_given_contract@k"
     ),
+    "page_or_adjacent@k": (
+        "share of gold items with a top-k chunk from the right document on the expected page **or "
+        "on an adjacent page**. Mechanical ceiling: it cannot tell a clause continuing over a "
+        "page break from a different article that happens to sit next door, so it is reported "
+        "beside recall@k, never in place of it (D18)"
+    ),
     "clause_recall_given_contract@k": (
         "among the gold items whose contract was identified in the top k, the share whose "
         "expected page was also in it. recall@k = doc_recall@k * this, so it separates 'wrong "
@@ -75,6 +81,20 @@ def doc_rank(hits: Sequence[dict[str, Any]], doc_id: str) -> int | None:
     return None
 
 
+def page_or_adjacent(row: dict[str, Any], k: int) -> bool:
+    """Is the expected page, or a page next to it, among this item's top-k hits of that document?
+
+    Adjacency is used only as a ceiling: a continuation page and a neighbouring different
+    article are indistinguishable without the page text (D18, `services/eval/audit_pages.py`).
+    """
+    if row.get("page_rank") is not None and row["page_rank"] <= k:
+        return True
+    return any(
+        hit["doc_id"] == row["doc_id"] and abs(hit["page"] - row["expected_page"]) == 1
+        for hit in (row.get("hits") or [])[:k]
+    )
+
+
 def summarise(
     rows: Iterable[dict[str, Any]], ks: Sequence[int] = DEFAULT_KS
 ) -> dict[str, Any]:
@@ -111,6 +131,9 @@ def summarise(
             for row in identified
             if row["page_rank"] is not None and row["page_rank"] <= k
         ]
+        metrics[f"page_or_adjacent@{k}"] = round(
+            sum(1 for row in rows if page_or_adjacent(row, k)) / len(rows), 4
+        )
         metrics[f"identified@{k}"] = len(identified)
         metrics[f"clause_recall_given_contract@{k}"] = (
             round(len(on_page) / len(identified), 4) if identified else None
