@@ -17,6 +17,12 @@ CREATE TABLE IF NOT EXISTS chunks (
 -- Page lookups (eval inspection, "show me the cited page").
 CREATE INDEX IF NOT EXISTS chunks_doc_page_idx ON chunks (doc_id, page);
 
+-- Lexical retrieval signal (Postgres full-text) sitting alongside the dense vector index.
+-- Used by the hybrid retriever (dense + lexical, fused by RRF) and by the lexical-only
+-- ablation. Expression index so it matches `to_tsvector('english', text)` in queries.
+CREATE INDEX IF NOT EXISTS chunks_text_fts_idx
+    ON chunks USING GIN (to_tsvector('english', text));
+
 -- Approximate nearest neighbour over cosine distance. Safe to create on an empty
 -- table; `make embed` truncates and reloads in place.
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx

@@ -96,7 +96,12 @@ def _hits_json(hits: list[dict[str, Any]], with_score: bool) -> list[dict[str, A
 
 
 def _context(
-    item: dict[str, Any], conn: Any, mode: str, k: int, started: float
+    item: dict[str, Any],
+    conn: Any,
+    mode: str,
+    k: int,
+    started: float,
+    retriever: str = "hybrid",
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The chunks this item's mode feeds the model, plus the mode's timing/rank fields."""
     if mode == "oracle":
@@ -105,7 +110,7 @@ def _context(
             "context_ms": round((time.perf_counter() - started) * 1000),
             "context_chunks": len(hits),
         }
-    hits = retrieve(item["question"], k=k, conn=conn)
+    hits = retrieve(item["question"], k=k, conn=conn, retriever=retriever)
     return hits, {
         "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
         "doc_rank": doc_rank(hits, item["doc_id"]),
@@ -147,6 +152,7 @@ def evaluate(
     mode: str,
     use_cache: bool = True,
     cache_root: Path | None = None,
+    retriever: str = "hybrid",
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Retrieve (or fetch the gold page), then optionally answer, once per gold item."""
     rows: list[dict[str, Any]] = []
@@ -155,7 +161,7 @@ def evaluate(
     try:
         for item in items:
             started = time.perf_counter()
-            hits, fields = _context(item, conn, mode, k, started)
+            hits, fields = _context(item, conn, mode, k, started, retriever=retriever)
             row: dict[str, Any] = {
                 **{field: item[field] for field in ITEM_FIELDS},
                 **fields,
@@ -217,6 +223,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--k", type=int, default=DEFAULT_K, help="chunks retrieved per question")
     parser.add_argument("--tag", default=None, help="label in the run filename (default: the mode)")
     parser.add_argument("--no-generate", action="store_true", help="retrieval only; no API calls")
+    parser.add_argument(
+        "--retriever",
+        choices=("dense", "lexical", "hybrid"),
+        default="hybrid",
+        help="retrieval signal for --mode retrieval (default: hybrid, D19)",
+    )
     parser.add_argument("--no-cache", action="store_true", help="ignore cached answers, always call the model")
     parser.add_argument(
         "--cache-dir",
@@ -266,6 +278,7 @@ def main(argv: list[str] | None = None) -> int:
         mode=args.mode,
         use_cache=not args.no_cache,
         cache_root=cache_root,
+        retriever=args.retriever,
     )
     seconds = time.perf_counter() - started
 
@@ -300,8 +313,13 @@ def main(argv: list[str] | None = None) -> int:
         "ran_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "k": args.k if args.mode == "retrieval" else None,
         "embed_model": settings.embed_model() if args.mode == "retrieval" else None,
+        "retriever": args.retriever if args.mode == "retrieval" else None,
         "retrieval": (
-            "dense-only cosine, query instruction prefix, no reranking (D12/D13)"
+            {
+                "dense": "dense-only cosine, query instruction prefix, no reranking (D12/D13)",
+                "lexical": "lexical-only Postgres full-text (tsvector/tsquery, 'english')",
+                "hybrid": "hybrid: dense (bge cosine) + lexical (Postgres full-text), fused by RRF (k=60)",
+            }[args.retriever]
             if args.mode == "retrieval"
             else "bypassed (oracle context)"
         ),

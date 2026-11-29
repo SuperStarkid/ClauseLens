@@ -306,6 +306,60 @@ longer matches `datasets/manifest.json`, so a "tuned" gold set cannot be measure
   never in place of it: without the page text it cannot tell a clause continuing over a page
   break from a different article next door (D18).
 
+## 2026-11-29 — Hybrid retrieval: dense + Postgres full-text
+
+Run files: `services/eval/runs/20261129T045955Z-lexical.json` (lexical only) and
+`services/eval/runs/20261129T050212Z-hybrid.json` (hybrid). Measured with `--no-generate`
+against the committed dense baseline (`docs/runs/20261128T192629Z-full.json`), same 30 gold
+items, same k=8. No API calls, no quota spent.
+
+Retriever: dense (bge-small cosine, query instruction prefix) fused with Postgres full-text
+(`to_tsvector('english', text)` / `plainto_tsquery`, GIN index) by reciprocal rank fusion
+(RRF, k=60, 50 candidates per signal). The lexical signal targets the contract-identification
+ceiling (D17): governing-law clauses are near-identical across 50 agreements, so dense cosine
+barely separates them, while the contract name and "governing law" wording are lexical facts.
+
+| k | dense contract hit | dense clause page | hybrid contract hit | hybrid clause page | hybrid given contract |
+|---|---|---|---|---|---|
+| 1 | 0/30 (0.0000) | 0/30 (0.0000) | 2/30 (0.0667) | 1/30 (0.0333) | 0.5000 |
+| 3 | 3/30 (0.1000) | 2/30 (0.0667) | 3/30 (0.1000) | 1/30 (0.0333) | 0.3333 |
+| 8 | 4/30 (0.1333) | 2/30 (0.0667) | 8/30 (0.2667) | 6/30 (0.2000) | 0.7500 |
+
+Lexical-only run, for the ablation: contract hit@8 6/30 (0.2000), clause page@8 4/30 (0.1333),
+given contract 0.6667. So lexical alone already beats dense on contract identification, and the
+fusion is better than either signal alone at k=8.
+
+MRR@8: dense 0.0222, hybrid 0.0656. `page_or_adjacent@8`: dense 0.1333, hybrid 0.2333.
+
+By clause, hybrid at k=8:
+
+| clause | contract hit@8 | clause page@8 | given contract |
+|---|---|---|---|
+| governing_law | 5/15 (0.3333) | 4/15 (0.2667) | 0.8000 |
+| termination_for_convenience | 3/15 (0.2000) | 2/15 (0.1333) | 0.6667 |
+
+Contract identification roughly doubles for governing law (1/15 → 5/15). For termination it is
+flat at the contract level (3/15 → 3/15), with the gain there coming on page recall (1/15 → 2/15).
+Page misses in the hybrid run: `g003` (governing law, expected
+p11, returned p9, doc rank 1) and `g026` (termination, expected p31, returned p32, doc rank 7) —
+the latter is the known continuation page from D18, unchanged.
+
+**The k=1 / k=3 caveat (the regression).** Clause-page recall at k=3 *drops* from 2/30 to 1/30
+and the conditional rate from 0.6667 to 0.3333, even though contract hit@3 is unchanged (3/30).
+At k=1 and k=8 clause-page recall rises (0/30 → 1/30 and 2/30 → 6/30). So the fusion reorders
+within a contract at small k: it finds more contracts but is less likely to put the right page
+first among the first three. This is one item on n=30 (3.3 points) and does not affect the default
+operating point of k=8, but it is a real signal that within-contract ranking precision degraded
+at small k.
+
+**Decision (D19): adopt hybrid as the default retriever.** Rationale: the product's default k is 8,
+and hybrid strictly dominates dense there on contract identification (4 → 8), clause-page recall
+(2 → 6), MRR (0.0222 → 0.0656) and the conditional rate (0.5 → 0.75). k=1 also improves on both
+metrics. The k=3 page dip is a single item at a non-default k and does not outweigh a 3x page-recall
+gain at the operating point; it is recorded here rather than hidden. Dense stays available as an
+ablation via `--retriever dense` / `retrieve(..., retriever="dense")`, and the Week-1 dense run
+remains the comparison baseline. `retrieve()` and `run_eval` now default to `hybrid`.
+
 ## Reproducing
 
 ```bash

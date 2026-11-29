@@ -76,7 +76,7 @@ class Citation(BaseModel):
     doc_id: str
     page: int = Field(..., description="1-based PDF page the chunk was cut from.")
     chunk_index: int
-    score: float = Field(..., description="Cosine similarity (1 - cosine distance), higher is closer.")
+    score: float = Field(..., description="RRF fusion score (higher is closer).")
     token_count: int = Field(..., description="bge tokens; always <= 512.")
     text: str = Field(..., description="Verbatim page substring -- what the citation points at.")
 
@@ -128,7 +128,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="ClauseLens",
     version="0.1.0",
-    description="Dense retrieval over 50 CUAD contracts, returning doc/page citations.",
+    description="Hybrid retrieval (dense + Postgres full-text, RRF) over 50 CUAD contracts, returning doc/page citations.",
     lifespan=lifespan,
 )
 

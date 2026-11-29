@@ -123,6 +123,27 @@ def search(
         return [dict(zip(columns, row)) for row in cur.fetchall()]
 
 
+def lexical_search(
+    conn: psycopg.Connection, query: str, k: int = 8
+) -> list[dict[str, Any]]:
+    """Top-k chunks by Postgres full-text rank (tsvector/tsquery), nearest first.
+
+    `score` is ts_rank (higher is more relevant). Returns the same row shape as
+    `search()` so callers can fuse the two rankings without special-casing.
+    """
+    sql = (
+        "SELECT chunk_id, doc_id, page, chunk_index, text, token_count,"
+        " ts_rank(to_tsvector('english', text), plainto_tsquery('english', %s)) AS score"
+        " FROM chunks"
+        " WHERE to_tsvector('english', text) @@ plainto_tsquery('english', %s)"
+        " ORDER BY score DESC LIMIT %s"
+    )
+    with conn.cursor() as cur:
+        cur.execute(sql, (query, query, k))
+        columns = [c.name for c in cur.description]
+        return [dict(zip(columns, row)) for row in cur.fetchall()]
+
+
 def page_chunks(conn: psycopg.Connection, doc_id: str, page: int) -> list[dict[str, Any]]:
     """Every chunk cut from one page, in chunk order -- the oracle eval's context (D16).
 

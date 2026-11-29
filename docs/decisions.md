@@ -313,6 +313,42 @@ a larger audited sample before continuation-aware scoring could ever become a he
 
 ---
 
+## D19 — Adopt hybrid (dense + Postgres full-text) as the default retriever
+**2026-11-29.** Decision after measuring a lexical signal alongside the dense retriever against
+the committed run (`--no-generate`, no quota). The binding ceiling is contract identification
+(D17): governing-law clauses are near-identical across 50 agreements, and dense cosine barely
+separates them. Postgres full-text (`to_tsvector('english', text)` / `plainto_tsquery`, GIN
+index) adds a cheap, local, dependency-free signal, fused with dense by reciprocal rank fusion
+(RRF, k=60, 50 candidates per signal).
+
+Measured, all from committed runs (docs/results.md, "Hybrid retrieval" section):
+
+| k | dense contract hit | dense clause page | hybrid contract hit | hybrid clause page |
+|---|---|---|---|---|
+| 1 | 0/30 | 0/30 | 2/30 | 1/30 |
+| 3 | 3/30 | 2/30 | 3/30 | 1/30 |
+| 8 | 4/30 | 2/30 | 8/30 | 6/30 |
+
+Adopted as default (`retrieve()` and `run_eval --retriever` now default to `hybrid`): the product
+operates at k=8, where hybrid strictly dominates dense on contract identification (4 → 8),
+clause-page recall (2 → 6), MRR (0.0222 → 0.0656) and the conditional rate (0.5 → 0.75). k=1
+also improves on both metrics.
+
+**The cost, stated not blurred:** clause-page recall at k=3 *drops* from 2/30 to 1/30 and the
+conditional rate from 0.6667 to 0.3333, even though contract hit@3 is unchanged (3/30). The
+fusion reorders within a contract at small k. This is one item on n=30 (3.3 points) and does not
+affect the default operating point, but it is recorded rather than hidden, and it is the reason
+the fusion's within-contract ranking is a candidate for a future reranker rather than a finished
+answer.
+
+Dense is retained as an ablation (`--retriever dense`, `retrieve(..., retriever="dense")`) and the
+Week-1 dense run stays the comparison baseline, so the gain is always re-derivable. Lexical alone
+(6/30 contract, 4/30 page at k=8) already beats dense, and fusion beats either signal alone at k=8.
+
+**Unverified:** fusion weights are untuned (RRF k=60 default, equal weighting); the k=3 page dip
+may be reducible by tuning or by a reranker, but that is unmeasured. n=30 means every number above
+is a direction, not a precise level.
+
 ## Open questions to resolve before they bite
 
 1. **Free-tier rate limits** (D1) — read the pricing page, record observed limits in the cost log.
