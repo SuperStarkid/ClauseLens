@@ -47,6 +47,37 @@ Before the eval ran, 3 more requests were spent on verification: one failed `404
 requests were consumed by setup plus the first 18 items of the run, after which the API refused
 with `429` for the rest of the day.
 
+## 2026-11-29 — oracle (generation-only) run, second day of the 20/day cap
+
+Run files: [`docs/runs/20261129T133715Z-oracle20.json`](runs/20261129T133715Z-oracle20.json)
+(the live attempt) and [`docs/runs/20261129T134037Z-oracle20.json`](runs/20261129T134037Z-oracle20.json)
+(a cache replay, 0 provider calls). Model `gemini-3.8-flash`, prompt `v1`, `--mode oracle`,
+20 gold items (the first 20), no retrieval.
+
+| field | value |
+|---|---|
+| requests attempted | 20 |
+| answered | 13 (65 %) |
+| failed | 7 — 2 × `503 UNAVAILABLE`, then 5 × `429` daily quota |
+| input tokens | **14,015** over the 13 answers (run-level total in the replay file) |
+| output tokens | **1,083** |
+| tokens per answered item | ≈ 1,078 in / 83 out |
+| generation latency | median 183.3 s (wall clock, not billed) |
+| wall clock | 999.5 s for the live attempt; 14.9 s for the cache replay |
+| currency cost | **$0.00** — free tier, no billing enabled |
+
+The day's allowance went entirely to this measurement: 13 calls that produced answers (one was a
+single-item probe, seven came from an attempt that died on a dropped database connection) plus the
+seven failed attempts. The `429` wall arrived after the 13th answer, consistent with the 20/day
+cap, and it is why a 30-item oracle run still needs billing or a second day: 13 answers is what
+one day buys.
+
+Note on token counts: the 2026-11-28 row (42,288 in / 1,803 out over 12 answers) counts the retried
+and streamed attempts the adapter made, so it is not directly comparable to the per-answer totals
+here (≈ 1,078 in / 83 out). Oracle prompts are one page of text, which is smaller than eight
+retrieved chunks plus the earlier run's retry overhead; the two rows record different things and
+neither is a price.
+
 ## Adding a row
 
 After any run that spends money or quota, append a section with: date, model + prompt version,

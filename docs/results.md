@@ -171,9 +171,12 @@ files record both under `identified@k` and `clause_recall_given_contract@k`.
 
 - **Answer correctness / citation faithfulness** — measured 2026-11-28, but **partially**: 12 of
   30 items got an answer before the free-tier quota ran out. See the next section; do not quote
-  its 0.0 rates without the 12/30 coverage.
-- Latency percentiles under concurrency: `TODO` (single-threaded only; generation median 64 s is
-  recorded in the answer run).
+  its 0.0 rates without the 12/30 coverage. The 2026-11-29 oracle run (13/20 answered) shows those
+  rates were capped by retrieval, not by the model.
+- **Oracle generation on the full 30 items** — `TODO`: 13/20 answered on 2026-11-29, and the free
+  tier's 20 requests/day cannot cover 30 items in one day.
+- Latency percentiles under concurrency: `TODO` (single-threaded only; generation medians of 64 s
+  on 2026-11-28 and 183 s on 2026-11-29 are recorded in those run files).
 - Cost per question in currency: `TODO` — $0.00 on the free tier; token counts are recorded per
   item in every run file, and the measured limit and totals are in `docs/cost-log.md`.
 
@@ -235,29 +238,70 @@ answer eval therefore cannot run in one day on the free tier. Options, in order 
 run the 10-item subset (`--limit 10 --tag answers-fast`) which fits in 20/day, enable billing, or
 split the 30 items across days and say so in the run file.
 
-## Generation-only (oracle context) — **not yet measured**
+## 2026-11-29 — Generation-only (oracle context): the answer step works, retrieval is the cap
 
 `--mode oracle` bypasses retrieval and hands the model every chunk on the gold page, through the
-same prompt `v1` and model. That is the number that isolates the answer step from the 6.7 % recall
-above: if it is also ~0, the prompt/answer path needs work; if it is high, retrieval is the
-bottleneck.
+same prompt `v1` and model. It isolates the answer step from retrieval, and the 2026-11-28 answer
+run needed it: its `answer_citation_correct = 0` could not distinguish a bad model from a bad
+retriever.
 
-No value is recorded here yet. The free tier allows 20 generate requests/day and that quota was
-exhausted by the 2026-11-28 answer run, so the oracle run has not happened. When it does:
+Run file: `docs/runs/20261129T133715Z-oracle20.json` (mode `oracle`, 20 gold items, no retrieval).
+**Read the coverage line first**: 13 of 20 items got an answer. The other 7 are provider failures
+— 2 × `503 UNAVAILABLE` and then 5 × `429` daily quota — not model behaviour, and they sit inside
+the `0/20` denominators below.
 
-```bash
-uv run python -m services.eval.run_eval --mode oracle --tag oracle            # 30 items (needs billing or 2 days)
-uv run python -m services.eval.run_eval --mode oracle --limit 10 --tag oracle-fast   # fits 20/day
-```
+| metric | all 20 items | among the 13 answered |
+|---|---|---|
+| answer_coverage | **0.6500 (13/20)** [0.4329, 0.8188] | — |
+| answer_span_f1 (mean) | — | **0.7049** |
+| answer_span_hit@0.5 | 0.5000 (10/20) [0.2993, 0.7007] | **0.7692 (10/13)** [0.4974, 0.9182] |
+| answer_containment (verbatim, LEGACY) | 0.1000 (2/20) [0.0279, 0.3010] | 0.1538 (2/13) [0.0433, 0.4224] |
+| answer_citation_correct | 0.6500 (13/20) [0.4329, 0.8188] | 1.0000 (13/13) |
+| grounded | — | 1.0000 (13/13) |
 
-Quote it as its own row with the mode in the label — an oracle number is not comparable to the
-retrieval-mode number above, and the run file records `mode` so the two cannot be confused.
-Answers are cached per prompt (D16), so re-running the same commands costs no quota.
+Tokens and latency, from the same answers (`docs/runs/20261129T134037Z-oracle20.json`, a cache
+replay that added run-level totals and reproduced all 13 answers in 14.9 s with no provider call):
+**14,015 input / 1,083 output tokens** over 13 answers (≈ 1,078 / 83 per answer), generation
+latency median **183.3 s**, wall 999.5 s for the live 20-item attempt.
 
-The mechanism itself **has** been verified end to end, without spending quota: two identical
-oracle runs over 2 gold items with the `stub-v1` model (fixed JSON reply) produced
-`2 miss(es)` then `2 hit(s)`. Those runs are harness proofs, not results — never quote their
-`answer_citation_correct: 1.0` as answer quality.
+### Paired against the same items under retrieval
+
+`uv run python -m services.eval.compare_answers docs/runs/20261128T195209Z-answers.json docs/runs/20261129T133715Z-oracle20.json`
+— same model, same prompt, only the context differs; the pair set is the **6** items both runs
+answered (the intersection, not the gold set):
+
+| metric | retrieved top-8 context | gold page given | diff |
+|---|---|---|---|
+| mean answer_span_f1 | 0.1684 | **0.6789** | +0.5105, bootstrap 95 % [+0.3572, +0.6701] |
+| answer_span_hit@0.5 | 0/6 [0.0000, 0.3903] | **4/6** [0.3000, 0.9032] | McNemar b=0 c=4, p=0.1336 |
+
+**Generation is not the bottleneck; retrieval is.** With the right page, the same model answers with
+the clause's own wording (F1 0.70) and cites the given page every time (by construction — it was
+handed that page, so `answer_citation_correct` here measures "cited what it was given", not
+finding). With retrieved context on the same six items it never cited the right page and scored
+F1 0.17. The 2026-11-28 `0/12` was therefore mostly a retrieval artefact, as suspected then, and
+the product number stays capped by `recall@k` rather than by prompting.
+
+The verbatim check under-credits these answers by roughly 5×: 2 of 13 pass `answer_containment`,
+10 of 13 pass the graded 0.5 threshold. That is D22's argument measured on the same answers
+rather than argued — a correct paraphrase is still a wrong answer to a containment test.
+
+**What this does not say.**
+
+- The paired set is 6 items, so McNemar cannot reach significance there (b=0, c=4, p=0.13); the
+  direction is unanimous on the discordant pairs and the F1 bootstrap interval excludes zero, but
+  this is a direction with a wide interval, not a precise effect size.
+- 13 answered items, not 20, and the first 20 gold items rather than a random sample. A 30-item
+  oracle run does not fit the free tier's 20 requests/day; it needs billing or two days.
+- F1 against a CUAD span rewards quoting the operative wording. It does not check that the answer
+  is right about the contract in a legal sense, and nothing here was reviewed by a human.
+- Answer latency was 183 s median on this provider/day — worse than the 2026-11-28 median of 64 s
+  for the same model, and a reason to treat any single wall-clock figure as provider weather.
+
+Harness note: the live attempt was interrupted once by a dropped Postgres connection
+(`SSL connection has been closed unexpectedly`) at item 9, which killed the run before any file
+was written. `evaluate()` now reconnects once per item and records `db.reconnects` in the run file
+(this run: 1) instead of losing the whole run; the cache kept the answers already paid for.
 
 ## Answer correctness — method
 

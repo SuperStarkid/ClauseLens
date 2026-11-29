@@ -32,12 +32,15 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+import psycopg
 
 from packages.core import db, settings
 from packages.core.generate import (
@@ -210,23 +213,59 @@ def evaluate(
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Retrieve (or fetch the gold page), then optionally answer, once per gold item."""
     rows: list[dict[str, Any]] = []
-    counts = {"hits": 0, "misses": 0, "load_errors": 0, "write_errors": 0}
+    counts = {"hits": 0, "misses": 0, "load_errors": 0, "write_errors": 0, "db_reconnects": 0}
     conn = db.connect()
     try:
         for item in items:
             started = time.perf_counter()
-            hits, fields = _context(
-                item,
-                conn,
-                mode,
-                k,
-                started,
-                retriever=retriever,
-                scope=scope,
-                name_contract=name_contract,
-                doc_titles=doc_titles,
-                candidate_docs=candidate_docs,
-            )
+            # A generation run sits idle for minutes between items, so a pooled connection
+            # can be closed underneath it (observed 2026-11-29: "SSL connection has been
+            # closed unexpectedly" at item 9 of an oracle run, which killed the whole run
+            # and the run file with it). Re-read the item's context after one reconnect:
+            # it is a cheap read, and the answers already paid for are kept.
+            try:
+                hits, fields = _context(
+                    item,
+                    conn,
+                    mode,
+                    k,
+                    started,
+                    retriever=retriever,
+                    scope=scope,
+                    name_contract=name_contract,
+                    doc_titles=doc_titles,
+                    candidate_docs=candidate_docs,
+                )
+            except psycopg.OperationalError:
+                counts["db_reconnects"] += 1
+                with contextlib.suppress(psycopg.Error):
+                    # Closing a dropped connection can itself raise; it is already gone.
+                    conn.close()
+                conn = db.connect()
+                try:
+                    hits, fields = _context(
+                        item,
+                        conn,
+                        mode,
+                        k,
+                        started,
+                        retriever=retriever,
+                        scope=scope,
+                        name_contract=name_contract,
+                        doc_titles=doc_titles,
+                        candidate_docs=candidate_docs,
+                    )
+                except psycopg.OperationalError as exc:
+                    # Still down: record the item as un-contexted and keep the run alive rather
+                    # than discarding every answer already generated.
+                    rows.append(
+                        {
+                            **{field: item[field] for field in ITEM_FIELDS},
+                            "hits": [],
+                            "context_error": f"db connection lost after one reconnect: {exc}",
+                        }
+                    )
+                    continue
             row: dict[str, Any] = {
                 **{field: item[field] for field in ITEM_FIELDS},
                 **fields,
@@ -383,6 +422,22 @@ def main(argv: list[str] | None = None) -> int:
         )
     metrics.update(summarise_answers(rows))
 
+    # Run-level totals are pure aggregation of the per-item fields, but the cost log quotes
+    # totals and a run file should not have to be re-added by hand to be auditable.
+    answered_rows = [row for row in rows if row.get("answer")]
+    gen_ms = sorted(
+        row["generation_ms"] for row in answered_rows if row.get("generation_ms") is not None
+    )
+    token_totals = {
+        "input": sum(row.get("input_tokens") or 0 for row in answered_rows),
+        "output": sum(row.get("output_tokens") or 0 for row in answered_rows),
+        "items": len(answered_rows),
+        "note": (
+            "provider-reported usage summed over this run's answers; a cached answer reuses the "
+            "counts from the call that produced it, so a rerun adds no tokens"
+        ),
+    }
+
     unmeasured = ["latency percentiles under load"]
     if model is None:
         reason = "--no-generate" if args.no_generate else "GEMINI_API_KEY empty"
@@ -430,8 +485,12 @@ def main(argv: list[str] | None = None) -> int:
         "cache": {
             "dir": str(cache_root or answer_cache.DEFAULT_ROOT),
             "enabled": not args.no_cache,
-            **counts,
+            "hits": counts["hits"],
+            "misses": counts["misses"],
+            "load_errors": counts["load_errors"],
+            "write_errors": counts["write_errors"],
         },
+        "db": {"reconnects": counts["db_reconnects"]},
         "gold": {
             "path": manifest["gold"]["path"],
             "count": len(items),
@@ -444,6 +503,8 @@ def main(argv: list[str] | None = None) -> int:
             metrics, len(rows), metrics.get("answered", 0)
         ),
         "wall_seconds": round(seconds, 1),
+        "tokens": token_totals,
+        "generation_ms_median": gen_ms[len(gen_ms) // 2] if gen_ms else None,
         "unmeasured": unmeasured,
         "items": rows,
     }
@@ -456,6 +517,11 @@ def main(argv: list[str] | None = None) -> int:
         f"{counts['load_errors']} read error(s), {counts['write_errors']} write error(s); "
         f"wall {run['wall_seconds']}s"
     )
+    if counts["db_reconnects"]:
+        print(
+            f"  note: the database connection was dropped and reopened "
+            f"{counts['db_reconnects']} time(s); items are recorded, not retried silently"
+        )
     if counts["write_errors"] or counts["load_errors"]:
         print(
             "  WARNING: the answer cache is broken, so this run's answers may not be reusable "

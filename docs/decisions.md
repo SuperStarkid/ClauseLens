@@ -580,3 +580,67 @@ run recorded 8/30. Both are real: the baseline arm is the top-B prefix of a `B_m
 fusion, and RRF over a deeper pool ranks differently from RRF over a 20-deep request
 (`max(k, POOL)`). The drill comparison uses the same-fusion prefix, so it is internally consistent,
 but the two `@20` numbers must not be quoted interchangeably.
+
+---
+
+## D24 — Oracle generation measured: the answer step is not the bottleneck
+**2026-11-29.** D15 and D22 left answer quality unresolved because retrieval caps it: the
+2026-11-28 answer run scored `0/12` on both correctness checks with only 2 of 30 gold pages in the
+top 8, so the number could not tell a bad prompt from a bad retriever. `--mode oracle` (D16) hands
+the model every chunk on the gold page and asks the same question through the same prompt `v1`,
+which separates the two.
+
+**What was run.** `run_eval --mode oracle --limit 20 --tag oracle20` — the first 20 gold items,
+`gemini-3.8-flash`, prompt `v1`, temperature 0, no retrieval, free tier (20 generate requests/day).
+Run file `docs/runs/20261129T133715Z-oracle20.json`; `docs/runs/20261129T134037Z-oracle20.json` is
+a cache replay that added the run-level token totals and reproduced all 13 answers in 14.9 s
+without a provider call. **13 of 20 items answered**: 2 × `503 UNAVAILABLE`, then 5 × `429` daily
+quota. The 7 failures are provider behaviour and stay inside the 20-item denominators.
+
+| metric | all 20 items | answered (13) |
+|---|---|---|
+| answer_coverage | 0.6500 [0.4329, 0.8188] | — |
+| answer_span_f1 (mean) | — | 0.7049 |
+| answer_span_hit@0.5 | 0.5000 (10/20) [0.2993, 0.7007] | 0.7692 (10/13) [0.4974, 0.9182] |
+| answer_containment (LEGACY) | 0.1000 (2/20) | 0.1538 (2/13) [0.0433, 0.4224] |
+| answer_citation_correct | 0.6500 (13/20) | 1.0000 (13/13) |
+| grounded | — | 1.0000 (13/13) |
+
+**Paired against the same model under retrieved context.** `compare_answers` (new, below) pairs
+the two answer runs on the 6 items both answered:
+
+| | retrieved top-8 | gold page given | difference |
+|---|---|---|---|
+| mean answer_span_f1 | 0.1684 | 0.6789 | +0.5105, bootstrap 95 % [+0.3572, +0.6701] |
+| answer_span_hit@0.5 | 0/6 | 4/6 | McNemar b=0 c=4, p=0.1336 |
+
+**Decision.**
+
+1. **No product change.** The generation path is not where the loss is: with the right page the
+   same model answers in the clause's own wording and cites it every time. Future prompt work has
+   to be justified by an oracle number, and the product number stays owned by `recall@k`.
+2. **`answer_span_f1` remains the headline (D22), and this run is the evidence for it.** On the
+   same 13 answers, verbatim containment credits 2 and the graded metric credits 10 — the strict
+   check is ~5× too harsh on correct paraphrases. `answer_containment` stays published as LEGACY
+   only.
+3. **Oracle numbers are never merged with retrieval-mode numbers.** `mode` is in every run file;
+   `answer_citation_correct` in oracle mode means "cited the page it was given", which is not a
+   retrieval result and must not be quoted as one.
+4. **Harness adopted (recorded, not silent):** `evaluate()` reconnects once on
+   `psycopg.OperationalError` and records `db.reconnects` in the run file, after the live attempt
+   died at item 9 on a dropped pooled connection and lost its run file; run-level `tokens` and
+   `generation_ms_median` are now written (they were missing, so the cost log had to be re-derived
+   by hand); `services/eval/compare_answers.py` (target `make compare-answers`) pairs two runs on
+   answer outcomes, re-grading both from stored text against the frozen gold.
+
+**Unverified.** The paired set is 6 items: the direction is unanimous on the discordant pairs and
+the F1 interval excludes 0, but McNemar cannot reach significance at that n, so this is a
+direction, not an effect size. Coverage is 13/20 and the item subset is the first 20 gold items,
+not a random sample. No human or legal review; `answer_span_f1` rewards quoting the operative
+wording, not being right in a legal sense. A 30-item oracle run needs billing or a second day.
+
+**Where this leaves the project.** Both answer-side hypotheses are now measured and neither is the
+lever: prompting is fine when the page is right (this entry), and identification-first retrieval
+does not beat plain retrieval at equal budget (D23). The only measured lever left is retrieval
+depth — 6/30 at k=8, 10/30 at 20, 16/30 at 60 slots in the D23 run — and a reranker inside the
+retrieved pool, which is unmeasured and would need its own pre-registered comparison.

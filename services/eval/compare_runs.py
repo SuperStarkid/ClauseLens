@@ -55,7 +55,13 @@ def _mcnemar(b: int, c: int) -> float:
         return float(math.erfc(math.sqrt(stat) / math.sqrt(2.0)))
 
 
-def _bootstrap_diff(a_vals: list[int], b_vals: list[int], n_boot: int = 2000, seed: int = 0) -> tuple[float, float, float]:
+def _bootstrap_diff(
+    a_vals: list[float], b_vals: list[float], n_boot: int = 2000, seed: int = 0
+) -> tuple[float, float, float]:
+    """Observed mean difference and its 95% paired-bootstrap interval.
+
+    Takes floats as well as 0/1 hits: `compare_answers.py` passes graded F1 values through it.
+    """
     rng = random.Random(seed)
     n = len(a_vals)
     diffs = []

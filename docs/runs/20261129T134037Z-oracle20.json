@@ -1,0 +1,830 @@
+{
+  "tag": "oracle20",
+  "mode": "oracle",
+  "context": "all chunks on the gold page (oracle: retrieval bypassed)",
+  "ran_at_utc": "2026-11-29T13:40:37+00:00",
+  "k": null,
+  "embed_model": null,
+  "retriever": null,
+  "scope": null,
+  "name_contract": null,
+  "candidate_docs": null,
+  "retrieval": "bypassed (oracle context)",
+  "generation": {
+    "enabled": true,
+    "model": "gemini-3.8-flash",
+    "prompt_version": "v1",
+    "temperature": 0.0,
+    "response_format": "json {answer, citations}"
+  },
+  "cache": {
+    "dir": "C:\\Users\\shrey\\.config\\freebuff-desktop\\local-projects\\c90e465d-3209-4095-8fdc-baae0bfdf726\\services\\eval\\cache\\answers",
+    "enabled": true,
+    "hits": 13,
+    "misses": 7,
+    "load_errors": 0,
+    "write_errors": 0
+  },
+  "db": {
+    "reconnects": 0
+  },
+  "gold": {
+    "path": "datasets/gold-extractive.jsonl",
+    "count": 20,
+    "sha256": "78995446d50c7e3a1043eb805857ee4b7f8e3f89eebd001445f9537c788693f2",
+    "built_at_utc": "2026-11-28T19:25:57+00:00"
+  },
+  "metric_definitions": {
+    "page_rank": "1-based rank of the first retrieved chunk whose doc_id and page both equal the gold item's; None when no such chunk is in the returned list",
+    "recall@k": "share of gold items whose page_rank is <= k (an item is either in the top k or not)",
+    "mrr@k": "mean of 1/page_rank over all items, counting items not found in the top k as 0",
+    "doc_recall@k": "share of gold items with a chunk from the right document anywhere in the top k, ignoring page -- the contract-hit rate, since the gold questions name no contract",
+    "identified@k": "number of gold items whose contract appears anywhere in the top k; the denominator of clause_recall_given_contract@k",
+    "page_or_adjacent@k": "share of gold items with a top-k chunk from the right document on the expected page **or on an adjacent page**. Mechanical ceiling: it cannot tell a clause continuing over a page break from a different article that happens to sit next door, so it is reported beside recall@k, never in place of it (D18)",
+    "stage1_doc_recall": "two-stage runs only (D21): share of gold items whose contract survived stage one, i.e. the stage-one ceiling on every chunk-level number in the run",
+    "drill_page_rank@Nxc": "per-contract drill-down (D23): 1-based index in round-robin slot order (r-th best chunk of the i-th candidate contract, r = 1..c outer, stage-one order inner) of the first slot whose doc_id and page equal the gold item's; None when the page is not in the N x c pool",
+    "drill_page_recall@Nxc": "share of gold items with drill_page_rank@Nxc <= N x c, i.e. the gold page is in the pool of c passages from each of N identified contracts. The pool holds N x c slots, so this is order-free pool recall; the round-robin order only selects smaller prefixes and keeps the curve prefix-consistent (c=1 is a prefix of c=2). Slots are counted as a model would see them: duplicate pages are not deduplicated",
+    "drill_contract_recall@N": "per-contract drill-down (D23): share of gold items whose contract is among the N stage-one candidates. The ceiling: drill_page_recall can never exceed it, and drill_page_recall = drill_contract_recall * drill_clause_recall_given_contract",
+    "drill_clause_recall_given_contract@Nxc": "among gold items whose contract survived stage one, the share whose expected page is in the N x c drill pool. Separates 'wrong agreement' from 'right agreement, page not in its first c passages'; None when no contract was identified",
+    "drill_slots_used@Nxc": "mean number of slots actually returned per item at budget N x c; below the budget only when a candidate contract has fewer than c chunks",
+    "drill_distinct_pages@Nxc": "mean number of distinct (doc_id, page) pairs in the drill pool, beside drill_slots_used: duplicate pages consume slots as a model would see them",
+    "unscoped_page_recall@B": "equal-budget baseline for D23: share of the same gold items whose gold page is in the first B hits of one unscoped hybrid query (the recall@B family). The drill pool is only an improvement if it beats this at the same B",
+    "clause_recall_given_contract@k": "among the gold items whose contract was identified in the top k, the share whose expected page was also in it. recall@k = doc_recall@k * this, so it separates 'wrong agreement' from 'right agreement, wrong page'; None when nothing was identified",
+    "answer_coverage": "share of gold items that produced an answer at all; provider failures count against coverage, never silently out of the denominator",
+    "answer_span_f1": "mean ROUGE-L F1 between the generated answer and the normalised CUAD answer span, over **answered** items only (0..1, graded). Replaces verbatim containment as the headline: longest-common-subsequence overlap gives a correct paraphrase partial credit instead of 0",
+    "answer_span_hit": "share of **all** gold items whose answer scores answer_span_f1 >= 0.5 (a graded hit, not exact wording); no answer counts as a miss",
+    "answer_span_hit_answered": "the same graded hit (answer_span_f1 >= 0.5) over **answered** items only",
+    "answer_containment": "LEGACY strict floor, kept for continuity with runs before 2026-11-29: share of **all** gold items whose answer contains the normalised CUAD span verbatim. A correct paraphrase scores 0, which is why answer_span_f1 supersedes it as the headline",
+    "answer_citation_correct": "share of **all** gold items where the answer cited the expected document and page, independent of whether the wording matched; no answer counts as not correct",
+    "grounded": "share of **answered** items where the model cited at least one retrieved passage. This is NOT citation verification: it only checks that a cited rank was in the passages sent, not that the passage supports the claim. Alias: cited_retrieved_passage."
+  },
+  "metrics": {
+    "items": 20,
+    "answered": 13,
+    "answer_coverage": 0.65,
+    "answer_span_f1": 0.7049,
+    "answer_span_hit": 0.5,
+    "answer_span_hit_answered": 0.7692,
+    "answer_containment": 0.1,
+    "answer_containment_answered": 0.1538,
+    "answer_citation_correct": 0.65,
+    "answer_citation_correct_answered": 1.0,
+    "grounded": 1.0,
+    "cited_retrieved_passage": 1.0
+  },
+  "wilson_intervals": {
+    "answer_coverage": [
+      0.4329,
+      0.8188
+    ],
+    "answer_span_hit": [
+      0.2993,
+      0.7007
+    ],
+    "answer_span_hit_answered": [
+      0.4974,
+      0.9182
+    ],
+    "answer_containment": [
+      0.0279,
+      0.301
+    ],
+    "answer_containment_answered": [
+      0.0433,
+      0.4224
+    ],
+    "answer_citation_correct": [
+      0.4329,
+      0.8188
+    ],
+    "answer_citation_correct_answered": [
+      0.7719,
+      1.0
+    ],
+    "grounded": [
+      0.7719,
+      1.0
+    ],
+    "cited_retrieved_passage": [
+      0.7719,
+      1.0
+    ]
+  },
+  "wall_seconds": 14.9,
+  "tokens": {
+    "input": 14015,
+    "output": 1083,
+    "items": 13,
+    "note": "provider-reported usage summed over this run's answers; a cached answer reuses the counts from the call that produced it, so a rerun adds no tokens"
+  },
+  "generation_ms_median": 183286,
+  "unmeasured": [
+    "latency percentiles under load",
+    "retrieval metrics not computed: oracle mode hands the model the gold page, so recall/MRR would be 1.0 by construction"
+  ],
+  "items": [
+    {
+      "item_id": "g001",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+      "expected_page": 13,
+      "context_ms": 246,
+      "context_chunks": 2,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p13:c0",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 13
+        },
+        {
+          "rank": 2,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p13:c1",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 13
+        }
+      ],
+      "cached": true,
+      "answer": "The agreement is governed by and construed in accordance with the laws of the State of Nevada, \"which laws shall prevail in the event of any conflict.\"",
+      "answer_span_f1": 0.6885,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        1
+      ],
+      "grounded": true,
+      "generation_ms": 44031,
+      "input_tokens": 861,
+      "output_tokens": 49,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g002",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 7,
+      "context_ms": 245,
+      "context_chunks": 2,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p7:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 7
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p7:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 7
+        }
+      ],
+      "cached": true,
+      "answer": "No, both parties cannot terminate for convenience. Only Rogers has the right to terminate for convenience: \"Notwithstanding any other provision of this Agreement, Rogers may terminate this Agreement, at any time, upon sixty (60) days\u2019 prior written notice to Licensor.\" In contrast, mutual termination rights under Section 19 require specified causes, such as default, liquidation, or bankruptcy.",
+      "answer_span_f1": 0.5926,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        1
+      ],
+      "grounded": true,
+      "generation_ms": 77775,
+      "input_tokens": 907,
+      "output_tokens": 94,
+      "answer_contains_expected": true,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g003",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 11,
+      "context_ms": 255,
+      "context_chunks": 1,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p11:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 11
+        }
+      ],
+      "cached": true,
+      "answer": "Under Section 27 (\"APPLICABLE LAW\"), the agreement \"is subject to all laws, regulations, license conditions and decisions of the Canadian Radio-television and Telecommunications Commission ('CRTC') municipal, provincial and federal governments or other authorities which are applicable to Rogers and/or Licensor, and which are now in force or hereafter adopted.\" The passage does not otherwise name a specific governing law jurisdiction.",
+      "answer_span_f1": 0.8364,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        1
+      ],
+      "grounded": true,
+      "generation_ms": 196445,
+      "input_tokens": 722,
+      "output_tokens": 93,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g004",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+      "expected_page": 14,
+      "context_ms": 259,
+      "context_chunks": 2,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p14:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 14
+        },
+        {
+          "rank": 2,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p14:c1",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 14
+        }
+      ],
+      "cached": true,
+      "answer": "ETON has discretionary termination rights, while the passages do not grant a termination for convenience right to Aucta. Specifically, ETON may terminate the Agreement \"at its sole discretion\": (1) at any time \"if the Dossier or marketing application for the Product is not approved by December 31, 2020\" (or a later agreed date), and (2) after approval of the Dossier or marketing application \"upon providing one hundred eighty (180) days\u2019 written notice to Aucta.\" The provided passages do not show that Aucta has the right to terminate for convenience.",
+      "answer_span_f1": 0.4252,
+      "answer_span_hit": false,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        1
+      ],
+      "grounded": true,
+      "generation_ms": 298328,
+      "input_tokens": 1150,
+      "output_tokens": 133,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g005",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 9,
+      "context_ms": 249,
+      "context_chunks": 2,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9
+        }
+      ],
+      "cached": true,
+      "answer": "Pursuant to Section 23, the agreement \"shall be governed by laws of the Province of Ontario and the federal laws of Canada applicable therein.\"",
+      "answer_span_f1": 0.8636,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        1,
+        2
+      ],
+      "grounded": true,
+      "generation_ms": 183286,
+      "input_tokens": 1028,
+      "output_tokens": 53,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g006",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+      "expected_page": 16,
+      "context_ms": 511,
+      "context_chunks": 2,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p16:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 16
+        },
+        {
+          "rank": 2,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p16:c1",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 16
+        }
+      ],
+      "cached": true,
+      "answer": "Yes. Under Section 12.02, \"either Party may terminate this Agreement or all/part of a Project for any reason and at any time upon giving the other Party sixty (60) days prior written notice.\"",
+      "answer_span_f1": 0.9091,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        2
+      ],
+      "grounded": true,
+      "generation_ms": 122111,
+      "input_tokens": 1071,
+      "output_tokens": 65,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g007",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+      "expected_page": 6,
+      "context_ms": 267,
+      "context_chunks": 2,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p6:c0",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 6
+        },
+        {
+          "rank": 2,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p6:c1",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 6
+        }
+      ],
+      "cached": true,
+      "answer": "According to Section 15 of the agreement, \"All questions with respect to the construction of this Agreement, and the rights and liabilities of the Parties hereto, shall be governed by the laws of the State of Florida.\"",
+      "answer_span_f1": 0.8955,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        1
+      ],
+      "grounded": true,
+      "generation_ms": 283084,
+      "input_tokens": 1001,
+      "output_tokens": 55,
+      "answer_contains_expected": true,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g008",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+      "expected_page": 6,
+      "context_ms": 255,
+      "context_chunks": 2,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6
+        },
+        {
+          "rank": 2,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c1",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6
+        }
+      ],
+      "cached": true,
+      "answer": "Yes. According to Section 12.2, the agreement \"may be terminated by either party for any reason or no reason, whether or not extended beyond the initial term, by giving the other party written notice ninety (90) days in advance.\"",
+      "answer_span_f1": 0.8919,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        1
+      ],
+      "grounded": true,
+      "generation_ms": 329414,
+      "input_tokens": 1330,
+      "output_tokens": 70,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g009",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+      "expected_page": 16,
+      "context_ms": 267,
+      "context_chunks": 2,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p16:c0",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 16
+        },
+        {
+          "rank": 2,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p16:c1",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 16
+        }
+      ],
+      "cached": false,
+      "answer": null,
+      "generation_error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 18h19m33.285146059s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '65973s'}]}}"
+    },
+    {
+      "item_id": "g010",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+      "expected_page": 1,
+      "context_ms": 242,
+      "context_chunks": 3,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement:p1:c0",
+          "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+          "page": 1
+        },
+        {
+          "rank": 2,
+          "chunk_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement:p1:c1",
+          "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+          "page": 1
+        },
+        {
+          "rank": 3,
+          "chunk_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement:p1:c2",
+          "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+          "page": 1
+        }
+      ],
+      "cached": false,
+      "answer": null,
+      "generation_error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 18h19m32.846868848s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '65972s'}]}}"
+    },
+    {
+      "item_id": "g011",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+      "expected_page": 13,
+      "context_ms": 287,
+      "context_chunks": 2,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p13:c0",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 13
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p13:c1",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 13
+        }
+      ],
+      "cached": true,
+      "answer": "According to Section 17(a), the agreement \"shall be governed by and construed in all respects in accordance with the laws of the State of New York, without giving effect to any conflicts of laws principles.\" Additionally, Section 17(b) states that the merits of any dispute resolved in arbitration \"shall be resolved in accordance with the laws of the State of New York, without reference to its choice of law rules.\"",
+      "answer_span_f1": 0.5825,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        1
+      ],
+      "grounded": true,
+      "generation_ms": 175953,
+      "input_tokens": 958,
+      "output_tokens": 106,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g012",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+      "expected_page": 24,
+      "context_ms": 349,
+      "context_chunks": 2,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p24:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 24
+        },
+        {
+          "rank": 2,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p24:c1",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 24
+        }
+      ],
+      "cached": true,
+      "answer": "The provided passages do not specify whether either party can terminate the agreement for convenience mid-term. Passage [2] states that the agreement \"may be terminated by both Parties with a notification period of *** before the end of the Initial Term\" and that it automatically extends \"until such time as *** termination notice is provided.\" However, the full termination provisions (including Article 18, referenced in Section 17.1) are omitted from the text.",
+      "answer_span_f1": 0.4421,
+      "answer_span_hit": false,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        2
+      ],
+      "grounded": true,
+      "generation_ms": 226182,
+      "input_tokens": 1126,
+      "output_tokens": 110,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g013",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+      "expected_page": 5,
+      "context_ms": 257,
+      "context_chunks": 2,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c0",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5
+        },
+        {
+          "rank": 2,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5
+        }
+      ],
+      "cached": true,
+      "answer": "Under Section 9.11 of the agreement, the agreement is \"governed by, and construed in accordance with, the laws of the State of New York, without giving effect to the conflict of laws principles thereof.\"",
+      "answer_span_f1": 0.8125,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        2
+      ],
+      "grounded": true,
+      "generation_ms": 118919,
+      "input_tokens": 1228,
+      "output_tokens": 56,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g014",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+      "expected_page": 5,
+      "context_ms": 3279,
+      "context_chunks": 3,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p5:c0",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 5
+        },
+        {
+          "rank": 2,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p5:c1",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 5
+        },
+        {
+          "rank": 3,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p5:c2",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 5
+        }
+      ],
+      "cached": false,
+      "answer": null,
+      "generation_error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 18h19m28.458745087s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '65968s'}]}}"
+    },
+    {
+      "item_id": "g015",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+      "expected_page": 8,
+      "context_ms": 767,
+      "context_chunks": 3,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c0",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8
+        },
+        {
+          "rank": 2,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c2",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8
+        }
+      ],
+      "cached": true,
+      "answer": "Under Section 15.3, the agreement is governed by the laws of the State of California. Specifically, it \"shall be interpreted and enforced in accordance with the laws of the State of California as applied to agreements made, entered into and performed entirely in California by California residents, notwithstanding the actual residence of the parties, without giving effect to any choice of laws of California that would require the application of the laws of a state other than California.\"",
+      "answer_span_f1": 0.8732,
+      "answer_span_hit": true,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        2
+      ],
+      "grounded": true,
+      "generation_ms": 266740,
+      "input_tokens": 1624,
+      "output_tokens": 101,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g016",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+      "expected_page": 4,
+      "context_ms": 1288,
+      "context_chunks": 2,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p4:c0",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 4
+        },
+        {
+          "rank": 2,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p4:c1",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 4
+        }
+      ],
+      "cached": false,
+      "answer": null,
+      "generation_error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 18h19m26.088369442s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.8-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '65966s'}]}}"
+    },
+    {
+      "item_id": "g017",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+      "expected_page": 6,
+      "context_ms": 483,
+      "context_chunks": 2,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6
+        },
+        {
+          "rank": 2,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c1",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6
+        }
+      ],
+      "cached": false,
+      "answer": null,
+      "generation_error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 18h19m25.482180666s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '65965s'}]}}"
+    },
+    {
+      "item_id": "g018",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+      "expected_page": 17,
+      "context_ms": 403,
+      "context_chunks": 2,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p17:c0",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 17
+        },
+        {
+          "rank": 2,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p17:c1",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 17
+        }
+      ],
+      "cached": true,
+      "answer": "Not generally. Under Section 9.01, subject to Section 9.02, the agreement \"may not be terminated except by an agreement in writing signed by a duly authorized officer of each of the Parties.\" However, under Section 9.02, Nuance alone has the right to terminate the agreement \"at any time, in its sole discretion, prior to the Distribution.\"",
+      "answer_span_f1": 0.3505,
+      "answer_span_hit": false,
+      "answer_model": "gemini-3.8-flash",
+      "prompt_version": "v1",
+      "cited_ranks": [
+        1
+      ],
+      "grounded": true,
+      "generation_ms": 138831,
+      "input_tokens": 1009,
+      "output_tokens": 98,
+      "answer_contains_expected": false,
+      "cited_expected_page": true
+    },
+    {
+      "item_id": "g019",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+      "expected_page": 23,
+      "context_ms": 241,
+      "context_chunks": 1,
+      "question_asked": "What law governs this agreement?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement:p23:c0",
+          "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+          "page": 23
+        }
+      ],
+      "cached": false,
+      "answer": null,
+      "generation_error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 18h19m24.695748359s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.8-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '65964s'}]}}"
+    },
+    {
+      "item_id": "g020",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+      "expected_page": 15,
+      "context_ms": 1396,
+      "context_chunks": 2,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p15:c0",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 15
+        },
+        {
+          "rank": 2,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p15:c1",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 15
+        }
+      ],
+      "cached": false,
+      "answer": null,
+      "generation_error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 18h19m22.893461021s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '65962s'}]}}"
+    }
+  ]
+}
