@@ -372,3 +372,30 @@ uv run python -m services.eval.audit_pages --run docs/runs/20261128T192629Z-full
 
 `make` is not installed on the Windows host that produced these numbers; `make gold` and
 `make eval` are one-line wrappers around the `uv run python -m ...` commands above.
+
+## 2026-11-29 — Scoped mode and name-contract ablation (retrieval only)
+
+Run files (all `--no-generate`, 30 gold items, k=8, hybrid retriever, sha256 `78995446…693f2`):
+
+- `docs/runs/20261129T101248Z-unscoped-hybrid.json` — unscoped (default; whole corpus).
+- `docs/runs/20261129T101623Z-scoped-hybrid.json` — `--scope scoped` (retrieval restricted to the gold contract).
+- `docs/runs/20261129T101943Z-namecontract-hybrid.json` — `--name-contract` (question rewritten to name the contract).
+
+The scoped run isolates the within-contract ranking step from contract identification: with the
+contract fixed, hybrid reaches 0.9667 clause-page recall@8 (CI [0.8333, 0.9941]) and 0.7361 MRR.
+The unscoped run is the product number (0.2000, CI [0.0950, 0.3731]). The gap between them is
+the contract-identification ceiling, consistent with D17. Naming the contract in the question
+raises doc_recall@8 from 0.2667 to 0.7667 (CI [0.5907, 0.8821]) but clause-page recall only
+to 0.3000 (CI [0.1666, 0.4788]): even when the contract is identified, within-contract page
+ranking stays weak, and `page_miss_but_doc_hit` rises to 14.
+
+| mode | recall@8 | 95% CI | doc_recall@8 | MRR@8 | identified@8 |
+|---|---|---|---|---|---|
+| unscoped (product) | 0.2000 | [0.0950, 0.3731] | 0.2667 | 0.0656 | 8 |
+| scoped (within contract) | 0.9667 | [0.8333, 0.9941] | 1.0000 | 0.7361 | 30 |
+| name-contract (ablation) | 0.3000 | [0.1666, 0.4788] | 0.7667 | 0.1667 | 23 |
+
+Wilson 95% intervals for every binomial rate are stored in each run file under `wilson_intervals`;
+`services/eval/compare_runs.py` and `services/eval/report.py` print them. Model metadata (mode,
+retriever, scope, name_contract, embed_model, generation, k, ran_at_utc) is recorded on every
+run file.

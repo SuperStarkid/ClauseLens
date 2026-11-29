@@ -1,0 +1,2116 @@
+{
+  "tag": "lexical",
+  "mode": "retrieval",
+  "context": "retrieved top-k chunks",
+  "ran_at_utc": "2026-11-29T04:59:55+00:00",
+  "k": 8,
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "retriever": "lexical",
+  "retrieval": "lexical-only Postgres full-text (tsvector/tsquery, 'english')",
+  "generation": {
+    "enabled": false,
+    "model": null,
+    "prompt_version": null,
+    "temperature": null,
+    "response_format": null
+  },
+  "cache": {
+    "dir": "C:\\Users\\shrey\\.config\\freebuff-desktop\\local-projects\\c90e465d-3209-4095-8fdc-baae0bfdf726\\services\\eval\\cache\\answers",
+    "enabled": true,
+    "hits": 0,
+    "misses": 0,
+    "load_errors": 0,
+    "write_errors": 0
+  },
+  "gold": {
+    "path": "datasets/gold-extractive.jsonl",
+    "count": 30,
+    "sha256": "78995446d50c7e3a1043eb805857ee4b7f8e3f89eebd001445f9537c788693f2",
+    "built_at_utc": "2026-11-28T19:25:57+00:00"
+  },
+  "metric_definitions": {
+    "page_rank": "1-based rank of the first retrieved chunk whose doc_id and page both equal the gold item's; None when no such chunk is in the returned list",
+    "recall@k": "share of gold items whose page_rank is <= k (an item is either in the top k or not)",
+    "mrr@k": "mean of 1/page_rank over all items, counting items not found in the top k as 0",
+    "doc_recall@k": "share of gold items with a chunk from the right document anywhere in the top k, ignoring page -- the contract-hit rate, since the gold questions name no contract",
+    "identified@k": "number of gold items whose contract appears anywhere in the top k; the denominator of clause_recall_given_contract@k",
+    "page_or_adjacent@k": "share of gold items with a top-k chunk from the right document on the expected page **or on an adjacent page**. Mechanical ceiling: it cannot tell a clause continuing over a page break from a different article that happens to sit next door, so it is reported beside recall@k, never in place of it (D18)",
+    "clause_recall_given_contract@k": "among the gold items whose contract was identified in the top k, the share whose expected page was also in it. recall@k = doc_recall@k * this, so it separates 'wrong agreement' from 'right agreement, wrong page'; None when nothing was identified",
+    "answer_coverage": "share of gold items that produced an answer at all; provider failures count against coverage, never silently out of the denominator",
+    "answer_containment": "share of **all** gold items whose generated answer contains the normalised CUAD answer span verbatim; an item with no answer counts as not contained. Strict -- a correct paraphrase scores 0, so this is a floor, not a measure of legal correctness",
+    "answer_citation_correct": "share of **all** gold items where the answer cited the expected document and page, independent of whether the wording matched; no answer counts as not correct",
+    "grounded": "share of **answered** items where the model cited at least one retrieved passage (a property of the answers that exist, not of provider reliability)"
+  },
+  "metrics": {
+    "items": 30,
+    "recall@1": 0.0667,
+    "doc_recall@1": 0.0667,
+    "page_or_adjacent@1": 0.0667,
+    "identified@1": 2,
+    "clause_recall_given_contract@1": 1.0,
+    "recall@3": 0.1,
+    "doc_recall@3": 0.1333,
+    "page_or_adjacent@3": 0.1,
+    "identified@3": 4,
+    "clause_recall_given_contract@3": 0.75,
+    "recall@8": 0.1333,
+    "doc_recall@8": 0.2,
+    "page_or_adjacent@8": 0.1333,
+    "identified@8": 6,
+    "clause_recall_given_contract@8": 0.6667,
+    "mrr@8": 0.0917,
+    "page_miss_but_doc_hit": 2,
+    "answered": 0,
+    "answer_coverage": 0.0,
+    "answer_containment": 0.0,
+    "answer_citation_correct": 0.0,
+    "grounded": 0.0
+  },
+  "wall_seconds": 30.4,
+  "unmeasured": [
+    "latency percentiles under load",
+    "answer containment / citation correctness (no generation: --no-generate)"
+  ],
+  "items": [
+    {
+      "item_id": "g001",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+      "expected_page": 13,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 561,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g002",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 7,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 7004,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g003",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 11,
+      "page_rank": null,
+      "doc_rank": 2,
+      "retrieval_ms": 1228,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g004",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+      "expected_page": 14,
+      "page_rank": null,
+      "doc_rank": 6,
+      "retrieval_ms": 977,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g005",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 9,
+      "page_rank": 2,
+      "doc_rank": 2,
+      "retrieval_ms": 752,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g006",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+      "expected_page": 16,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 977,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g007",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+      "expected_page": 6,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 508,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g008",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+      "expected_page": 6,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 512,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g009",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+      "expected_page": 16,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 503,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g010",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+      "expected_page": 1,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 556,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g011",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+      "expected_page": 13,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 508,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g012",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+      "expected_page": 24,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 485,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g013",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+      "expected_page": 5,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 263,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g014",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+      "expected_page": 5,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 266,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g015",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+      "expected_page": 8,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 292,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g016",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+      "expected_page": 4,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 266,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g017",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+      "expected_page": 6,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 6257,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g018",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+      "expected_page": 17,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 1401,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g019",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+      "expected_page": 23,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 967,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g020",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+      "expected_page": 15,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 768,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g021",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+      "expected_page": 26,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 552,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g022",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+      "expected_page": 12,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 533,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g023",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+      "expected_page": 28,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 530,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g024",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+      "expected_page": 32,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 488,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g025",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+      "expected_page": 19,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 332,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g026",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+      "expected_page": 31,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 313,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g027",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+      "expected_page": 19,
+      "page_rank": 4,
+      "doc_rank": 4,
+      "retrieval_ms": 317,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g028",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+      "expected_page": 6,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 249,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    },
+    {
+      "item_id": "g029",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+      "expected_page": 6,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 267,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.702
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.679
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.6281
+        },
+        {
+          "rank": 5,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p76:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 76,
+          "score": 0.6164
+        },
+        {
+          "rank": 6,
+          "chunk_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement:p31:c1",
+          "doc_id": "bloomenergycorp-20180321-drsa-on-s-1-ex-10-11240356-ex-10-maintenance-agreement",
+          "page": 31,
+          "score": 0.6122
+        },
+        {
+          "rank": 7,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p21:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 21,
+          "score": 0.5899
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.589
+        }
+      ]
+    },
+    {
+      "item_id": "g030",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+      "expected_page": 9,
+      "page_rank": null,
+      "doc_rank": null,
+      "retrieval_ms": 266,
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.9411
+        },
+        {
+          "rank": 2,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c0",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.9138
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.8491
+        },
+        {
+          "rank": 4,
+          "chunk_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement:p44:c1",
+          "doc_id": "atninternationalinc-20191108-10-q-ex-10-1-11878541-ex-10-1-maintenance-agreement",
+          "page": 44,
+          "score": 0.8039
+        },
+        {
+          "rank": 5,
+          "chunk_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a:p6:c1",
+          "doc_id": "simplicityesportsgamingcompany-20181130-8-k-ex-10-1-11444071-ex-10-1-franchise-a",
+          "page": 6,
+          "score": 0.754
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.5642
+        },
+        {
+          "rank": 7,
+          "chunk_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply:p56:c0",
+          "doc_id": "upjohninc-20200121-10-12g-ex-2-6-11948692-ex-2-6-manufacturing-agreement-supply",
+          "page": 56,
+          "score": 0.5528
+        },
+        {
+          "rank": 8,
+          "chunk_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement:p16:c0",
+          "doc_id": "xpresspagroupinc-20190401-10-k-ex-10-28-11599457-ex-10-28-marketing-agreement",
+          "page": 16,
+          "score": 0.546
+        }
+      ]
+    }
+  ]
+}

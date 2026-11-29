@@ -1,0 +1,2222 @@
+{
+  "tag": "scoped-hybrid",
+  "mode": "retrieval",
+  "context": "retrieved top-k chunks",
+  "ran_at_utc": "2026-11-29T10:16:23+00:00",
+  "k": 8,
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "retriever": "hybrid",
+  "scope": "scoped",
+  "name_contract": false,
+  "retrieval": "hybrid: dense (bge cosine) + lexical (Postgres full-text), fused by RRF (k=60)",
+  "generation": {
+    "enabled": false,
+    "model": null,
+    "prompt_version": null,
+    "temperature": null,
+    "response_format": null
+  },
+  "cache": {
+    "dir": "C:\\Users\\shrey\\.config\\freebuff-desktop\\local-projects\\c90e465d-3209-4095-8fdc-baae0bfdf726\\services\\eval\\cache\\answers",
+    "enabled": true,
+    "hits": 0,
+    "misses": 0,
+    "load_errors": 0,
+    "write_errors": 0
+  },
+  "gold": {
+    "path": "datasets/gold-extractive.jsonl",
+    "count": 30,
+    "sha256": "78995446d50c7e3a1043eb805857ee4b7f8e3f89eebd001445f9537c788693f2",
+    "built_at_utc": "2026-11-28T19:25:57+00:00"
+  },
+  "metric_definitions": {
+    "page_rank": "1-based rank of the first retrieved chunk whose doc_id and page both equal the gold item's; None when no such chunk is in the returned list",
+    "recall@k": "share of gold items whose page_rank is <= k (an item is either in the top k or not)",
+    "mrr@k": "mean of 1/page_rank over all items, counting items not found in the top k as 0",
+    "doc_recall@k": "share of gold items with a chunk from the right document anywhere in the top k, ignoring page -- the contract-hit rate, since the gold questions name no contract",
+    "identified@k": "number of gold items whose contract appears anywhere in the top k; the denominator of clause_recall_given_contract@k",
+    "page_or_adjacent@k": "share of gold items with a top-k chunk from the right document on the expected page **or on an adjacent page**. Mechanical ceiling: it cannot tell a clause continuing over a page break from a different article that happens to sit next door, so it is reported beside recall@k, never in place of it (D18)",
+    "clause_recall_given_contract@k": "among the gold items whose contract was identified in the top k, the share whose expected page was also in it. recall@k = doc_recall@k * this, so it separates 'wrong agreement' from 'right agreement, wrong page'; None when nothing was identified",
+    "answer_coverage": "share of gold items that produced an answer at all; provider failures count against coverage, never silently out of the denominator",
+    "answer_containment": "share of **all** gold items whose generated answer contains the normalised CUAD answer span verbatim; an item with no answer counts as not contained. Strict -- a correct paraphrase scores 0, so this is a floor, not a measure of legal correctness",
+    "answer_citation_correct": "share of **all** gold items where the answer cited the expected document and page, independent of whether the wording matched; no answer counts as not correct",
+    "grounded": "share of **answered** items where the model cited at least one retrieved passage. This is NOT citation verification: it only checks that a cited rank was in the passages sent, not that the passage supports the claim. Alias: cited_retrieved_passage."
+  },
+  "metrics": {
+    "items": 30,
+    "recall@1": 0.6,
+    "doc_recall@1": 1.0,
+    "page_or_adjacent@1": 0.7,
+    "identified@1": 30,
+    "clause_recall_given_contract@1": 0.6,
+    "recall@3": 0.9,
+    "doc_recall@3": 1.0,
+    "page_or_adjacent@3": 0.9667,
+    "identified@3": 30,
+    "clause_recall_given_contract@3": 0.9,
+    "recall@8": 0.9667,
+    "doc_recall@8": 1.0,
+    "page_or_adjacent@8": 1.0,
+    "identified@8": 30,
+    "clause_recall_given_contract@8": 0.9667,
+    "mrr@8": 0.7361,
+    "page_miss_but_doc_hit": 1,
+    "answered": 0,
+    "answer_coverage": 0.0,
+    "answer_containment": 0.0,
+    "answer_containment_answered": 0.0,
+    "answer_citation_correct": 0.0,
+    "answer_citation_correct_answered": 0.0,
+    "grounded": 0.0,
+    "cited_retrieved_passage": 0.0
+  },
+  "wilson_intervals": {
+    "recall@1": [
+      0.4232,
+      0.7541
+    ],
+    "doc_recall@1": [
+      0.8865,
+      1.0
+    ],
+    "page_or_adjacent@1": [
+      0.5212,
+      0.8334
+    ],
+    "clause_recall_given_contract@1": [
+      0.4232,
+      0.7541
+    ],
+    "recall@3": [
+      0.7438,
+      0.9654
+    ],
+    "doc_recall@3": [
+      0.8865,
+      1.0
+    ],
+    "page_or_adjacent@3": [
+      0.8333,
+      0.9941
+    ],
+    "clause_recall_given_contract@3": [
+      0.7438,
+      0.9654
+    ],
+    "recall@8": [
+      0.8333,
+      0.9941
+    ],
+    "doc_recall@8": [
+      0.8865,
+      1.0
+    ],
+    "page_or_adjacent@8": [
+      0.8865,
+      1.0
+    ],
+    "clause_recall_given_contract@8": [
+      0.8333,
+      0.9941
+    ],
+    "answer_coverage": [
+      0.0,
+      0.1135
+    ],
+    "answer_containment": [
+      0.0,
+      0.1135
+    ],
+    "answer_citation_correct": [
+      0.0,
+      0.1135
+    ]
+  },
+  "wall_seconds": 77.0,
+  "unmeasured": [
+    "latency percentiles under load",
+    "answer containment / citation correctness (no generation: --no-generate)"
+  ],
+  "items": [
+    {
+      "item_id": "g001",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+      "expected_page": 13,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 14784,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p13:c0",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 13,
+          "score": 0.0328
+        },
+        {
+          "rank": 2,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p2:c0",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 2,
+          "score": 0.0295
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p13:c1",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 13,
+          "score": 0.0161
+        },
+        {
+          "rank": 4,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p6:c0",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 6,
+          "score": 0.0159
+        },
+        {
+          "rank": 5,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p8:c1",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 8,
+          "score": 0.0156
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p2:c1",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 2,
+          "score": 0.0154
+        },
+        {
+          "rank": 7,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p8:c0",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 8,
+          "score": 0.0152
+        },
+        {
+          "rank": 8,
+          "chunk_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement:p12:c0",
+          "doc_id": "cybergyholdingsinc-20140520-10-q-ex-10-27-8605784-ex-10-27-affiliate-agreement",
+          "page": 12,
+          "score": 0.0149
+        }
+      ]
+    },
+    {
+      "item_id": "g002",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 7,
+      "page_rank": 4,
+      "doc_rank": 1,
+      "retrieval_ms": 670,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p12:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 12,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p10:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 10,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p7:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 7,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p8:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 8,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p3:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 3,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p8:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 8,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p11:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 11,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g003",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 11,
+      "page_rank": 2,
+      "doc_rank": 1,
+      "retrieval_ms": 860,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.0328
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p11:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 11,
+          "score": 0.032
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.0315
+        },
+        {
+          "rank": 4,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p3:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 3,
+          "score": 0.0288
+        },
+        {
+          "rank": 5,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p12:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 12,
+          "score": 0.0159
+        },
+        {
+          "rank": 6,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p8:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 8,
+          "score": 0.0156
+        },
+        {
+          "rank": 7,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p6:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 6,
+          "score": 0.0152
+        },
+        {
+          "rank": 8,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p7:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 7,
+          "score": 0.0149
+        }
+      ]
+    },
+    {
+      "item_id": "g004",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+      "expected_page": 14,
+      "page_rank": 3,
+      "doc_rank": 1,
+      "retrieval_ms": 2011,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.0325
+        },
+        {
+          "rank": 2,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p21:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 21,
+          "score": 0.0164
+        },
+        {
+          "rank": 3,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p14:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 14,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p13:c1",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 13,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p13:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 13,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p11:c2",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 11,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p21:c1",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 21,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p11:c1",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 11,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g005",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+      "expected_page": 9,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 1180,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.0328
+        },
+        {
+          "rank": 2,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p11:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 11,
+          "score": 0.032
+        },
+        {
+          "rank": 3,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p9:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 9,
+          "score": 0.0315
+        },
+        {
+          "rank": 4,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p3:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 3,
+          "score": 0.0288
+        },
+        {
+          "rank": 5,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p12:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 12,
+          "score": 0.0159
+        },
+        {
+          "rank": 6,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p8:c1",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 8,
+          "score": 0.0156
+        },
+        {
+          "rank": 7,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p6:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 6,
+          "score": 0.0152
+        },
+        {
+          "rank": 8,
+          "chunk_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice:p7:c0",
+          "doc_id": "euromediaholdingscorp-20070215-10sb12g-ex-10-b-01-525118-ex-10-b-01-content-lice",
+          "page": 7,
+          "score": 0.0149
+        }
+      ]
+    },
+    {
+      "item_id": "g006",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+      "expected_page": 16,
+      "page_rank": 3,
+      "doc_rank": 1,
+      "retrieval_ms": 2108,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p20:c1",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 20,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p24:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 24,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p16:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 16,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p16:c1",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 16,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p7:c1",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 7,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p23:c1",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 23,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p24:c1",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 24,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g007",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+      "expected_page": 6,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 5323,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p6:c0",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 6,
+          "score": 0.0328
+        },
+        {
+          "rank": 2,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p7:c0",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 7,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p6:c1",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 6,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p4:c1",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 4,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p5:c0",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 5,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p2:c0",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 2,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p4:c0",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 4,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre:p5:c1",
+          "doc_id": "fulucaiproductionsltd-20131223-10-q-ex-10-9-8368347-ex-10-9-content-license-agre",
+          "page": 5,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g008",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+      "expected_page": 6,
+      "page_rank": 2,
+      "doc_rank": 1,
+      "retrieval_ms": 2113,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p8:c1",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 8,
+          "score": 0.0323
+        },
+        {
+          "rank": 2,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.0307
+        },
+        {
+          "rank": 3,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p7:c1",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 7,
+          "score": 0.0164
+        },
+        {
+          "rank": 4,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p6:c1",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 6,
+          "score": 0.0159
+        },
+        {
+          "rank": 5,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p5:c1",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 5,
+          "score": 0.0156
+        },
+        {
+          "rank": 6,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p8:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 8,
+          "score": 0.0154
+        },
+        {
+          "rank": 7,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p8:c2",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 8,
+          "score": 0.0152
+        },
+        {
+          "rank": 8,
+          "chunk_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement:p9:c0",
+          "doc_id": "iminecorp-20180725-s-1-ex-10-5-11275970-ex-10-5-distributor-agreement",
+          "page": 9,
+          "score": 0.0149
+        }
+      ]
+    },
+    {
+      "item_id": "g009",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+      "expected_page": 16,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 1418,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p16:c0",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 16,
+          "score": 0.0323
+        },
+        {
+          "rank": 2,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p14:c0",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 14,
+          "score": 0.0164
+        },
+        {
+          "rank": 3,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p15:c0",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 15,
+          "score": 0.0161
+        },
+        {
+          "rank": 4,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p17:c0",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 17,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p15:c1",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 15,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p10:c0",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 10,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p11:c0",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 11,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement:p12:c0",
+          "doc_id": "gopagecorp-20140221-10-k-ex-10-1-8432966-ex-10-1-content-license-agreement",
+          "page": 12,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g010",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+      "expected_page": 1,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 964,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement:p1:c0",
+          "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+          "page": 1,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement:p1:c1",
+          "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+          "page": 1,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement:p1:c2",
+          "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+          "page": 1,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement:p2:c0",
+          "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+          "page": 2,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement:p3:c0",
+          "doc_id": "freecook-20180605-s-1-ex-10-3-11233807-ex-10-3-hosting-agreement",
+          "page": 3,
+          "score": 0.0154
+        }
+      ]
+    },
+    {
+      "item_id": "g011",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+      "expected_page": 13,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 720,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p13:c0",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 13,
+          "score": 0.032
+        },
+        {
+          "rank": 2,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p14:c1",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 14,
+          "score": 0.0164
+        },
+        {
+          "rank": 3,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p15:c0",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 15,
+          "score": 0.0161
+        },
+        {
+          "rank": 4,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p14:c0",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 14,
+          "score": 0.0159
+        },
+        {
+          "rank": 5,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p11:c0",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 11,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p12:c0",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 12,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p10:c0",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 10,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement:p12:c1",
+          "doc_id": "ideanomicsinc-20160330-10-k-ex-10-26-9512211-ex-10-26-content-license-agreement",
+          "page": 12,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g012",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+      "expected_page": 24,
+      "page_rank": 3,
+      "doc_rank": 1,
+      "retrieval_ms": 1358,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p25:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 25,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p27:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 27,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p24:c1",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 24,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p28:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 28,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p22:c1",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 22,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p22:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 22,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p26:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 26,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement:p21:c0",
+          "doc_id": "pareteumcorp-20081001-8-k-ex-99-1-2654808-ex-99-1-hosting-agreement",
+          "page": 21,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g013",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+      "expected_page": 5,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 740,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.0325
+        },
+        {
+          "rank": 2,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p6:c0",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 6,
+          "score": 0.0164
+        },
+        {
+          "rank": 3,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p4:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 4,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p4:c2",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 4,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p5:c0",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 5,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p4:c0",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 4,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p2:c2",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 2,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv:p2:c1",
+          "doc_id": "deltathreeinc-19991102-s-1a-ex-10-19-6227850-ex-10-19-co-branding-agreement-serv",
+          "page": 2,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g014",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+      "expected_page": 5,
+      "page_rank": 2,
+      "doc_rank": 1,
+      "retrieval_ms": 685,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p6:c0",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 6,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p5:c2",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 5,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p5:c1",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 5,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p7:c1",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 7,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p6:c1",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 6,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p14:c0",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 14,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p7:c0",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 7,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement:p5:c0",
+          "doc_id": "vitalibisinc-20180316-8-k-ex-10-2-11100168-ex-10-2-hosting-agreement",
+          "page": 5,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g015",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+      "expected_page": 8,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 897,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.0328
+        },
+        {
+          "rank": 2,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p6:c0",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 6,
+          "score": 0.0304
+        },
+        {
+          "rank": 3,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c2",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.0161
+        },
+        {
+          "rank": 4,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p6:c1",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 6,
+          "score": 0.0159
+        },
+        {
+          "rank": 5,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p1:c2",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 1,
+          "score": 0.0156
+        },
+        {
+          "rank": 6,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p8:c0",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 8,
+          "score": 0.0154
+        },
+        {
+          "rank": 7,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p7:c0",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 7,
+          "score": 0.0152
+        },
+        {
+          "rank": 8,
+          "chunk_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement:p2:c2",
+          "doc_id": "edietscominc-20001030-10qsb-ex-10-4-2606646-ex-10-4-co-branding-agreement",
+          "page": 2,
+          "score": 0.0149
+        }
+      ]
+    },
+    {
+      "item_id": "g016",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+      "expected_page": 4,
+      "page_rank": 3,
+      "doc_rank": 1,
+      "retrieval_ms": 4273,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p8:c1",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 8,
+          "score": 0.0328
+        },
+        {
+          "rank": 2,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p9:c0",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 9,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p4:c0",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 4,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p11:c0",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 11,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p8:c0",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 8,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p10:c1",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 10,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p7:c0",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 7,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement:p10:c0",
+          "doc_id": "quantumgroupincfl-20090120-8-k-ex-99-2-3672910-ex-99-2-hosting-agreement",
+          "page": 10,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g017",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+      "expected_page": 6,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 996,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.0328
+        },
+        {
+          "rank": 2,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p5:c1",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 5,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p6:c1",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 6,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p5:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 5,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p3:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 3,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p4:c0",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 4,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p1:c1",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 1,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme:p2:c1",
+          "doc_id": "integritymediainc-20010329-10-k405-ex-10-17-2373875-ex-10-17-co-branding-agreeme",
+          "page": 2,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g018",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+      "expected_page": 17,
+      "page_rank": 3,
+      "doc_rank": 1,
+      "retrieval_ms": 1109,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p20:c0",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 20,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p18:c0",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 18,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p17:c1",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 17,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p17:c0",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 17,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p16:c1",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 16,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p22:c0",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 22,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p22:c1",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 22,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement:p13:c0",
+          "doc_id": "cerenceinc-20191002-8-k-ex-10-4-11827494-ex-10-4-intellectual-property-agreement",
+          "page": 13,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g019",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+      "expected_page": 23,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 1884,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement:p23:c0",
+          "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+          "page": 23,
+          "score": 0.0311
+        },
+        {
+          "rank": 2,
+          "chunk_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement:p27:c0",
+          "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+          "page": 27,
+          "score": 0.0164
+        },
+        {
+          "rank": 3,
+          "chunk_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement:p25:c0",
+          "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+          "page": 25,
+          "score": 0.0161
+        },
+        {
+          "rank": 4,
+          "chunk_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement:p12:c0",
+          "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+          "page": 12,
+          "score": 0.0159
+        },
+        {
+          "rank": 5,
+          "chunk_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement:p21:c1",
+          "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+          "page": 21,
+          "score": 0.0156
+        },
+        {
+          "rank": 6,
+          "chunk_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement:p24:c0",
+          "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+          "page": 24,
+          "score": 0.0154
+        },
+        {
+          "rank": 7,
+          "chunk_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement:p26:c0",
+          "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+          "page": 26,
+          "score": 0.0152
+        },
+        {
+          "rank": 8,
+          "chunk_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement:p7:c1",
+          "doc_id": "musclepharmcorp-20170208-10-ka-ex-10-38-9893581-ex-10-38-co-branding-agreement",
+          "page": 7,
+          "score": 0.0149
+        }
+      ]
+    },
+    {
+      "item_id": "g020",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+      "expected_page": 15,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 1187,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p15:c1",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 15,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p15:c0",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 15,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p16:c0",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 16,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p16:c1",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 16,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p19:c0",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 19,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p14:c1",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 14,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p22:c0",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 22,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree:p17:c1",
+          "doc_id": "garrettmotioninc-20181001-8-k-ex-2-4-11364532-ex-2-4-intellectual-property-agree",
+          "page": 17,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g021",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+      "expected_page": 26,
+      "page_rank": 2,
+      "doc_rank": 1,
+      "retrieval_ms": 1072,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.0325
+        },
+        {
+          "rank": 2,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p26:c0",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 26,
+          "score": 0.0323
+        },
+        {
+          "rank": 3,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p27:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 27,
+          "score": 0.0161
+        },
+        {
+          "rank": 4,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p28:c0",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 28,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p17:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 17,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p23:c1",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 23,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p17:c0",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 17,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement:p27:c0",
+          "doc_id": "tomonlineinc-20060501-20-f-ex-4-46-749700-ex-4-46-co-branding-agreement",
+          "page": 27,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g022",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+      "expected_page": 12,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 895,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p12:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 12,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p13:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 13,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p14:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 14,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p9:c1",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 9,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p8:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 8,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p1:c1",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 1,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p11:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 11,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement:p10:c0",
+          "doc_id": "artaratherapeuticsinc-20200110-8-k-ex-10-5-11943350-ex-10-5-license-agreement",
+          "page": 10,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g023",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+      "expected_page": 28,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 1370,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p28:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 28,
+          "score": 0.0303
+        },
+        {
+          "rank": 2,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p12:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 12,
+          "score": 0.03
+        },
+        {
+          "rank": 3,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p21:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 21,
+          "score": 0.029
+        },
+        {
+          "rank": 4,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p18:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 18,
+          "score": 0.0164
+        },
+        {
+          "rank": 5,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p17:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 17,
+          "score": 0.0161
+        },
+        {
+          "rank": 6,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p16:c1",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 16,
+          "score": 0.0159
+        },
+        {
+          "rank": 7,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p30:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 30,
+          "score": 0.0156
+        },
+        {
+          "rank": 8,
+          "chunk_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement:p2:c0",
+          "doc_id": "conformisinc-20191101-10-q-ex-10-6-11861402-ex-10-6-development-agreement",
+          "page": 2,
+          "score": 0.0154
+        }
+      ]
+    },
+    {
+      "item_id": "g024",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+      "expected_page": 32,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 7202,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p41:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 41,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p33:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 33,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p35:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 35,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p42:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 42,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p41:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 41,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p39:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 39,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p43:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 43,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g025",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+      "expected_page": 19,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 2104,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p19:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 19,
+          "score": 0.0328
+        },
+        {
+          "rank": 2,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p12:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 12,
+          "score": 0.0272
+        },
+        {
+          "rank": 3,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p16:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 16,
+          "score": 0.0161
+        },
+        {
+          "rank": 4,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p15:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 15,
+          "score": 0.0159
+        },
+        {
+          "rank": 5,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p21:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 21,
+          "score": 0.0156
+        },
+        {
+          "rank": 6,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p4:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 4,
+          "score": 0.0154
+        },
+        {
+          "rank": 7,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p16:c1",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 16,
+          "score": 0.0152
+        },
+        {
+          "rank": 8,
+          "chunk_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem:p3:c0",
+          "doc_id": "etonpharmaceuticalsinc-20191114-10-q-ex-10-1-11893941-ex-10-1-development-agreem",
+          "page": 3,
+          "score": 0.0149
+        }
+      ]
+    },
+    {
+      "item_id": "g026",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+      "expected_page": 31,
+      "page_rank": null,
+      "doc_rank": 1,
+      "retrieval_ms": 3044,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p32:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 32,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p41:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 41,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p33:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 33,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p35:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 35,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p42:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 42,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p41:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 41,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p39:c1",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 39,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement:p43:c0",
+          "doc_id": "cytodyninc-20200109-10-q-ex-10-5-11941634-ex-10-5-license-agreement",
+          "page": 43,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g027",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+      "expected_page": 19,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 10130,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p19:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 19,
+          "score": 0.0328
+        },
+        {
+          "rank": 2,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p30:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 30,
+          "score": 0.0293
+        },
+        {
+          "rank": 3,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p24:c1",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 24,
+          "score": 0.0161
+        },
+        {
+          "rank": 4,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p20:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 20,
+          "score": 0.0159
+        },
+        {
+          "rank": 5,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p21:c1",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 21,
+          "score": 0.0156
+        },
+        {
+          "rank": 6,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p26:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 26,
+          "score": 0.0154
+        },
+        {
+          "rank": 7,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p24:c0",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 24,
+          "score": 0.0152
+        },
+        {
+          "rank": 8,
+          "chunk_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement:p7:c1",
+          "doc_id": "fuelcellenergyinc-20191106-8-k-ex-10-1-11868007-ex-10-1-development-agreement",
+          "page": 7,
+          "score": 0.0149
+        }
+      ]
+    },
+    {
+      "item_id": "g028",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+      "expected_page": 6,
+      "page_rank": 6,
+      "doc_rank": 1,
+      "retrieval_ms": 1321,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice:p10:c0",
+          "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+          "page": 10,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice:p7:c0",
+          "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+          "page": 7,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice:p11:c0",
+          "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+          "page": 11,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice:p2:c1",
+          "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+          "page": 2,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice:p8:c0",
+          "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+          "page": 8,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice:p6:c0",
+          "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+          "page": 6,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice:p14:c1",
+          "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+          "page": 14,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice:p9:c1",
+          "doc_id": "virtuososurgicalinc-20191227-1-a-ex1a-6-mat-ctrct-11933379-ex1a-6-mat-ctrct-lice",
+          "page": 9,
+          "score": 0.0147
+        }
+      ]
+    },
+    {
+      "item_id": "g029",
+      "clause": "governing_law",
+      "question": "What law governs this agreement?",
+      "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+      "expected_page": 6,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 1481,
+      "question_asked": "What law governs this agreement?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement:p6:c0",
+          "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+          "page": 6,
+          "score": 0.0325
+        },
+        {
+          "rank": 2,
+          "chunk_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement:p7:c1",
+          "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+          "page": 7,
+          "score": 0.0317
+        },
+        {
+          "rank": 3,
+          "chunk_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement:p6:c1",
+          "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+          "page": 6,
+          "score": 0.0298
+        },
+        {
+          "rank": 4,
+          "chunk_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement:p7:c0",
+          "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+          "page": 7,
+          "score": 0.0164
+        },
+        {
+          "rank": 5,
+          "chunk_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement:p3:c0",
+          "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+          "page": 3,
+          "score": 0.0156
+        },
+        {
+          "rank": 6,
+          "chunk_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement:p5:c0",
+          "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+          "page": 5,
+          "score": 0.0154
+        },
+        {
+          "rank": 7,
+          "chunk_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement:p1:c1",
+          "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+          "page": 1,
+          "score": 0.0152
+        },
+        {
+          "rank": 8,
+          "chunk_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement:p4:c0",
+          "doc_id": "reedsinc-20191113-10-q-ex-10-4-11888303-ex-10-4-development-agreement",
+          "page": 4,
+          "score": 0.0149
+        }
+      ]
+    },
+    {
+      "item_id": "g030",
+      "clause": "termination_for_convenience",
+      "question": "Can either party terminate this agreement for convenience?",
+      "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+      "expected_page": 9,
+      "page_rank": 1,
+      "doc_rank": 1,
+      "retrieval_ms": 1497,
+      "question_asked": "Can either party terminate this agreement for convenience?",
+      "scope": "scoped",
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement:p9:c0",
+          "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+          "page": 9,
+          "score": 0.0164
+        },
+        {
+          "rank": 2,
+          "chunk_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement:p13:c0",
+          "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+          "page": 13,
+          "score": 0.0161
+        },
+        {
+          "rank": 3,
+          "chunk_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement:p12:c0",
+          "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+          "page": 12,
+          "score": 0.0159
+        },
+        {
+          "rank": 4,
+          "chunk_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement:p11:c0",
+          "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+          "page": 11,
+          "score": 0.0156
+        },
+        {
+          "rank": 5,
+          "chunk_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement:p10:c0",
+          "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+          "page": 10,
+          "score": 0.0154
+        },
+        {
+          "rank": 6,
+          "chunk_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement:p12:c1",
+          "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+          "page": 12,
+          "score": 0.0152
+        },
+        {
+          "rank": 7,
+          "chunk_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement:p7:c0",
+          "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+          "page": 7,
+          "score": 0.0149
+        },
+        {
+          "rank": 8,
+          "chunk_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement:p9:c1",
+          "doc_id": "inmodeltd-20190729-f-1a-ex-10-9-11743243-ex-10-9-manufacturing-agreement",
+          "page": 9,
+          "score": 0.0147
+        }
+      ]
+    }
+  ]
+}
