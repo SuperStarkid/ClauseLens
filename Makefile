@@ -4,7 +4,7 @@
 PY := uv run python
 RUN ?= docs/runs/20261128T192629Z-full.json
 
-.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare eval-two-stage regrade
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare eval-two-stage regrade eval-drill
 
 setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
 	uv sync
@@ -56,6 +56,9 @@ eval-two-stage:   ## contract-identification stage first: make eval-two-stage N=
 
 regrade:          ## re-grade stored answers with the current answer metrics: make regrade RUN=docs/runs/x.json
 	$(PY) -m services.eval.regrade_answers $(RUN)
+
+eval-drill:       ## per-contract drill-down at a slot budget (D23): make eval-drill N=20 C=3
+	$(PY) -m services.eval.run_drilldown --candidate-docs $(N) --per-contract $(C) --tag drill$(N)x$(C)
 
 api:              ## FastAPI on 127.0.0.1:8000 (retrieval + generation)
 	$(PY) -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000 --reload

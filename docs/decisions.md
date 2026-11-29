@@ -486,3 +486,97 @@ precision is measured against the whole answer.
 **Limitation, stated up front.** It is lexical. It cannot tell "governed by Delaware law" from
 "not governed by Delaware law", and it cannot recognise a correct paraphrase that shares no
 wording. It is published beside citation accuracy, never as legal correctness.
+
+---
+
+## D23 — Per-contract drill-down metric: recall at a stated slot budget (N × c)
+**2026-11-29, defined before measuring.** D21 showed that filtering chunks to the top 20 contracts
+does not lift page recall, because a hard filter still spends the k citation slots however the
+scores fall — several slots on one contract, none on another. The honest way to test whether stage
+one's identification advantage is *usable* is to give every identified contract its own share of
+the budget and count the slots it costs.
+
+**The metric.** For a gold item, stage one returns `N` candidate contracts in rank order
+(`identify_contracts`, D21). Drill `c` chunks from each candidate with ordinary chunk retrieval
+restricted to that contract (`retrieve(..., doc_id=<contract>)`), and lay them out **round-robin in
+stage-one order**: slot (r, i) is the r-th best chunk of the i-th candidate, with r = 1..c in the
+outer loop. The **slot budget** is `B = N × c`, the number of passages a model would be shown.
+
+- `drill_page_rank@Nxc` — 1-based index in that round-robin order of the first slot whose
+  `(doc_id, page)` equals the gold page; `None` if the page is not in the pool.
+- `drill_page_recall@Nxc` — share of gold items with `drill_page_rank@Nxc <= N × c`. Because the
+  pool holds exactly `N × c` slots (fewer only when a contract has fewer than `c` chunks), this is
+  the **order-free pool recall**: "after giving each of the N candidates c passages, is the gold
+  page in the pool?" The round-robin order matters only for cut points below `N × c`, and it makes
+  the curve prefix-consistent: the `c=1` pool is a prefix of the `c=2` pool, which is a prefix of
+  `c=3`.
+- `drill_contract_recall@N` — share of items whose gold contract is among the N candidates. The
+  ceiling: page recall cannot exceed it. `drill_page_recall@Nxc = drill_contract_recall@N ×
+  drill_clause_recall_given_contract@Nxc`, and that identity is asserted in the run.
+- `unscoped_page_recall@B` — the **equal-budget baseline**: the same items and the same question,
+  one unscoped hybrid query truncated to `B` hits, i.e. `recall@B` from the existing metric
+  family. Without it a larger budget would look like an improvement, which is exactly the error
+  D21 avoided.
+
+**Accounting.** Slots, not items: `B` is what the model reads, so a duplicate page inside the pool
+consumes two slots and is not deduplicated. `drill_slots_used@Nxc` records the slots actually
+returned (a contract with fewer than `c` chunks yields fewer) and `drill_distinct_pages@Nxc` the
+distinct pages in the pool, so slot efficiency is visible. Every rate gets a Wilson 95% interval.
+
+**Pre-registered configuration:** `N = 20` (the D21 default — 40% of the 50-contract corpus),
+`c ∈ {1, 2, 3}` so the budgets are `B ∈ {20, 40, 60}`. Nothing is tuned after seeing the numbers;
+any other `N` or `c` is reported as exploratory, not as the headline.
+
+**Pre-registered comparison:** paired by item against the equal-budget unscoped baseline, McNemar
+on the binary page hit plus a paired bootstrap 95% CI for the difference.
+
+**Pre-registered adoption rule.** The drill-down becomes the product path only if all three hold at
+some `c`: (a) McNemar `p < 0.05`; (b) the bootstrap 95% CI of the difference excludes 0; and
+(c) the gain is at least **+3/30 items (10 percentage points)** at `c = 1` or `c = 2`. The third
+condition is not statistical, it is a cost condition: drill-down costs `N + 1` retrieval queries
+per question instead of 1, so a one-item win cannot justify a 21× query increase. If the rule is
+not met, the run is published as a measurement of the identification–page gap (how much budget
+converts identification into a page hit) and single-query retrieval stays the product path.
+
+**Pre-registered expectation, recorded so a surprise is visible:** identification is 16/30 and
+scoped retrieval finds the page for most identified contracts, so the drill pool should land near
+13–15/30 at 60 slots; the unscoped baseline at the same budget is unmeasured, so the comparison —
+not the raw drill number — is the result. **A drill number is not a result on its own**: 14/30 at
+60 slots is worse than 6/30 at 8 slots if the 60 slots cost 7× the context and 21× the queries.
+
+**Measured result (run `docs/runs/20261129T123434Z-drill20x3.json`, 30 gold items, hybrid, no
+generation, no quota; Wilson 95% intervals; equivalence check 40/40 contracts, 0 mismatches).**
+
+| budget | drill (N=20) | equal-budget unscoped | diff | bootstrap 95% | McNemar |
+|---|---|---|---|---|---|
+| 20 slots (c=1) | 7/30 (0.2333) [0.118, 0.409] | 10/30 (0.3333) [0.192, 0.512] | −0.1000 | [−0.2667, +0.0667] | b=2 c=5, p=0.4497 |
+| 40 slots (c=2) | 10/30 (0.3333) [0.192, 0.512] | 11/30 (0.3667) [0.219, 0.545] | −0.0333 | [−0.2000, +0.1333] | b=3 c=4, p=1.0000 |
+| 60 slots (c=3) | 15/30 (0.5000) [0.332, 0.668] | 16/30 (0.5333) [0.361, 0.698] | −0.0333 | [−0.2667, +0.1667] | b=5 c=6, p=1.0000 |
+
+**The pre-registered adoption rule is not met at any `c`** — there is no gain to test, let alone a
++3/30 gain. Drill-down is **not** adopted; single-query retrieval stays the product path.
+
+**What the numbers mean.** Stage one identifies 16/30 contracts (ceiling, CI [0.361, 0.698]), and
+the drill turns that into 15/30 pages: `drill_clause_recall_given_contract` is 0.4375 / 0.625 /
+**0.9375** at c = 1 / 2 / 3, so once the contract is right, three passages are enough for 15 of 16.
+But a single unscoped query allowed the same 60 slots already finds **16/30** pages — without
+identifying anything — and the two strategies are not nested: unscoped@60 found the page on 6 items
+where drill did not, drill found it on 5 where unscoped did not (net −1). **The identification
+ceiling, not slot allocation, is the bottleneck**, and at 60 slots unscoped retrieval is not
+constrained by it. The drill pool's page recall is capped at stage one's 16/30 by construction, so
+this route cannot exceed unscoped in the large-budget regime.
+
+**Implementation note (recorded, rule unchanged).** The metric is defined on
+`retrieve(doc_id=<contract>)` per candidate, which is `N + 3` queries per item. The run implements
+the identical row set with two window queries (`db.candidate_dense_ranked` /
+`db.candidate_lexical_ranked`, RRF-fused per contract), i.e. **5 queries**, and proves the rows match
+chunk-for-chunk on 40/40 contracts (the 20 candidates of the first 2 gold items). The pre-registered cost condition was written
+against the naive `N + 1` cost, so it is conservative here; the rule is nonetheless applied exactly
+as written. Relaxing it would be a new decision, taken before a new measurement, not a retroactive
+edit to this one.
+
+**Caveat on the baseline arm.** `unscoped_page_recall@20` here is 10/30, while the standalone k=20
+run recorded 8/30. Both are real: the baseline arm is the top-B prefix of a `B_max = 60` RRF
+fusion, and RRF over a deeper pool ranks differently from RRF over a 20-deep request
+(`max(k, POOL)`). The drill comparison uses the same-fusion prefix, so it is internally consistent,
+but the two `@20` numbers must not be quoted interchangeably.

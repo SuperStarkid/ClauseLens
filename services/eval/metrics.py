@@ -65,6 +65,41 @@ METRIC_DEFINITIONS = {
         "two-stage runs only (D21): share of gold items whose contract survived stage one, i.e. "
         "the stage-one ceiling on every chunk-level number in the run"
     ),
+    "drill_page_rank@Nxc": (
+        "per-contract drill-down (D23): 1-based index in round-robin slot order (r-th best chunk "
+        "of the i-th candidate contract, r = 1..c outer, stage-one order inner) of the first slot "
+        "whose doc_id and page equal the gold item's; None when the page is not in the N x c pool"
+    ),
+    "drill_page_recall@Nxc": (
+        "share of gold items with drill_page_rank@Nxc <= N x c, i.e. the gold page is in the pool "
+        "of c passages from each of N identified contracts. The pool holds N x c slots, so this is "
+        "order-free pool recall; the round-robin order only selects smaller prefixes and keeps the "
+        "curve prefix-consistent (c=1 is a prefix of c=2). Slots are counted as a model would see "
+        "them: duplicate pages are not deduplicated"
+    ),
+    "drill_contract_recall@N": (
+        "per-contract drill-down (D23): share of gold items whose contract is among the N stage-one "
+        "candidates. The ceiling: drill_page_recall can never exceed it, and "
+        "drill_page_recall = drill_contract_recall * drill_clause_recall_given_contract"
+    ),
+    "drill_clause_recall_given_contract@Nxc": (
+        "among gold items whose contract survived stage one, the share whose expected page is in the "
+        "N x c drill pool. Separates 'wrong agreement' from 'right agreement, page not in its first "
+        "c passages'; None when no contract was identified"
+    ),
+    "drill_slots_used@Nxc": (
+        "mean number of slots actually returned per item at budget N x c; below the budget only when "
+        "a candidate contract has fewer than c chunks"
+    ),
+    "drill_distinct_pages@Nxc": (
+        "mean number of distinct (doc_id, page) pairs in the drill pool, beside drill_slots_used: "
+        "duplicate pages consume slots as a model would see them"
+    ),
+    "unscoped_page_recall@B": (
+        "equal-budget baseline for D23: share of the same gold items whose gold page is in the first "
+        "B hits of one unscoped hybrid query (the recall@B family). The drill pool is only an "
+        "improvement if it beats this at the same B"
+    ),
     "clause_recall_given_contract@k": (
         "among the gold items whose contract was identified in the top k, the share whose "
         "expected page was also in it. recall@k = doc_recall@k * this, so it separates 'wrong "
@@ -328,6 +363,12 @@ def run_wilson_intervals(
         if key.startswith("clause_recall_given_contract@"):
             k = key.rsplit("@", 1)[-1]
             denom = metrics.get(f"identified@{k}", 0)
+        elif key.startswith("drill_clause_recall_given_contract@"):
+            denom = metrics.get("drill_identified", 0)
+        elif key.startswith(
+            ("drill_page_recall@", "drill_contract_recall@", "unscoped_page_recall@")
+        ):
+            denom = n_items
         elif key in (
             "answer_containment_answered",
             "answer_citation_correct_answered",

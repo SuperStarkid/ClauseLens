@@ -307,6 +307,16 @@ longer matches `datasets/manifest.json`, so a "tuned" gold set cannot be measure
   break from a different article next door (D18).
 - **stage1_doc_recall** — two-stage runs only (D21): share of gold items whose contract survived
   stage one. It is the ceiling on every chunk-level number in that run.
+- **drill_page_recall@Nxc** — per-contract drill-down (D23): share of gold items whose expected page
+  is in a pool of the `c` best passages from each of the `N` contracts stage one identified, laid
+  out round-robin. The budget is `N × c` **slots**, not items, and duplicate pages are not
+  deduplicated. `drill_page_rank@Nxc` is the 1-based slot of the first correct page.
+- **drill_contract_recall@N** — the ceiling on `drill_page_recall`: share of gold items whose
+  contract survived stage one. `drill_clause_recall_given_contract@Nxc` is the page rate among those;
+  the three are related by `drill_page_recall = contract_recall × clause_recall`.
+- **unscoped_page_recall@B** — the equal-budget baseline for a drill pool: share of the same items
+  whose expected page is in the first `B` hits of one unscoped query (the `recall@B` family). A
+  drill number is only a result next to this at the same `B`.
 - **answer_span_f1** — mean Rouge-L F1 (longest-common-subsequence overlap over normalised
   tokens) between the generated answer and the CUAD gold span, over **answered** items. Graded
   replacement for verbatim containment: verbatim scores 1.0, no shared wording ~0 (D22).
@@ -471,3 +481,57 @@ Re-derive with:
 ```bash
 uv run python -m services.eval.regrade_answers docs/runs/20261128T195209Z-answers.json
 ```
+
+## 2026-11-29 — Per-contract drill-down at a stated slot budget: no gain over equal-budget unscoped
+
+The metric was defined in D23 **before** this run (page recall in a pool of `c` passages from each
+of `N` identified contracts, round-robin in stage-one order, budget `B = N × c`), together with a
+pre-registered adoption rule: adopt only if the drill beats equal-budget unscoped retrieval with
+McNemar `p < 0.05`, a bootstrap CI excluding 0, and at least +3/30 items at c=1 or c=2. Run file:
+`docs/runs/20261129T123434Z-drill20x3.json` (30 gold items, hybrid, `N=20`, `c=1..3`, no generation,
+no quota, Wilson 95% intervals).
+
+| slot budget | drill pool | equal-budget unscoped | diff | bootstrap 95% | McNemar |
+|---|---|---|---|---|---|
+| 20 (c=1) | 7/30 (0.2333) [0.118, 0.409] | 10/30 (0.3333) [0.192, 0.512] | −0.1000 | [−0.2667, +0.0667] | b=2 c=5, p=0.4497 |
+| 40 (c=2) | 10/30 (0.3333) [0.192, 0.512] | 11/30 (0.3667) [0.219, 0.545] | −0.0333 | [−0.2000, +0.1333] | b=3 c=4, p=1.0000 |
+| 60 (c=3) | 15/30 (0.5000) [0.332, 0.668] | 16/30 (0.5333) [0.361, 0.698] | −0.0333 | [−0.2667, +0.1667] | b=5 c=6, p=1.0000 |
+
+Ceiling and decomposition (same run): `drill_contract_recall@20` = **16/30 (0.5333)** [0.361, 0.698];
+`drill_clause_recall_given_contract@20x{1,2,3}` = 0.4375 / 0.625 / **0.9375**; the identity
+`drill_page_recall = contract_recall × clause_recall` holds to rounding (max delta 3.1e−5). Slots
+used were exactly 20 / 40 / 60; distinct pages 20.0 / 37.5 / 54.5, so ~9% of the 60-slot pool is
+duplicate pages, which the definition does not deduplicate.
+
+**The pre-registered rule fails at every budget: drill-down is not adopted**, and single-query
+retrieval stays the product path. The interesting part is *why*, and it is not a tuning failure:
+
+- **Given the right contract, the drill works well** — 15 of the 16 identified pages are in the
+  60-slot pool (0.9375), and page recall rises 7 → 10 → 15 as c goes 1 → 2 → 3.
+- **The pool is capped at stage one.** 16/30 identified contracts is a hard ceiling, by construction.
+- **Unscoped retrieval at the same budget is not capped by anything.** One query truncated to 60
+  hits finds 16/30 pages without identifying a single contract, and the two strategies disagree in
+  both directions (unscoped wins 6 items, drill wins 5, net −1).
+
+So at large budgets the bottleneck is not how slots are allocated — it is that stage one identifies
+only 16/30 contracts, while a deep unscoped query is already past that ceiling. This confirms D21's
+conclusion from the opposite direction, and it is the more decisive measurement: the drill-down was
+the strongest form of the identification-first hypothesis and it does not beat the baseline.
+
+**What this run does say about the product.** The equal-budget arm is a within-run curve for plain
+unscoped hybrid retrieval: 6/30 at k=8 (D19 run), 10/30 at 20 slots, 11/30 at 40, 16/30 at 60. If
+context budget is the lever available today, spending it on more retrieved passages lifts page
+recall 2.7× between k=8 and k=60 — a cheaper hypothesis to test next than another identification
+stage, and one this run already half-measures.
+
+**Methodological caveats, stated plainly.**
+1. `unscoped_page_recall@20` here is **10/30**; the standalone k=20 run recorded 8/30. The baseline
+   arm is the top-B prefix of a `B_max=60` RRF fusion, and RRF over a deeper pool ranks differently
+   from a 20-deep request. Both numbers are real, they are not interchangeable, and the drill
+   comparison is internally consistent because both arms come from the same fusion depth.
+2. The metric is defined on one `retrieve(doc_id=<contract>)` call per candidate (`N+3` queries);
+   the run produces the identical rows with two window queries (5 queries total) and verified this
+   chunk-for-chunk on 40/40 contracts. Query cost is therefore 5, not 23 — recorded rather than
+   quietly used to justify a different adoption rule.
+3. Page-level only. A pool can contain the right page and still answer the question wrongly;
+   nothing here measures generation, and no answer metric was produced.

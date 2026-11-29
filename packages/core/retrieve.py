@@ -146,6 +146,53 @@ def identify_contracts(
     return _rrf_order([[doc for doc, _ in dense], [doc for doc, _ in lexical]], limit)
 
 
+def drill_candidates(
+    question: str,
+    conn: Any,
+    candidates: Sequence[str],
+    per_contract: int,
+    retriever: str = "hybrid",
+) -> dict[str, list[dict[str, Any]]]:
+    """Per-contract top chunks for the D23 drill-down, keyed by contract.
+
+    Each list is exactly what `retrieve(question, k=per_contract, doc_id=contract)` returns: the
+    dense and lexical rankings are pulled `POOL` deep per contract and fused by RRF in the same
+    order, but in two window queries instead of two per contract. The shortcut changes how many
+    round trips produce the rows, never which rows they are, which is why `run_drilldown` verifies
+    it against the per-contract path before the metric is published.
+    """
+    if retriever == "dense":
+        rows = db.candidate_dense_ranked(conn, embed_query(question), candidates, per_contract)
+        return _group_by_doc(rows, per_contract)
+    if retriever == "lexical":
+        rows = db.candidate_lexical_ranked(conn, question, candidates, per_contract)
+        return _group_by_doc(rows, per_contract)
+    dense = db.candidate_dense_ranked(conn, embed_query(question), candidates, POOL)
+    lexical = db.candidate_lexical_ranked(conn, question, candidates, POOL)
+    by_doc_dense = _group_by_doc(dense, POOL)
+    by_doc_lexical = _group_by_doc(lexical, POOL)
+    return {
+        doc: _rrf_fuse(by_doc_dense.get(doc, []), by_doc_lexical.get(doc, []), per_contract)
+        for doc in candidates
+    }
+
+
+def _group_by_doc(rows: Sequence[dict[str, Any]], limit: int) -> dict[str, list[dict[str, Any]]]:
+    """Group ranked rows by document, in rank order, keeping at most `limit` per document."""
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in sorted(rows, key=lambda row: (row["doc_id"], row["rn"])):
+        group = grouped.setdefault(row["doc_id"], [])
+        if len(group) < limit:
+            group.append({
+                "chunk_id": row["chunk_id"],
+                "doc_id": row["doc_id"],
+                "page": row["page"],
+                "chunk_index": row["chunk_index"],
+                "score": row["score"],
+            })
+    return grouped
+
+
 def _rrf_scores(rankings: Sequence[Sequence[str]]) -> dict[str, float]:
     """Summed reciprocal-rank score for every key appearing in any ranking."""
     scores: dict[str, float] = {}

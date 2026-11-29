@@ -218,6 +218,53 @@ def document_lexical_scores(
         return [(row[0], float(row[1])) for row in cur.fetchall()]
 
 
+def candidate_dense_ranked(
+    conn: psycopg.Connection, query_vector: Sequence[float], doc_ids: Sequence[str], per_doc: int
+) -> list[dict[str, Any]]:
+    """Each candidate document's `per_doc` best chunks by cosine, ranked *within* the document.
+
+    Same rows, same order and the same `score` as calling `search()` once per document, in one
+    window query (D23). The per-document rank is `rn`, so a caller can fuse two signals per
+    document exactly as `retrieve(doc_id=...)` would.
+    """
+    sql = (
+        "WITH s AS (SELECT chunk_id, doc_id, page, chunk_index,"
+        " embedding <=> %s::vector AS dist FROM chunks WHERE doc_id = ANY(%s)),"
+        " r AS (SELECT chunk_id, doc_id, page, chunk_index, 1 - dist AS score,"
+        " row_number() OVER (PARTITION BY doc_id ORDER BY dist) AS rn FROM s)"
+        " SELECT chunk_id, doc_id, page, chunk_index, score, rn FROM r WHERE rn <= %s"
+        " ORDER BY doc_id, rn"
+    )
+    with conn.cursor() as cur:
+        cur.execute(sql, (vector_literal(query_vector), list(doc_ids), per_doc))
+        columns = [c.name for c in cur.description]
+        return [dict(zip(columns, row)) for row in cur.fetchall()]
+
+
+def candidate_lexical_ranked(
+    conn: psycopg.Connection, query: str, doc_ids: Sequence[str], per_doc: int
+) -> list[dict[str, Any]]:
+    """Each candidate document's `per_doc` best chunks by full-text rank, in one window query.
+
+    The lexical twin of `candidate_dense_ranked()` (D23): identical rows and order to one
+    `lexical_search()` per document, with `rn` as the within-document rank.
+    """
+    sql = (
+        "WITH s AS (SELECT chunk_id, doc_id, page, chunk_index,"
+        " ts_rank(to_tsvector('english', text), plainto_tsquery('english', %s)) AS score"
+        " FROM chunks WHERE doc_id = ANY(%s)"
+        " AND to_tsvector('english', text) @@ plainto_tsquery('english', %s)),"
+        " r AS (SELECT chunk_id, doc_id, page, chunk_index, score,"
+        " row_number() OVER (PARTITION BY doc_id ORDER BY score DESC) AS rn FROM s)"
+        " SELECT chunk_id, doc_id, page, chunk_index, score, rn FROM r WHERE rn <= %s"
+        " ORDER BY doc_id, rn"
+    )
+    with conn.cursor() as cur:
+        cur.execute(sql, (query, list(doc_ids), query, per_doc))
+        columns = [c.name for c in cur.description]
+        return [dict(zip(columns, row)) for row in cur.fetchall()]
+
+
 def page_chunks(conn: psycopg.Connection, doc_id: str, page: int) -> list[dict[str, Any]]:
     """Every chunk cut from one page, in chunk order -- the oracle eval's context (D16).
 
