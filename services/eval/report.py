@@ -23,7 +23,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-from services.eval.metrics import DEFAULT_KS, page_or_adjacent, summarise
+from services.eval.metrics import (
+    DEFAULT_KS,
+    page_or_adjacent,
+    summarise,
+    wilson_interval,
+)
 
 
 def split_at(rows: list[dict[str, Any]], k: int) -> dict[str, Any]:
@@ -114,6 +119,16 @@ def report(path: Path, ks: tuple[int, ...] = DEFAULT_KS) -> int:
             f"  {k:2d}  {_rate(s['identified'], s['items']):<18}"
             f"  {_rate(s['page_hits'], s['items']):<18}"
             f"  {_rate(adjacent, len(rows)):<18} | {given}"
+        )
+
+    print()
+    for k in ks:
+        s = split_at(rows, k)
+        ci_c = wilson_interval(s["identified"], s["items"])
+        ci_p = wilson_interval(s["page_hits"], s["items"])
+        print(
+            f"   @{k}: contract hit CI95%=[{ci_c[0]:.4f},{ci_c[1]:.4f}]  "
+            f"clause page CI95%=[{ci_p[0]:.4f},{ci_p[1]:.4f}]"
         )
 
     top = max(ks)

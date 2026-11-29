@@ -19,6 +19,23 @@ from packages.core.text import normalise
 
 DEFAULT_KS = (1, 3, 8)
 
+
+def wilson_interval(successes: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for a binomial proportion (95% by default).
+
+    Used for every published rate so a point estimate on n=30 is never quoted without
+    its uncertainty. Returns (low, high) clamped to [0, 1].
+    """
+    if n <= 0:
+        return (0.0, 1.0)
+    p = successes / n
+    denom = 1.0 + (z * z) / n
+    centre = p + (z * z) / (2 * n)
+    half = z * ((p * (1 - p) + (z * z) / (4 * n)) / n) ** 0.5
+    low = (centre - half) / denom
+    high = (centre + half) / denom
+    return (max(0.0, low), min(1.0, high))
+
 METRIC_DEFINITIONS = {
     "page_rank": (
         "1-based rank of the first retrieved chunk whose doc_id and page both equal the "
@@ -59,8 +76,9 @@ METRIC_DEFINITIONS = {
         "independent of whether the wording matched; no answer counts as not correct"
     ),
     "grounded": (
-        "share of **answered** items where the model cited at least one retrieved passage "
-        "(a property of the answers that exist, not of provider reliability)"
+        "share of **answered** items where the model cited at least one retrieved passage. "
+        "This is NOT citation verification: it only checks that a cited rank was in the "
+        "passages sent, not that the passage supports the claim. Alias: cited_retrieved_passage."
     ),
 }
 
@@ -183,21 +201,70 @@ def summarise_answers(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
             "answered": 0,
             "answer_coverage": 0.0,
             "answer_containment": 0.0,
+            "answer_containment_answered": 0.0,
             "answer_citation_correct": 0.0,
+            "answer_citation_correct_answered": 0.0,
             "grounded": 0.0,
+            "cited_retrieved_passage": 0.0,
         }
+    containment_all = sum(1 for row in rows if row.get("answer_contains_expected"))
+    citation_all = sum(1 for row in rows if row.get("cited_expected_page"))
+    containment_ans = sum(1 for row in answered if row.get("answer_contains_expected"))
+    citation_ans = sum(1 for row in answered if row.get("cited_expected_page"))
+    grounded_rate = (
+        round(sum(1 for row in answered if row.get("grounded")) / len(answered), 4)
+        if answered
+        else 0.0
+    )
     return {
         "answered": len(answered),
         "answer_coverage": round(len(answered) / len(rows), 4),
-        "answer_containment": round(
-            sum(1 for row in rows if row.get("answer_contains_expected")) / len(rows), 4
-        ),
-        "answer_citation_correct": round(
-            sum(1 for row in rows if row.get("cited_expected_page")) / len(rows), 4
-        ),
-        "grounded": round(
-            sum(1 for row in answered if row.get("grounded")) / len(answered), 4
-        )
-        if answered
-        else 0.0,
+        "answer_containment": round(containment_all / len(rows), 4),
+        "answer_containment_answered": round(
+            containment_ans / len(answered), 4
+        ) if answered else 0.0,
+        "answer_citation_correct": round(citation_all / len(rows), 4),
+        "answer_citation_correct_answered": round(
+            citation_ans / len(answered), 4
+        ) if answered else 0.0,
+        "grounded": grounded_rate,
+        "cited_retrieved_passage": grounded_rate,
     }
+
+
+def run_wilson_intervals(
+    metrics: dict[str, Any], n_items: int, n_answered: int = 0
+) -> dict[str, list[float]]:
+    """Wilson 95% intervals for every binomial rate in a run's metrics dict.
+
+    Stored on the run file so a published number carries its uncertainty without
+    recomputation. Rates whose denominator is zero are skipped (interval undefined).
+    """
+    out: dict[str, list[float]] = {}
+    for key, value in metrics.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        if key.startswith("clause_recall_given_contract@"):
+            k = key.rsplit("@", 1)[-1]
+            denom = metrics.get(f"identified@{k}", 0)
+        elif key in (
+            "answer_containment_answered",
+            "answer_citation_correct_answered",
+            "grounded",
+            "cited_retrieved_passage",
+        ):
+            denom = n_answered
+        elif key.startswith(("recall@", "doc_recall@", "page_or_adjacent@")) or key in (
+            "answer_coverage",
+            "answer_containment",
+            "answer_citation_correct",
+        ):
+            denom = n_items
+        else:
+            continue
+        if not denom:
+            continue
+        successes = round(float(value) * denom)
+        lo, hi = wilson_interval(successes, denom)
+        out[key] = [round(lo, 4), round(hi, 4)]
+    return out

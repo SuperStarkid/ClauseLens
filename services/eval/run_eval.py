@@ -35,12 +35,18 @@ import argparse
 import hashlib
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from packages.core import db, settings
-from packages.core.generate import PROMPT_VERSION, SYSTEM, Answer, build_prompt, generate_answer
+from packages.core.generate import (
+    PROMPT_VERSION,
+    SYSTEM,
+    Answer,
+    build_prompt,
+    generate_answer,
+)
 from packages.core.models import get_model
 from packages.core.models.base import MissingKeyError, ModelError
 from packages.core.models.stub import StubModel
@@ -52,6 +58,7 @@ from services.eval.metrics import (
     answer_contains_expected,
     doc_rank,
     page_rank,
+    run_wilson_intervals,
     summarise,
     summarise_answers,
 )
@@ -95,6 +102,14 @@ def _hits_json(hits: list[dict[str, Any]], with_score: bool) -> list[dict[str, A
     ]
 
 
+def _question(item: dict[str, Any], name_contract: bool, doc_titles: dict[str, str]) -> str:
+    """Optionally rewrite the question to name the contract (identification ablation)."""
+    if not name_contract:
+        return item["question"]
+    title = doc_titles.get(item["doc_id"], item["doc_id"])
+    return f"In {title}: {item['question']}"
+
+
 def _context(
     item: dict[str, Any],
     conn: Any,
@@ -102,19 +117,28 @@ def _context(
     k: int,
     started: float,
     retriever: str = "hybrid",
+    scope: str = "unscoped",
+    name_contract: bool = False,
+    doc_titles: dict[str, str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The chunks this item's mode feeds the model, plus the mode's timing/rank fields."""
+    doc_titles = doc_titles or {}
+    question = _question(item, name_contract, doc_titles)
     if mode == "oracle":
         hits = db.page_chunks(conn, item["doc_id"], item["expected_page"])
         return hits, {
             "context_ms": round((time.perf_counter() - started) * 1000),
             "context_chunks": len(hits),
+            "question_asked": question,
         }
-    hits = retrieve(item["question"], k=k, conn=conn, retriever=retriever)
+    doc_id = item["doc_id"] if scope == "scoped" else None
+    hits = retrieve(question, k=k, conn=conn, retriever=retriever, doc_id=doc_id)
     return hits, {
         "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
         "doc_rank": doc_rank(hits, item["doc_id"]),
         "retrieval_ms": round((time.perf_counter() - started) * 1000),
+        "question_asked": question,
+        "scope": scope,
     }
 
 
@@ -153,6 +177,9 @@ def evaluate(
     use_cache: bool = True,
     cache_root: Path | None = None,
     retriever: str = "hybrid",
+    scope: str = "unscoped",
+    name_contract: bool = False,
+    doc_titles: dict[str, str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Retrieve (or fetch the gold page), then optionally answer, once per gold item."""
     rows: list[dict[str, Any]] = []
@@ -161,7 +188,17 @@ def evaluate(
     try:
         for item in items:
             started = time.perf_counter()
-            hits, fields = _context(item, conn, mode, k, started, retriever=retriever)
+            hits, fields = _context(
+                item,
+                conn,
+                mode,
+                k,
+                started,
+                retriever=retriever,
+                scope=scope,
+                name_contract=name_contract,
+                doc_titles=doc_titles,
+            )
             row: dict[str, Any] = {
                 **{field: item[field] for field in ITEM_FIELDS},
                 **fields,
@@ -229,6 +266,17 @@ def main(argv: list[str] | None = None) -> int:
         default="hybrid",
         help="retrieval signal for --mode retrieval (default: hybrid, D19)",
     )
+    parser.add_argument(
+        "--scope",
+        choices=("unscoped", "scoped"),
+        default="unscoped",
+        help="retrieval scope: unscoped searches the whole corpus; scoped restricts to the gold contract",
+    )
+    parser.add_argument(
+        "--name-contract",
+        action="store_true",
+        help="rewrite questions to name the contract (identification ablation)",
+    )
     parser.add_argument("--no-cache", action="store_true", help="ignore cached answers, always call the model")
     parser.add_argument(
         "--cache-dir",
@@ -270,6 +318,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cache_root = Path(args.cache_dir) if args.cache_dir else None
     started = time.perf_counter()
+    doc_titles = {doc["doc_id"]: doc.get("original_name", doc["doc_id"]) for doc in manifest.get("documents", [])}
     rows, counts = evaluate(
         items,
         args.k,
@@ -279,6 +328,9 @@ def main(argv: list[str] | None = None) -> int:
         use_cache=not args.no_cache,
         cache_root=cache_root,
         retriever=args.retriever,
+        scope=args.scope,
+        name_contract=args.name_contract,
+        doc_titles=doc_titles,
     )
     seconds = time.perf_counter() - started
 
@@ -310,10 +362,12 @@ def main(argv: list[str] | None = None) -> int:
             if args.mode == "retrieval"
             else "all chunks on the gold page (oracle: retrieval bypassed)"
         ),
-        "ran_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "ran_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "k": args.k if args.mode == "retrieval" else None,
         "embed_model": settings.embed_model() if args.mode == "retrieval" else None,
         "retriever": args.retriever if args.mode == "retrieval" else None,
+        "scope": args.scope if args.mode == "retrieval" else None,
+        "name_contract": args.name_contract if args.mode == "retrieval" else None,
         "retrieval": (
             {
                 "dense": "dense-only cosine, query instruction prefix, no reranking (D12/D13)",
@@ -343,6 +397,9 @@ def main(argv: list[str] | None = None) -> int:
         },
         "metric_definitions": METRIC_DEFINITIONS,
         "metrics": metrics,
+        "wilson_intervals": run_wilson_intervals(
+            metrics, len(rows), metrics.get("answered", 0)
+        ),
         "wall_seconds": round(seconds, 1),
         "unmeasured": unmeasured,
         "items": rows,
@@ -367,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     path = RUNS_DIR / f"{stamp}-{tag}.json"
     path.write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")
     print(f"\nwrote {path.relative_to(REPO)}")

@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 import psycopg
 from dotenv import load_dotenv
@@ -108,38 +109,57 @@ def set_meta(conn: psycopg.Connection, values: dict[str, Any]) -> None:
 
 
 def search(
-    conn: psycopg.Connection, query_vector: Sequence[float], k: int = 8
+    conn: psycopg.Connection,
+    query_vector: Sequence[float],
+    k: int = 8,
+    doc_id: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Top-k chunks by cosine distance, nearest first. `score` is cosine similarity."""
+    """Top-k chunks by cosine distance, nearest first. `score` is cosine similarity.
+
+    When `doc_id` is given, retrieval is restricted to that document (scoped mode): this
+    isolates chunk-level retrieval from contract identification.
+    """
     literal = vector_literal(query_vector)
+    where = "WHERE doc_id = %s" if doc_id is not None else ""
+    params: list[Any] = [literal]
+    if doc_id is not None:
+        params.append(doc_id)
+    params += [literal, k]
     sql = (
         "SELECT chunk_id, doc_id, page, chunk_index, text, token_count,"
         " 1 - (embedding <=> %s::vector) AS score"
-        " FROM chunks ORDER BY embedding <=> %s::vector LIMIT %s"
+        f" FROM chunks {where} ORDER BY embedding <=> %s::vector LIMIT %s"
     )
     with conn.cursor() as cur:
-        cur.execute(sql, (literal, literal, k))
+        cur.execute(sql, tuple(params))
         columns = [c.name for c in cur.description]
         return [dict(zip(columns, row)) for row in cur.fetchall()]
 
 
 def lexical_search(
-    conn: psycopg.Connection, query: str, k: int = 8
+    conn: psycopg.Connection, query: str, k: int = 8, doc_id: str | None = None
 ) -> list[dict[str, Any]]:
     """Top-k chunks by Postgres full-text rank (tsvector/tsquery), nearest first.
 
     `score` is ts_rank (higher is more relevant). Returns the same row shape as
     `search()` so callers can fuse the two rankings without special-casing.
+    When `doc_id` is given, retrieval is restricted to that document (scoped mode).
     """
+    where = "doc_id = %s AND " if doc_id is not None else ""
+    params: list[Any] = [query]
+    if doc_id is not None:
+        params.append(doc_id)
+    params.append(query)
+    params.append(k)
     sql = (
         "SELECT chunk_id, doc_id, page, chunk_index, text, token_count,"
         " ts_rank(to_tsvector('english', text), plainto_tsquery('english', %s)) AS score"
         " FROM chunks"
-        " WHERE to_tsvector('english', text) @@ plainto_tsquery('english', %s)"
+        f" WHERE {where}to_tsvector('english', text) @@ plainto_tsquery('english', %s)"
         " ORDER BY score DESC LIMIT %s"
     )
     with conn.cursor() as cur:
-        cur.execute(sql, (query, query, k))
+        cur.execute(sql, tuple(params))
         columns = [c.name for c in cur.description]
         return [dict(zip(columns, row)) for row in cur.fetchall()]
 

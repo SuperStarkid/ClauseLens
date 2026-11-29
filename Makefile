@@ -45,6 +45,12 @@ report:           ## contract-hit vs clause-page split of a run file: make repor
 audit:            ## offline: is each page miss a wrong derived page or a continuation page?
 	$(PY) -m services.eval.audit_pages --run $(RUN)
 
+check-gold:       ## offline: verify datasets/gold-extractive.jsonl matches manifest hash + count
+	$(PY) -m services.eval.check_gold
+
+compare:          ## compare two runs (McNemar + bootstrap): make compare A=... B=...
+	$(PY) -m services.eval.compare_runs $(A) $(B)
+
 api:              ## FastAPI on 127.0.0.1:8000 (retrieval + generation)
 	$(PY) -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000 --reload
 

@@ -58,6 +58,7 @@ def retrieve(
     k: int = DEFAULT_K,
     conn=None,
     retriever: str = "hybrid",
+    doc_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Top-k chunks for `question`. Pass `conn` to reuse a connection (API path).
 
@@ -66,6 +67,9 @@ def retrieve(
     two). Default is "hybrid" (D19): it is the measured best at the product's
     default k=8. Pass "dense" for the Week-1 ablation or "lexical" to isolate the
     lexical signal.
+
+    When `doc_id` is given, retrieval is restricted to that document (scoped mode),
+    isolating chunk-level retrieval from contract identification.
     """
     if retriever not in ("dense", "lexical", "hybrid"):
         raise ValueError(f"unknown retriever: {retriever!r}")
@@ -73,13 +77,13 @@ def retrieve(
     conn = conn or db.connect()
     try:
         if retriever == "dense":
-            return db.search(conn, embed_query(question), k)
+            return db.search(conn, embed_query(question), k, doc_id=doc_id)
         if retriever == "lexical":
-            return db.lexical_search(conn, question, k)
+            return db.lexical_search(conn, question, k, doc_id=doc_id)
         # hybrid: pull a wider candidate pool from each signal, then fuse by RRF.
         pool = max(k, POOL)
-        dense_hits = db.search(conn, embed_query(question), pool)
-        lex_hits = db.lexical_search(conn, question, pool)
+        dense_hits = db.search(conn, embed_query(question), pool, doc_id=doc_id)
+        lex_hits = db.lexical_search(conn, question, pool, doc_id=doc_id)
         return _rrf_fuse(dense_hits, lex_hits, k)
     finally:
         if own_connection:

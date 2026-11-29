@@ -369,3 +369,30 @@ is a direction, not a precise level.
 5. ~~**Chunk window vs. embedder limit**~~ — **resolved 2026-11-28 in D11**: re-chunked in
    tokens, `chunks_over_token_ceiling: 0`, so the published baseline retrieves over complete
    chunks.
+
+---
+
+## D20 — Page label rule for clauses and page breaks
+**2026-11-29. Written before further runs; not to be changed after seeing results.**
+
+`expected_page` for a gold item is the page on which the clause's annotated span **starts**
+(D7): locate a normalised prefix of the CUAD answer span in our own pdfplumber page text and
+record the page of its first occurrence. If the span is split across a page break, the page
+label is the page of the **first character of the span**, not the page where the majority of
+the text sits and not the page where the clause ends.
+
+Consequences, fixed by this rule:
+- A clause that begins on page p and continues onto p+1 is labelled p. The continuation page
+  p+1 is **not** a page hit (D18); `page_rank` requires the exact starting page.
+- `page_or_adjacent@k` and the audited continuation-aware figure remain published alongside
+  the exact number, so the cost of the rule stays visible.
+- `page_chunks` (oracle mode) hands the model every chunk on the single labelled page only;
+  it does not concatenate the continuation page. Generation on a split clause is therefore
+  measured on the starting page's text, and any answer gap on split clauses is attributed to
+  retrieval/chunking, not to oracle generation.
+- Chunking never crosses a page boundary (D9), so a chunk's `page` is always the page its
+  text starts on; no chunk is ever labelled with a page it only partially occupies.
+
+This rule is applied uniformly to new gold items, to re-derived pages, and to any future
+clause type. It may only be revised by a new decision entry that records the old and new
+numbers side by side.
