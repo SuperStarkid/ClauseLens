@@ -18,6 +18,10 @@ from typing import Any
 from packages.core.text import normalise
 
 DEFAULT_KS = (1, 3, 8)
+# A graded answer counts as a hit at this ROUGE-L F1. Fixed before measuring (D22): halfway
+# between "shares the operative wording" and "paraphrase" -- the strict-containment floor sits
+# at 1.0 and gave a correct paraphrase nothing, so the threshold must be below 1.0 to be graded.
+GRADED_HIT_THRESHOLD = 0.5
 
 
 def wilson_interval(successes: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -57,6 +61,10 @@ METRIC_DEFINITIONS = {
         "page break from a different article that happens to sit next door, so it is reported "
         "beside recall@k, never in place of it (D18)"
     ),
+    "stage1_doc_recall": (
+        "two-stage runs only (D21): share of gold items whose contract survived stage one, i.e. "
+        "the stage-one ceiling on every chunk-level number in the run"
+    ),
     "clause_recall_given_contract@k": (
         "among the gold items whose contract was identified in the top k, the share whose "
         "expected page was also in it. recall@k = doc_recall@k * this, so it separates 'wrong "
@@ -66,10 +74,22 @@ METRIC_DEFINITIONS = {
         "share of gold items that produced an answer at all; provider failures count against "
         "coverage, never silently out of the denominator"
     ),
+    "answer_span_f1": (
+        "mean ROUGE-L F1 between the generated answer and the normalised CUAD answer span, over "
+        "**answered** items only (0..1, graded). Replaces verbatim containment as the headline: "
+        "longest-common-subsequence overlap gives a correct paraphrase partial credit instead of 0"
+    ),
+    "answer_span_hit": (
+        f"share of **all** gold items whose answer scores answer_span_f1 >= {GRADED_HIT_THRESHOLD} "
+        "(a graded hit, not exact wording); no answer counts as a miss"
+    ),
+    "answer_span_hit_answered": (
+        f"the same graded hit (answer_span_f1 >= {GRADED_HIT_THRESHOLD}) over **answered** items only"
+    ),
     "answer_containment": (
-        "share of **all** gold items whose generated answer contains the normalised CUAD answer "
-        "span verbatim; an item with no answer counts as not contained. Strict -- a correct "
-        "paraphrase scores 0, so this is a floor, not a measure of legal correctness"
+        "LEGACY strict floor, kept for continuity with runs before 2026-11-29: share of **all** "
+        "gold items whose answer contains the normalised CUAD span verbatim. A correct paraphrase "
+        "scores 0, which is why answer_span_f1 supersedes it as the headline"
     ),
     "answer_citation_correct": (
         "share of **all** gold items where the answer cited the expected document and page, "
@@ -172,19 +192,70 @@ def summarise(
         and row["doc_rank"] is not None
         and row["doc_rank"] <= top_k
     )
+    if any("stage1_rank" in row for row in rows):
+        metrics["stage1_doc_recall"] = round(
+            sum(1 for row in rows if row.get("stage1_rank") is not None) / len(rows), 4
+        )
     return metrics
 
 
 def answer_contains_expected(answer: str | None, expected_text: str) -> bool:
     """Strict containment: the answer repeats the gold span (normalised), or it does not.
 
-    Deliberately crude. An answer can be right and phrased differently and still score 0, so
-    this number is a floor, not a grade -- state that wherever the number is published.
+    Kept as the legacy floor (D22). An answer can be right and phrased differently and still
+    score 0, so this is not the headline metric; `answer_span_f1` grades the same comparison.
     """
     if not answer:
         return False
     needle = normalise(expected_text)
     return bool(needle) and needle in normalise(answer)
+
+
+def _lcs_length(left: Sequence[str], right: Sequence[str]) -> int:
+    """Length of the longest common subsequence of two token lists (ROUGE-L's core)."""
+    if not left or not right:
+        return 0
+    previous = [0] * (len(right) + 1)
+    for token in left:
+        current = [0]
+        for index, other in enumerate(right, start=1):
+            if token == other:
+                current.append(previous[index - 1] + 1)
+            else:
+                current.append(max(previous[index], current[index - 1]))
+        previous = current
+    return previous[-1]
+
+
+def answer_span_f1(answer: str | None, expected_text: str) -> float:
+    """Graded containment: ROUGE-L F1 between the answer and the gold span, 0..1.
+
+    Longest-common-subsequence overlap over normalised tokens (D10, D22). Verbatim containment
+    scores 1.0, so this is a strict generalisation of the old binary check rather than a
+    different question; a paraphrase that keeps the operative wording scores high, and an answer
+    with no shared wording still scores 0. Precision is measured against the whole answer, so an
+    answer that pads a correct span with unrelated sentences is penalised.
+
+    It remains a lexical measure: it cannot tell "governed by Delaware law" from "not governed
+    by Delaware law", so it is reported beside citation accuracy, never as legal correctness.
+    """
+    if not answer:
+        return 0.0
+    predicted = normalise(answer).split()
+    gold = normalise(expected_text).split()
+    if not predicted or not gold:
+        return 0.0
+    overlap = _lcs_length(predicted, gold)
+    if not overlap:
+        return 0.0
+    precision = overlap / len(predicted)
+    recall = overlap / len(gold)
+    return round(2 * precision * recall / (precision + recall), 4)
+
+
+def answer_span_hit(answer: str | None, expected_text: str) -> bool:
+    """Binary graded hit: does the answer reach `GRADED_HIT_THRESHOLD` ROUGE-L F1?"""
+    return answer_span_f1(answer, expected_text) >= GRADED_HIT_THRESHOLD
 
 
 def summarise_answers(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
@@ -200,6 +271,9 @@ def summarise_answers(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
         return {
             "answered": 0,
             "answer_coverage": 0.0,
+            "answer_span_f1": 0.0,
+            "answer_span_hit": 0.0,
+            "answer_span_hit_answered": 0.0,
             "answer_containment": 0.0,
             "answer_containment_answered": 0.0,
             "answer_citation_correct": 0.0,
@@ -211,6 +285,8 @@ def summarise_answers(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     citation_all = sum(1 for row in rows if row.get("cited_expected_page"))
     containment_ans = sum(1 for row in answered if row.get("answer_contains_expected"))
     citation_ans = sum(1 for row in answered if row.get("cited_expected_page"))
+    span_hit_all = sum(1 for row in rows if row.get("answer_span_hit"))
+    span_hit_ans = sum(1 for row in answered if row.get("answer_span_hit"))
     grounded_rate = (
         round(sum(1 for row in answered if row.get("grounded")) / len(answered), 4)
         if answered
@@ -219,6 +295,11 @@ def summarise_answers(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return {
         "answered": len(answered),
         "answer_coverage": round(len(answered) / len(rows), 4),
+        "answer_span_f1": round(
+            sum(row.get("answer_span_f1") or 0.0 for row in answered) / len(answered), 4
+        ) if answered else 0.0,
+        "answer_span_hit": round(span_hit_all / len(rows), 4),
+        "answer_span_hit_answered": round(span_hit_ans / len(answered), 4) if answered else 0.0,
         "answer_containment": round(containment_all / len(rows), 4),
         "answer_containment_answered": round(
             containment_ans / len(answered), 4
@@ -250,6 +331,7 @@ def run_wilson_intervals(
         elif key in (
             "answer_containment_answered",
             "answer_citation_correct_answered",
+            "answer_span_hit_answered",
             "grounded",
             "cited_retrieved_passage",
         ):
@@ -258,6 +340,8 @@ def run_wilson_intervals(
             "answer_coverage",
             "answer_containment",
             "answer_citation_correct",
+            "answer_span_hit",
+            "stage1_doc_recall",
         ):
             denom = n_items
         else:

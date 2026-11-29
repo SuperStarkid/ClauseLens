@@ -4,7 +4,7 @@
 PY := uv run python
 RUN ?= docs/runs/20261128T192629Z-full.json
 
-.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare eval-two-stage regrade
 
 setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
 	uv sync
@@ -50,6 +50,12 @@ check-gold:       ## offline: verify datasets/gold-extractive.jsonl matches mani
 
 compare:          ## compare two runs (McNemar + bootstrap): make compare A=... B=...
 	$(PY) -m services.eval.compare_runs $(A) $(B)
+
+eval-two-stage:   ## contract-identification stage first: make eval-two-stage N=20
+	$(PY) -m services.eval.run_eval --candidate-docs $(N) --tag two-stage-$(N)
+
+regrade:          ## re-grade stored answers with the current answer metrics: make regrade RUN=docs/runs/x.json
+	$(PY) -m services.eval.regrade_answers $(RUN)
 
 api:              ## FastAPI on 127.0.0.1:8000 (retrieval + generation)
 	$(PY) -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000 --reload

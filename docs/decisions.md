@@ -396,3 +396,93 @@ Consequences, fixed by this rule:
 This rule is applied uniformly to new gold items, to re-derived pages, and to any future
 clause type. It may only be revised by a new decision entry that records the old and new
 numbers side by side.
+
+---
+
+## D21 — Contract-identification stage: built and measured, **not adopted as default**
+**2026-11-29.** The binding ceiling is contract identification (D17): with 50 agreements and
+generic gold questions, an item must pick the right contract before its page can be in the top k.
+
+**What was built.** `identify_contracts()` in `packages/core/retrieve.py` ranks *contracts* with
+two document-level signals fused by the same RRF (k=60) as chunk retrieval: the mean cosine of
+each contract's best 5 chunks (`db.document_dense_scores`) and `ts_rank` over the whole document
+text (`db.document_lexical_scores`, length-normalised). `retrieve(..., candidate_docs=N)` then
+runs chunk retrieval only inside the top N contracts (`doc_id = ANY(%s)`, bound as one array).
+`run_eval --candidate-docs N` records `candidate_docs`, a per-item `stage1_rank`, and the metric
+`stage1_doc_recall` — the stage-one ceiling on every chunk-level number in the run.
+
+**Measured** (30 gold items, hybrid, `--no-generate`, no quota; runs under `docs/runs/`):
+
+| configuration | stage-one contract recall | contract hit@k | clause page@k | MRR@k |
+|---|---|---|---|---|
+| unscoped, k=8 | n/a | 8/30 | 6/30 | 0.0656 |
+| two-stage, N=20, k=8 | **16/30 (0.5333)** | 9/30 | **6/30** | 0.0473 |
+| unscoped, k=20 | n/a | 13/30 | 8/30 | 0.0717 |
+| two-stage, N=20, k=20 | 16/30 (0.5333) | 12/30 | **6/30** | 0.0473 |
+
+Paired tests (`services/eval/compare_runs.py`): at k=8 clause page 6/30 vs 6/30, McNemar
+b=1 c=1 p=0.4795; at k=20 8/30 vs 6/30, b=3 c=1 p=0.6171. **No lift, in either direction of
+significance.**
+
+**Plumbing check.** `--candidate-docs 50` (all contracts retained) reproduces the unscoped run
+exactly — recall@8 0.2000, doc_recall@8 0.2667, MRR 0.0656, `stage1_doc_recall` 1.0 — so the
+filter is faithful and the comparison is fair, not an artefact of the SQL change.
+
+**Why identification improved but page recall did not.** Stage one really does identify contracts
+better than a top-8 chunk list (0.5333 against 0.2667): it aggregates ~5 chunks plus the whole
+document's text, which is far steadier than one chunk's score. But page recall@k asks a different
+question — whether *one specific chunk* outranks every chunk from every other candidate. Filtering
+the pool to 20 contracts does not give each contract a share of the k slots; the list still fills
+with whichever chunks score highest, several from the same contract. Eight citation slots can
+address at most eight contracts, so identification above ~8/30 cannot show up in page recall@8 at
+all. At k=20 the filter removes chunks that were genuinely competing for slots and the page rate
+falls from 8/30 to 6/30 (direction, p=0.6171).
+
+**Decision.** Not adopted as the default path: it does not improve the product number and it costs
+an extra round trip. It stays available as an explicit configuration (`--candidate-docs`,
+`retrieve(..., candidate_docs=...)`) because it is the measured way to ask "was the contract
+found?" separately from "was its page found?", and `stage1_doc_recall` is now recorded for any run
+that uses it.
+
+**Next step if this is pursued** is *per-contract drill-down at a stated slot budget* (return c
+chunks from each of the N candidates and score recall against the total budget N×c), not a larger
+hard filter. That is a different metric and must be defined before it is measured.
+
+**Unverified / tuning caveat.** `N=20`, `DOC_CHUNKS=5` and `RRF_K=60` were chosen from an
+exploratory sweep over this same gold set, so any small difference here is optimistic. Only two
+candidate counts are recorded in run files (`N=20` measured, `N=50` as the plumbing check); the
+wider exploratory sweep was never written to a run file and is **not** published as a result.
+The document-level lexical score
+materialises `to_tsvector` over the whole document per query, which is fine at 50 contracts and
+would need a stored document vector at corpus scale.
+
+---
+
+## D22 — Graded answer metric replaces verbatim containment as the headline
+**2026-11-29.** `answer_containment` required the normalised CUAD span verbatim inside the answer.
+A correct paraphrase therefore scored 0, and the 2026-11-28 answer run published 0/12 with the
+caveat that this was "a floor, not a grade" — a number that cannot distinguish "wrong" from
+"worded differently".
+
+**What replaces it.** `answer_span_f1` — ROUGE-L F1 over normalised tokens (longest common
+subsequence), 0..1, which is a strict generalisation of the old check: verbatim containment scores
+1.0, a paraphrase keeping the operative wording scores high, no shared wording scores ~0.
+`answer_span_hit` is the binary at `GRADED_HIT_THRESHOLD = 0.5`, fixed before measuring. Both are
+reported over **all** items (a missing answer is a miss) and over **answered** items, with
+`answer_coverage` beside them, exactly as before (D15). The strict metric is kept as
+`answer_containment` for continuity with earlier runs and is labelled legacy.
+
+**Measured by re-grading the committed answer run** (`services/eval/regrade_answers.py`, which
+reads stored answers and the frozen gold — no model call, no quota): over its 12 answered items,
+mean `answer_span_f1` = **0.1834**, `answer_span_hit@0.5` = **0/12**, legacy containment =
+**0/12**. So the graded metric recovers partial signal the binary threw away, without inventing a
+single hit: those 12 answers were generated from mostly wrong contracts, and none of them
+paraphrases the gold span closely enough to clear 0.5.
+
+**Definitional check** (not a result): an answer equal to the gold span scores 1.0; an unrelated
+sentence scores 0.08; a correct span padded with unrelated sentences drops to 0.72 because
+precision is measured against the whole answer.
+
+**Limitation, stated up front.** It is lexical. It cannot tell "governed by Delaware law" from
+"not governed by Delaware law", and it cannot recognise a correct paraphrase that shares no
+wording. It is published beside citation accuracy, never as legal correctness.

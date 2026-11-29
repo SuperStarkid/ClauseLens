@@ -50,12 +50,14 @@ from packages.core.generate import (
 from packages.core.models import get_model
 from packages.core.models.base import MissingKeyError, ModelError
 from packages.core.models.stub import StubModel
-from packages.core.retrieve import DEFAULT_K, retrieve
+from packages.core.retrieve import DEFAULT_K, identify_contracts, retrieve
 from services.eval import cache as answer_cache
 from services.eval.metrics import (
     DEFAULT_KS,
+    GRADED_HIT_THRESHOLD,
     METRIC_DEFINITIONS,
     answer_contains_expected,
+    answer_span_f1,
     doc_rank,
     page_rank,
     run_wilson_intervals,
@@ -120,6 +122,7 @@ def _context(
     scope: str = "unscoped",
     name_contract: bool = False,
     doc_titles: dict[str, str] | None = None,
+    candidate_docs: int | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The chunks this item's mode feeds the model, plus the mode's timing/rank fields."""
     doc_titles = doc_titles or {}
@@ -132,13 +135,33 @@ def _context(
             "question_asked": question,
         }
     doc_id = item["doc_id"] if scope == "scoped" else None
+    stage1_rank: int | None = None
+    if candidate_docs is not None and doc_id is None:
+        # Stage one ranks contracts; record where the gold contract landed so the run file can
+        # separate "stage one dropped the contract" from "stage two ranked its page badly" (D21).
+        candidates = identify_contracts(question, conn=conn, limit=candidate_docs)
+        stage1_rank = next(
+            (rank for rank, candidate in enumerate(candidates, start=1) if candidate == item["doc_id"]),
+            None,
+        )
+        doc_id = candidates or None
+        if not doc_id:
+            return [], {
+                "page_rank": None,
+                "doc_rank": None,
+                "retrieval_ms": round((time.perf_counter() - started) * 1000),
+                "question_asked": question,
+                "scope": scope,
+                "stage1_rank": stage1_rank,
+            }
     hits = retrieve(question, k=k, conn=conn, retriever=retriever, doc_id=doc_id)
     return hits, {
         "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
         "doc_rank": doc_rank(hits, item["doc_id"]),
         "retrieval_ms": round((time.perf_counter() - started) * 1000),
         "question_asked": question,
-        "scope": scope,
+        "scope": "candidates" if candidate_docs is not None and scope == "unscoped" else scope,
+        **({"stage1_rank": stage1_rank} if candidate_docs is not None else {}),
     }
 
 
@@ -147,9 +170,12 @@ def _apply_answer(
 ) -> None:
     """Record an answer (fresh or cached) and the two correctness checks against the gold item."""
     cited = [hits[rank - 1] for rank in answer.cited_ranks if 0 < rank <= len(hits)]
+    span_f1 = answer_span_f1(answer.text, item["expected_text"])
     row.update(
         {
             "answer": answer.text,
+            "answer_span_f1": span_f1,
+            "answer_span_hit": span_f1 >= GRADED_HIT_THRESHOLD,
             "answer_model": answer.model,
             "prompt_version": answer.prompt_version,
             "cited_ranks": answer.cited_ranks,
@@ -180,6 +206,7 @@ def evaluate(
     scope: str = "unscoped",
     name_contract: bool = False,
     doc_titles: dict[str, str] | None = None,
+    candidate_docs: int | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Retrieve (or fetch the gold page), then optionally answer, once per gold item."""
     rows: list[dict[str, Any]] = []
@@ -198,6 +225,7 @@ def evaluate(
                 scope=scope,
                 name_contract=name_contract,
                 doc_titles=doc_titles,
+                candidate_docs=candidate_docs,
             )
             row: dict[str, Any] = {
                 **{field: item[field] for field in ITEM_FIELDS},
@@ -277,6 +305,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="rewrite questions to name the contract (identification ablation)",
     )
+    parser.add_argument(
+        "--candidate-docs",
+        type=int,
+        default=None,
+        metavar="N",
+        help="two-stage retrieval: rank contracts first, then chunks inside the top N (D21)",
+    )
     parser.add_argument("--no-cache", action="store_true", help="ignore cached answers, always call the model")
     parser.add_argument(
         "--cache-dir",
@@ -331,6 +366,7 @@ def main(argv: list[str] | None = None) -> int:
         scope=args.scope,
         name_contract=args.name_contract,
         doc_titles=doc_titles,
+        candidate_docs=args.candidate_docs,
     )
     seconds = time.perf_counter() - started
 
@@ -368,12 +404,19 @@ def main(argv: list[str] | None = None) -> int:
         "retriever": args.retriever if args.mode == "retrieval" else None,
         "scope": args.scope if args.mode == "retrieval" else None,
         "name_contract": args.name_contract if args.mode == "retrieval" else None,
+        "candidate_docs": args.candidate_docs if args.mode == "retrieval" else None,
         "retrieval": (
             {
                 "dense": "dense-only cosine, query instruction prefix, no reranking (D12/D13)",
                 "lexical": "lexical-only Postgres full-text (tsvector/tsquery, 'english')",
                 "hybrid": "hybrid: dense (bge cosine) + lexical (Postgres full-text), fused by RRF (k=60)",
             }[args.retriever]
+            + (
+                f"; two-stage: contracts ranked first (document-mean dense + document-lexical, "
+                f"RRF), chunks retrieved inside the top {args.candidate_docs} (D21)"
+                if args.candidate_docs is not None
+                else ""
+            )
             if args.mode == "retrieval"
             else "bypassed (oracle context)"
         ),

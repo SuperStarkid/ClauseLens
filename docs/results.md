@@ -305,6 +305,16 @@ longer matches `datasets/manifest.json`, so a "tuned" gold set cannot be measure
   expected page **or on an adjacent page**. Mechanical ceiling, published beside `recall@k` and
   never in place of it: without the page text it cannot tell a clause continuing over a page
   break from a different article next door (D18).
+- **stage1_doc_recall** — two-stage runs only (D21): share of gold items whose contract survived
+  stage one. It is the ceiling on every chunk-level number in that run.
+- **answer_span_f1** — mean Rouge-L F1 (longest-common-subsequence overlap over normalised
+  tokens) between the generated answer and the CUAD gold span, over **answered** items. Graded
+  replacement for verbatim containment: verbatim scores 1.0, no shared wording ~0 (D22).
+- **answer_span_hit** — share of gold items whose answer reaches `answer_span_f1 >= 0.5` (the
+  threshold was fixed before measuring); `answer_span_hit_answered` is the same over answered
+  items only. Lexical, so it cannot detect a negation; not legal correctness.
+- **answer_containment** — *legacy* strict floor: the answer repeats the normalised gold span
+  verbatim. Kept for continuity with the 2026-11-28 run; superseded by `answer_span_f1`.
 
 ## 2026-11-29 — Hybrid retrieval: dense + Postgres full-text
 
@@ -399,3 +409,65 @@ Wilson 95% intervals for every binomial rate are stored in each run file under `
 `services/eval/compare_runs.py` and `services/eval/report.py` print them. Model metadata (mode,
 retriever, scope, name_contract, embed_model, generation, k, ran_at_utc) is recorded on every
 run file.
+
+## 2026-11-29 — Contract-identification stage: identification improved, **page recall did not**
+
+Prompted by the D17 finding that contract identification is the binding ceiling, a two-stage
+retriever was built (D21): stage one ranks **contracts** (mean cosine of each contract's best 5
+chunks, fused by RRF with `ts_rank` over the whole document text), stage two ranks chunks only
+inside the top N contracts. Runs (all `--no-generate`, 30 gold items, hybrid, no quota):
+
+| run file | configuration | stage-one recall | contract hit | clause page | MRR |
+|---|---|---|---|---|---|
+| `20261129T101248Z-unscoped-hybrid.json` | unscoped, k=8 (baseline) | — | 8/30 (0.2667) | **6/30 (0.2000)** | 0.0656 |
+| `20261129T121239Z-twostage20-final.json` | two-stage, N=20, k=8 | **16/30 (0.5333)** | 9/30 (0.3000) | **6/30 (0.2000)** | 0.0473 |
+| `20261129T115722Z-unscoped-k20.json` | unscoped, k=20 | — | 13/30 (0.4333) | 8/30 (0.2667) | 0.0717 |
+| `20261129T120221Z-twostage20-k20.json` | two-stage, N=20, k=20 | 16/30 (0.5333) | 12/30 (0.4000) | 6/30 (0.2000) | 0.0473 |
+| `20261129T120710Z-twostage50-k8.json` | two-stage, N=50 (plumbing check), k=8 | 30/30 (1.0) | 8/30 (0.2667) | 6/30 (0.2000) | 0.0656 |
+
+Stage one does what it was built to do: it finds the right contract for **16/30** items where the
+top-8 chunk list finds it for 8/30, and `N=50` reproduces the baseline run exactly, so the filter
+is faithful rather than accidentally destructive. **But page recall is unchanged at k=8
+(6/30 vs 6/30, McNemar b=1 c=1, p=0.4795) and lower at k=20 (8/30 vs 6/30, b=3 c=1, p=0.6171).**
+
+Why: page recall@k asks whether one chunk outranks every chunk from every other candidate. Filtering
+to 20 contracts does not give each contract a share of the k slots — the list still fills with the
+highest-scoring chunks, several of them from the same contract. Eight citation slots can address at
+most eight contracts, so identification better than 8/30 cannot show up in page recall@8 by
+construction. MRR falls (0.0656 → 0.0473) because the filter keeps a contract's weaker chunks that
+had previously been crowded out.
+
+**Decision (D21): not adopted as the default.** It costs an extra round trip and does not move the
+product number. It stays available as `--candidate-docs N` / `retrieve(..., candidate_docs=N)`,
+because `stage1_doc_recall` is a genuinely better "was the contract found?" signal than
+`doc_recall@8`, and every run using it now records that ceiling.
+
+## 2026-11-29 — Graded answer metric (re-graded, no new model calls)
+
+Verbatim containment was replaced as the headline by `answer_span_f1` (ROUGE-L F1 against the
+normalised gold span) with a binary `answer_span_hit` at 0.5 (D22). The existing committed answer
+run was re-graded with `services/eval/regrade_answers.py`, which reads the stored answers and the
+frozen gold — **no model call, no quota spent**:
+
+Run file: `docs/runs/20261128T195209Z-answers.json` (`gemini-3.8-flash`, prompt `v1`, **partial:
+12 of 30 answered** — read the coverage before the rates).
+
+| metric | value | note |
+|---|---|---|
+| answer_coverage | 0.4000 (12/30) | quota-limited run, unchanged |
+| answer_span_f1 (mean over answered) | **0.1834** | graded; the old binary reported 0 |
+| answer_span_hit@0.5 (all items) | 0/30, CI [0.0000, 0.1135] | no answer reached the threshold |
+| answer_span_hit@0.5 (answered) | 0/12, CI [0.0000, 0.2425] | same, over the 12 that exist |
+| answer_containment (legacy verbatim) | 0/30 | kept for continuity with the 2026-11-28 section |
+
+The graded metric recovers the partial overlap the binary threw away (mean 0.1834, per item 0.07–
+0.30) without manufacturing a hit: those 12 answers were generated from mostly wrong contracts
+(retrieval recall@8 was 0.0667 at the time), so none paraphrases the gold span closely enough to
+clear 0.5. Answer quality therefore remains **unmeasured at 30 items**; a full run still needs
+quota, and `--mode oracle` remains the number that isolates generation (D16).
+
+Re-derive with:
+
+```bash
+uv run python -m services.eval.regrade_answers docs/runs/20261128T195209Z-answers.json
+```

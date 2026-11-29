@@ -108,23 +108,38 @@ def set_meta(conn: psycopg.Connection, values: dict[str, Any]) -> None:
             )
 
 
+DocFilter = str | Sequence[str] | None
+
+
+def _doc_clause(doc_id: DocFilter, *, joiner: str = "") -> tuple[str, list[Any]]:
+    """SQL condition restricting rows to one document or a candidate set of documents.
+
+    A list is bound as one array (`doc_id = ANY(%s)`) rather than interpolated, so the
+    two-stage retriever can pass a candidate set without building SQL by hand.
+    """
+    if doc_id is None:
+        return ("", [])
+    if isinstance(doc_id, str):
+        return (f"doc_id = %s{joiner}", [doc_id])
+    return (f"doc_id = ANY(%s){joiner}", [list(doc_id)])
+
+
 def search(
     conn: psycopg.Connection,
     query_vector: Sequence[float],
     k: int = 8,
-    doc_id: str | None = None,
+    doc_id: DocFilter = None,
 ) -> list[dict[str, Any]]:
     """Top-k chunks by cosine distance, nearest first. `score` is cosine similarity.
 
-    When `doc_id` is given, retrieval is restricted to that document (scoped mode): this
-    isolates chunk-level retrieval from contract identification.
+    When `doc_id` is given, retrieval is restricted to that document (scoped mode) or to a
+    candidate set of documents (stage two of the two-stage retriever): this isolates
+    chunk-level retrieval from contract identification.
     """
     literal = vector_literal(query_vector)
-    where = "WHERE doc_id = %s" if doc_id is not None else ""
-    params: list[Any] = [literal]
-    if doc_id is not None:
-        params.append(doc_id)
-    params += [literal, k]
+    condition, doc_params = _doc_clause(doc_id)
+    where = f"WHERE {condition}" if condition else ""
+    params: list[Any] = [literal, *doc_params, literal, k]
     sql = (
         "SELECT chunk_id, doc_id, page, chunk_index, text, token_count,"
         " 1 - (embedding <=> %s::vector) AS score"
@@ -137,20 +152,16 @@ def search(
 
 
 def lexical_search(
-    conn: psycopg.Connection, query: str, k: int = 8, doc_id: str | None = None
+    conn: psycopg.Connection, query: str, k: int = 8, doc_id: DocFilter = None
 ) -> list[dict[str, Any]]:
     """Top-k chunks by Postgres full-text rank (tsvector/tsquery), nearest first.
 
     `score` is ts_rank (higher is more relevant). Returns the same row shape as
     `search()` so callers can fuse the two rankings without special-casing.
-    When `doc_id` is given, retrieval is restricted to that document (scoped mode).
+    When `doc_id` is given, retrieval is restricted to that document or candidate set.
     """
-    where = "doc_id = %s AND " if doc_id is not None else ""
-    params: list[Any] = [query]
-    if doc_id is not None:
-        params.append(doc_id)
-    params.append(query)
-    params.append(k)
+    where, doc_params = _doc_clause(doc_id, joiner=" AND ")
+    params: list[Any] = [query, *doc_params, query, k]
     sql = (
         "SELECT chunk_id, doc_id, page, chunk_index, text, token_count,"
         " ts_rank(to_tsvector('english', text), plainto_tsquery('english', %s)) AS score"
@@ -162,6 +173,49 @@ def lexical_search(
         cur.execute(sql, tuple(params))
         columns = [c.name for c in cur.description]
         return [dict(zip(columns, row)) for row in cur.fetchall()]
+
+
+def document_dense_scores(
+    conn: psycopg.Connection,
+    query_vector: Sequence[float],
+    top_chunks: int = 5,
+    limit: int = 50,
+) -> list[tuple[str, float]]:
+    """Contract-level dense score: mean cosine of the document's `top_chunks` best chunks.
+
+    Stage one of the two-stage retriever (D21). A single best chunk is a noisy document
+    signal -- one boilerplate paragraph can rank high in forty contracts -- so the mean of
+    the best few measures what the document is *about*, not one lucky passage.
+    """
+    sql = (
+        "WITH s AS (SELECT doc_id, 1 - (embedding <=> %s::vector) AS sim FROM chunks),"
+        " r AS (SELECT doc_id, sim, row_number() OVER"
+        " (PARTITION BY doc_id ORDER BY sim DESC) AS rn FROM s)"
+        " SELECT doc_id, avg(sim) AS score FROM r WHERE rn <= %s"
+        " GROUP BY doc_id ORDER BY score DESC LIMIT %s"
+    )
+    with conn.cursor() as cur:
+        cur.execute(sql, (vector_literal(query_vector), top_chunks, limit))
+        return [(row[0], float(row[1])) for row in cur.fetchall()]
+
+
+def document_lexical_scores(
+    conn: psycopg.Connection, query: str, limit: int = 50
+) -> list[tuple[str, float]]:
+    """Contract-level lexical score: ts_rank over the whole document text.
+
+    Ranking each document's concatenated text (rather than its best chunk) length-normalises
+    the score, so a long contract cannot win just by containing more text that matches.
+    """
+    sql = (
+        "SELECT doc_id, ts_rank(to_tsvector('english', string_agg(text, ' ')),"
+        " plainto_tsquery('english', %s)) AS score FROM chunks"
+        " WHERE to_tsvector('english', text) @@ plainto_tsquery('english', %s)"
+        " GROUP BY doc_id ORDER BY score DESC LIMIT %s"
+    )
+    with conn.cursor() as cur:
+        cur.execute(sql, (query, query, limit))
+        return [(row[0], float(row[1])) for row in cur.fetchall()]
 
 
 def page_chunks(conn: psycopg.Connection, doc_id: str, page: int) -> list[dict[str, Any]]:

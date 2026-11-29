@@ -7,10 +7,18 @@ bge-small-en-v1.5 is trained for short-query-to-passage retrieval and expects an
 instruction prefix on the *question* only. Chunks were embedded without it, so the
 asymmetry is intentional.
 
+Pass `candidate_docs=N` for the two-stage path (D21): stage one ranks *contracts* (mean of
+each document's best chunk similarities fused with whole-document full-text rank), stage two
+ranks chunks only inside the resulting candidate set. The gold questions name no contract, so
+contract identification is the binding ceiling on page recall (D17); the two-stage path
+attacks that ceiling directly and records the stage-one rank per item so the two stages can
+be told apart in a run file.
+
 Usage:
     uv run python -m packages.core.retrieve "what law governs this agreement?"
     uv run python -m packages.core.retrieve "..." --debug --k 8
     uv run python -m packages.core.retrieve "..." --json
+    uv run python -m packages.core.retrieve "..." --candidate-docs 20
 """
 
 from __future__ import annotations
@@ -18,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import textwrap
+from collections.abc import Sequence
 from functools import lru_cache
 from typing import Any
 
@@ -27,6 +36,9 @@ QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 DEFAULT_K = 8
 RRF_K = 60  # reciprocal rank fusion constant; standard default
 POOL = 50  # candidates pulled from each signal before fusion
+DOC_POOL = 50  # contracts ranked in stage one before the candidate cutoff
+DOC_CHUNKS = 5  # chunks per document averaged into its stage-one dense score
+DEFAULT_CANDIDATE_DOCS = 20  # fixture of the 50-contract corpus; see D21
 
 
 @lru_cache(maxsize=1)
@@ -59,6 +71,7 @@ def retrieve(
     conn=None,
     retriever: str = "hybrid",
     doc_id: str | None = None,
+    candidate_docs: int | None = None,
 ) -> list[dict[str, Any]]:
     """Top-k chunks for `question`. Pass `conn` to reuse a connection (API path).
 
@@ -70,24 +83,82 @@ def retrieve(
 
     When `doc_id` is given, retrieval is restricted to that document (scoped mode),
     isolating chunk-level retrieval from contract identification.
+
+    When `candidate_docs` is given, stage one ranks contracts and stage two retrieves
+    chunks only inside the top `candidate_docs` contracts (D21). It is ignored when
+    `doc_id` already scopes the search, since the contract is known.
     """
     if retriever not in ("dense", "lexical", "hybrid"):
         raise ValueError(f"unknown retriever: {retriever!r}")
+    if candidate_docs is not None and candidate_docs <= 0:
+        raise ValueError(f"candidate_docs must be positive, got {candidate_docs}")
     own_connection = conn is None
     conn = conn or db.connect()
     try:
-        if retriever == "dense":
-            return db.search(conn, embed_query(question), k, doc_id=doc_id)
-        if retriever == "lexical":
-            return db.lexical_search(conn, question, k, doc_id=doc_id)
-        # hybrid: pull a wider candidate pool from each signal, then fuse by RRF.
-        pool = max(k, POOL)
-        dense_hits = db.search(conn, embed_query(question), pool, doc_id=doc_id)
-        lex_hits = db.lexical_search(conn, question, pool, doc_id=doc_id)
-        return _rrf_fuse(dense_hits, lex_hits, k)
+        if candidate_docs is not None and doc_id is None:
+            doc_id = identify_contracts(question, conn=conn, limit=candidate_docs)
+        return _rank_chunks(question, conn, k, retriever, doc_id)
     finally:
         if own_connection:
             conn.close()
+
+
+def _rank_chunks(
+    question: str,
+    conn: Any,
+    k: int,
+    retriever: str,
+    doc_id: str | list[str] | None,
+) -> list[dict[str, Any]]:
+    """Chunk-level retrieval restricted to `doc_id` (one contract, or a candidate set)."""
+    if retriever == "dense":
+        return db.search(conn, embed_query(question), k, doc_id=doc_id)
+    if retriever == "lexical":
+        return db.lexical_search(conn, question, k, doc_id=doc_id)
+    # hybrid: pull a wider candidate pool from each signal, then fuse by RRF.
+    pool = max(k, POOL)
+    dense_hits = db.search(conn, embed_query(question), pool, doc_id=doc_id)
+    lex_hits = db.lexical_search(conn, question, pool, doc_id=doc_id)
+    return _rrf_fuse(dense_hits, lex_hits, k)
+
+
+def identify_contracts(
+    question: str, conn: Any = None, limit: int = DEFAULT_CANDIDATE_DOCS
+) -> list[str]:
+    """Stage one: contracts ranked for this question, best first (D21).
+
+    Two document-level signals, fused by the same RRF as chunk retrieval: the mean cosine of
+    each contract's best `DOC_CHUNKS` chunks (what the document is about) and ts_rank over the
+    whole document text (length-normalised lexical match). Document-level scores are much
+    steadier than a single chunk's, which is why stage one can rank contracts more reliably
+    than the top-8 chunk list does.
+    """
+    own_connection = conn is None
+    conn = conn or db.connect()
+    try:
+        dense = db.document_dense_scores(
+            conn, embed_query(question), top_chunks=DOC_CHUNKS, limit=DOC_POOL
+        )
+        lexical = db.document_lexical_scores(conn, question, limit=DOC_POOL)
+    finally:
+        if own_connection:
+            conn.close()
+    return _rrf_order([[doc for doc, _ in dense], [doc for doc, _ in lexical]], limit)
+
+
+def _rrf_scores(rankings: Sequence[Sequence[str]]) -> dict[str, float]:
+    """Summed reciprocal-rank score for every key appearing in any ranking."""
+    scores: dict[str, float] = {}
+    for ranking in rankings:
+        for rank, key in enumerate(ranking, start=1):
+            scores[key] = scores.get(key, 0.0) + 1.0 / (RRF_K + rank)
+    return scores
+
+
+def _rrf_order(rankings: Sequence[Sequence[str]], limit: int) -> list[str]:
+    """Reciprocal rank fusion over key-only rankings, returning at most `limit` keys."""
+    scores = _rrf_scores(rankings)
+    return sorted(scores, key=lambda key: scores[key], reverse=True)[:limit]
 
 
 def _rrf_fuse(
@@ -96,21 +167,14 @@ def _rrf_fuse(
     k: int,
 ) -> list[dict[str, Any]]:
     """Reciprocal rank fusion of two ranked lists, returning the top-k rows."""
-    scores: dict[str, float] = {}
     rows: dict[str, dict[str, Any]] = {}
-    for rank, hit in enumerate(dense_hits, start=1):
-        scores[hit["chunk_id"]] = scores.get(hit["chunk_id"], 0.0) + 1.0 / (RRF_K + rank)
-        rows[hit["chunk_id"]] = hit
-    for rank, hit in enumerate(lex_hits, start=1):
-        scores[hit["chunk_id"]] = scores.get(hit["chunk_id"], 0.0) + 1.0 / (RRF_K + rank)
+    for hit in (*dense_hits, *lex_hits):
         rows.setdefault(hit["chunk_id"], hit)
+    scores = _rrf_scores(
+        [[hit["chunk_id"] for hit in dense_hits], [hit["chunk_id"] for hit in lex_hits]]
+    )
     ordered = sorted(scores, key=lambda cid: scores[cid], reverse=True)[:k]
-    out: list[dict[str, Any]] = []
-    for cid in ordered:
-        row = dict(rows[cid])
-        row["score"] = round(scores[cid], 6)
-        out.append(row)
-    return out
+    return [{**rows[cid], "chunk_id": cid, "score": round(scores[cid], 6)} for cid in ordered]
 
 
 def _print_hits(question: str, hits: list[dict[str, Any]], preview: int = 200) -> None:
@@ -134,12 +198,21 @@ def main(argv: list[str] | None = None) -> int:
         default="hybrid",
         help="retrieval signal to use (default: hybrid, D19)",
     )
+    parser.add_argument(
+        "--candidate-docs",
+        type=int,
+        default=None,
+        metavar="N",
+        help="two-stage retrieval: rank contracts first, then chunks inside the top N (D21)",
+    )
     parser.add_argument("--debug", action="store_true", help="print doc/page/score/preview")
     parser.add_argument("--json", action="store_true", help="print raw JSON instead")
     parser.add_argument("--preview", type=int, default=200, help="characters of each chunk to show")
     args = parser.parse_args(argv)
 
-    hits = retrieve(args.question, k=args.k, retriever=args.retriever)
+    hits = retrieve(
+        args.question, k=args.k, retriever=args.retriever, candidate_docs=args.candidate_docs
+    )
     if args.json:
         print(json.dumps(hits, indent=2, ensure_ascii=False))
     else:
