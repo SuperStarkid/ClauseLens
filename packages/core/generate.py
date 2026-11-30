@@ -33,11 +33,13 @@ from packages.core.models import get_model
 from packages.core.models.base import Generation, Model, ModelError, MissingKeyError
 
 PROMPT_VERSION = "v1"
-# ~10k tokens including the passage labels. Sized for the adopted default (D27): 40 clause
-# chunks of <=160 tokens measure 33,744-35,250 chars over the first 20 gold items, so the old
-# 14,000-char cap silently fed only 19 of the 40 passages (D28). k=8 prompts (~5.1k chars) are
-# unaffected.
-MAX_CONTEXT_CHARS = 40_000
+# ~15k tokens including the passage labels. Sized for the deepest depth anything asks for: the
+# API's MAX_K = 60 and `run_eval --k 60`. Measured offline over the 30 gold items' clause hits:
+# 40 slots render 33,744-35,250 chars, 60 slots render 50,647-52,244 chars (median 51,445), so a
+# cap below the max silently drops trailing passages while the run still reports k hits. 40,000
+# delivered 53-55 of 60; 14,000 (the original k=8 constant) delivered 19 of 40 (D28). The cap is
+# a safety valve, not a budget: it must not truncate a setting anyone can ask for.
+MAX_CONTEXT_CHARS = 56_000
 
 SYSTEM = """You answer questions about commercial contracts using ONLY the numbered passages provided.
 
@@ -96,7 +98,9 @@ def build_prompt(question: str, hits: list[dict[str, Any]], max_chars: int = MAX
     """Render the retrieved chunks as numbered passages under a size budget.
 
     Chunk text is verbatim contract text: it is quoted, not paraphrased, so the model can
-    copy the operative wording and a reader can check it against the cited page.
+    copy the operative wording and a reader can check it against the cited page. `max_chars` is
+    a safety valve above every supported k (k=60 renders at most 52,244 chars, D28), so raising
+    a retrieval depth never silently drops the passages it reports.
     """
     lines = [f"Question: {' '.join(question.split())}", "", "Passages:"]
     used = 0

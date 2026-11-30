@@ -845,12 +845,20 @@ D27's 30-item 16/30.
   per-minute cap. It now retries a 429 after the provider's own delay unless its text says
   "per day", and never retries the daily wall. The eval sets `max_attempts = 1` so retries cannot
   spend another item's request.
-- **The adopted 40-slot default could not reach the model.** `build_prompt` capped context at
-  `MAX_CONTEXT_CHARS = 14,000` chars (~3.5k tokens), a constant written for k=8 page chunks. Full
-  40-slot clause prompts measure **33,744–35,250 chars** over the 20 items, so the cap delivered
-  **19 of 40 passages** (the 19th truncated) while still reporting 40 hits. The cap is now
-  **40,000** chars, which fits the measured maximum with headroom (~10k tokens including labels);
-  k=8 prompts (~5.1k chars) are unaffected and no retrieval number changes.
+- **A one-shot call still waited, then failed vaguely.** With `max_attempts = 1` the adapter
+  slept the per-minute 429's own delay (**50.1 s** measured, no API call) and reported
+  `no response after 1 attempts`; a lone 503 slept 4.0 s the same way. It now raises immediately
+  when no attempt remains, so the eval's one-shot mode fails fast and reports the provider's error
+  text. A 503 or per-minute 429 under the full budget still retries (3 calls, 4 s then 8 s); the
+  daily wall is still final on the first call.
+- **The prompt budget did not cover the API's `MAX_K = 60`.** `build_prompt` caps context at
+  `MAX_CONTEXT_CHARS`, a constant written for k=8 page chunks. Its first correction (14,000 →
+  **40,000** chars) was sized on the 40-slot default: 40-slot clause prompts measure **33,744–35,250
+  chars** and 14,000 delivered **19 of 40 passages** (the 19th truncated) while reporting 40 hits.
+  At k=60 the prompts measure **50,647–52,244 chars**, so 40,000 still delivered only **53–55 of
+  60**. The cap is now **56,000** chars (~15k tokens including labels), measured offline to deliver
+  **60 of 60** at k=60 and 40 of 40 at k=40. k=8 prompts (~5.1k chars) are unaffected and no
+  retrieval number changes.
 
 ### What is still unmeasured
 

@@ -1174,3 +1174,25 @@ Two harness defects were measured and fixed, both before any answer existed:
 
 The measurement is pre-registered and unrun, not abandoned: the allowance returns 2026-12-01
 ≈08:00 UTC, and the protocol in this entry is the command to run then.
+
+**Second correction, 2026-11-30 (two defects an offline probe found before the rerun; no number
+revised).** Both were exercised without an API call: a fake client raising the provider's real 429
+and 503 bodies, with `time.sleep` recorded rather than performed.
+
+1. **`max_attempts = 1` did not fail fast.** With one attempt the per-minute branch still slept the
+   provider's own delay (measured: **50.1 s**) and then raised a generic
+   `no response after 1 attempts: ...`; a lone 503 slept **4.0 s** for the same reason. The eval's
+   one-shot mode therefore paid a minute's wait before reporting a per-minute cap, which is exactly
+   the case it was set to one attempt to avoid. The adapter now raises immediately whenever no
+   attempt remains, so a one-shot call names the provider error on its first reply; a 503 under the
+   full budget still retries (3 calls, 4 s then 8 s), a per-minute 429 under a multi-attempt budget
+   still retries after the provider's delay, and the daily wall is still final on the first call.
+   The API keeps the full budget unchanged.
+2. **The prompt budget did not cover the API's `MAX_K = 60`.** The cap raised to 40,000 chars was
+   sized on the 40-slot default only. Measured offline at k=60 over the 30 gold items:
+   **50,647–52,244 chars** (median 51,445, ~15k tokens), so 40,000 delivered **53–55 of 60
+   passages** while the run still reported 60 hits — the same silent truncation the 14,000-char cap
+   caused at k=40. `MAX_CONTEXT_CHARS` is now **56,000** chars (old 40,000 → new 56,000), the
+   smallest round value above the measured k=60 maximum. Post-fix the probe delivers **60 of 60**
+   at both k=40 (33,744–35,250 chars) and k=60; k=8 prompts (~5.1k chars) are unchanged, and no
+   retrieval or answer number moves because none was produced at either cap.

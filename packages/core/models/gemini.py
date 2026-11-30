@@ -67,7 +67,8 @@ class GeminiModel:
 
         self.name = model_name or settings.gemini_model()
         # One request is one of the free tier's 20/day, so an eval may need to allow exactly one
-        # attempt per item (D28); the API keeps the full retry budget.
+        # attempt per item (D28); the API keeps the full retry budget. With no attempt left, a
+        # retryable error is raised at once instead of being slept out first.
         self.max_attempts = max(1, max_attempts)
         self._client = genai.Client(api_key=key)
 
@@ -94,16 +95,24 @@ class GeminiModel:
                 break
             except Exception as exc:  # SDK raises a family of errors; all mean "no usable output"
                 last_error = exc
+                # Nothing left to spend the wait on: sleeping here would sit out the provider's
+                # delay and then fail anyway, hiding which error was final. A one-shot call
+                # (`max_attempts=1`, the eval's setting) must fail fast and name its cause (D28).
+                no_attempt_left = attempts >= self.max_attempts
                 if _is_rate_limit(exc):
                     # The daily wall is final; the per-minute cap is not. Retrying a daily 429
                     # only spends the caller's time, retrying a per-minute one is how a
                     # 20-item run gets past a 5/minute cap at all (D28).
-                    if _is_daily_quota(exc) or rate_retries >= RATE_LIMIT_ATTEMPTS:
+                    if (
+                        _is_daily_quota(exc)
+                        or no_attempt_left
+                        or rate_retries >= RATE_LIMIT_ATTEMPTS
+                    ):
                         raise ModelError(f"{type(exc).__name__}: {exc}") from exc
                     rate_retries += 1
                     time.sleep(_retry_after_seconds(exc) + 1.0)
                     continue
-                if not _is_transient(exc):
+                if not _is_transient(exc) or no_attempt_left:
                     raise ModelError(f"{type(exc).__name__}: {exc}") from exc
                 transient_retries += 1
                 if transient_retries >= TRANSIENT_ATTEMPTS:
