@@ -797,9 +797,9 @@ fusion. Both files are committed; 18/30 is the size of the bug, not a result.
   Other sizes are unmeasured and would be a new pre-registration.
 - The parity evidence is "no measurable loss at a third of the tokens", not a win: clause@60 vs
   page@60 is +1 item with p=1.0.
-- Page-level only. **Answer quality at the new 40-slot default is `TODO`** — no generation run has
-  used clause chunks, and the free tier's 20 requests/day still caps a 30-item answer run at two
-  days. The 40-slot prompt (~6.2k tokens) is also unmeasured for generation latency.
+- Page-level only. **Answer quality at the new 40-slot default is unmeasured** — two generation
+  attempts on 2026-11-30 answered nothing because the free tier's daily allowance was spent (see
+  the section at the end of this file). The 40-slot prompt's generation latency is also unmeasured.
 - Latency under concurrency remains unmeasured (single-threaded: 92.0 s for 30 retrieval-only items).
 
 Reproduce (no API key, no quota; ~150 s, after `make ingest && make embed` builds both corpora):
@@ -809,4 +809,57 @@ uv run python -m services.eval.run_eval --chunk-table chunks_clause --pool-depth
     --ks 8,20,30,40,50,60 --no-generate --tag clause60
 uv run python -m services.eval.compare_runs docs/runs/20261130T084706Z-clause60-fix.json \
     docs/runs/20261130T084526Z-depth60-fix.json --k 60
+```
+
+## 2026-11-30 — Generation at the 40-slot clause default: **not measured** (quota), prompt budget fixed
+
+D27 adopted the clause index at K=40 with answer quality left as `TODO`; the measurement was
+pre-registered in **D28** on the first 20 gold items — the same subset as D24's oracle run — so the
+two could be paired item by item. It produced no answer on 2026-11-30. Both attempts are committed
+because the provider outcome is itself a measurement:
+
+| run file | requests | answered | failures |
+|---|---|---|---|
+| `docs/runs/20261130T123335Z-clause40-answers.json` | 34 | **0/20** | 7 × `503 UNAVAILABLE` (each retried 3×), then 13 × 429 |
+| `docs/runs/20261130T123759Z-clause40-answers.json` | 20 | **0/20** | 20 × 429: `limit: 20 ... per day ... retry in 19h22m` |
+
+**There are no answer metrics at the clause default, and none are quoted.** `answer_coverage =
+0.0` is the coverage of each attempt, not a property of the model; the answer-side rates in both
+files are 0 by construction (nothing was answered) and must not be read as model behaviour. D24's
+oracle numbers remain the project's only answer measurement. The first attempt's retrieval block is
+real — `recall@40` = 8/20 on this subset — but it is a 20-item subset and is not a revision of
+D27's 30-item 16/30.
+
+### What the free tier actually enforces (measured)
+
+- **20 generate requests/day**, named in the 429 body (`limit: 20`, "per day").
+- **5 generate requests/minute**, named in the earlier 429 body (`limit: 5`, "per minute",
+  "Please retry in 49.1s").
+- **A failed call counts against the daily allowance.** Attempt 1 made 34 generation calls (7
+  items × 3 retries + 13 items × 1) without writing an answer, and attempt 2 met the daily wall on
+  every item.
+
+### Harness defects found here, fixed and recorded
+
+- The adapter read every 429 as the daily wall, so the first attempt abandoned 13 items over a
+  per-minute cap. It now retries a 429 after the provider's own delay unless its text says
+  "per day", and never retries the daily wall. The eval sets `max_attempts = 1` so retries cannot
+  spend another item's request.
+- **The adopted 40-slot default could not reach the model.** `build_prompt` capped context at
+  `MAX_CONTEXT_CHARS = 14,000` chars (~3.5k tokens), a constant written for k=8 page chunks. Full
+  40-slot clause prompts measure **33,744–35,250 chars** over the 20 items, so the cap delivered
+  **19 of 40 passages** (the 19th truncated) while still reporting 40 hits. The cap is now
+  **40,000** chars, which fits the measured maximum with headroom (~10k tokens including labels);
+  k=8 prompts (~5.1k chars) are unaffected and no retrieval number changes.
+
+### What is still unmeasured
+
+Answer quality and citation usefulness at K=40, generation latency with ~6.2k passage tokens, and
+any comparison with the oracle answers. The pre-registered run is one command after the allowance
+returns (2026-12-01 ≈08:00 UTC), with every rate published over all 20 items and compared to the
+oracle run on the items both answered:
+
+```bash
+uv run python -m services.eval.run_eval --mode retrieval --chunk-table chunks_clause \
+    --k 40 --limit 20 --tag clause40-answers
 ```

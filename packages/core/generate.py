@@ -33,7 +33,11 @@ from packages.core.models import get_model
 from packages.core.models.base import Generation, Model, ModelError, MissingKeyError
 
 PROMPT_VERSION = "v1"
-MAX_CONTEXT_CHARS = 14_000  # ~3.5k tokens; 8 chunks of <=512 tokens fit with room to spare
+# ~10k tokens including the passage labels. Sized for the adopted default (D27): 40 clause
+# chunks of <=160 tokens measure 33,744-35,250 chars over the first 20 gold items, so the old
+# 14,000-char cap silently fed only 19 of the 40 passages (D28). k=8 prompts (~5.1k chars) are
+# unaffected.
+MAX_CONTEXT_CHARS = 40_000
 
 SYSTEM = """You answer questions about commercial contracts using ONLY the numbered passages provided.
 

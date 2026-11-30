@@ -27,6 +27,8 @@ are published, and never edited afterwards.
 | `20261130T083506Z-clause60.json` | clause-level curve **before** the `hnsw.ef_search` fix: 15 items got a 44-slot pool, so its 18/30 at k=60 is a defect measurement, not a result (D27) |
 | `20261130T084526Z-depth60-fix.json` | the D26 page-chunk protocol re-run with the HNSW cap raised: every D26 metric reproduces unchanged (D26 correction) |
 | `20261130T084706Z-clause60-fix.json` | clause-level curve with the cap fixed, 30 items: 6/30 at k=8, 16/30 at k=40, 17/30 at k=60 for 9,169 tokens — the adopted corpus (D27) |
+| `20261130T123335Z-clause40-answers.json` | generation at the adopted default (clause, k=40), first 20 items: **0 answered** — 7 × 503 (retried 3×, spending the day) then 13 × 429 (D28, failed attempt) |
+| `20261130T123759Z-clause40-answers.json` | same protocol after the per-minute-429 fix: **0 answered**, 20 × 429 daily wall (D28, failed attempt) |
 
 Each file carries its own configuration: embed model, generation model and prompt version, k,
 gold-set sha256, per-item ranks/citations/answers, metric definitions and the `unmeasured` list.

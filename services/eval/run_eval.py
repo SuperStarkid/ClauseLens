@@ -470,6 +470,10 @@ def main(argv: list[str] | None = None) -> int:
         print("--no-generate: running retrieval only, answer checks will be unmeasured.")
     else:
         model = get_model()
+        if model is not None and hasattr(model, "max_attempts"):
+            # The free tier counts requests, not tokens: a retry spends another item's slot in
+            # the 20/day allowance (measured 2026-11-30, D28). An eval run gets one per item.
+            model.max_attempts = 1
         if model is None:
             print("GEMINI_API_KEY is empty: running retrieval only, answer checks will be unmeasured.")
 

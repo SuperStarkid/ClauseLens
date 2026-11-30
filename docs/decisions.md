@@ -1074,3 +1074,103 @@ not a win: clause@60 vs page@60 is a direction (p=1.0). Page-level only: no answ
 the new default, so answer quality and citation usefulness at 50–60 clause passages are `TODO`,
 and the free tier's 20 requests/day means a 30-item answer run still takes two days. Latency is not
 measured under concurrency.
+
+## D28 — Generation at the adopted 40-slot clause default: pre-registered
+**2026-11-30, written before the first generation call at the clause default.** D27 adopted the
+clause index and K=40 on retrieval evidence (16/30 pages at 6,164 median passage tokens) and
+explicitly left answer quality at that default as `TODO`. This entry fixes the measurement before
+any answer exists.
+
+**Question.** Given the top 40 clause chunks instead of the gold page, does the same model and
+prompt still answer? D24 measured the answer step with the gold page handed over: mean
+`answer_span_f1` 0.7049 over 13 answered items, 10/13 graded hits, 13/13 cited the given page. The
+new default is a retrieval setting, so the answer-side cost of retrieval error is what this run
+prices.
+
+**Protocol.** `run_eval --mode retrieval --chunk-table chunks_clause --k 40 --limit 20 --tag
+clause40-answers` — the first 20 gold items (the exact subset of D24's oracle run), unscoped hybrid,
+no rerank, `gemini-3.8-flash`, prompt `v1`, temperature 0, answer cache on. One day's free tier is
+20 requests, so 20 items, and no item is attempted twice. If the 429 wall arrives early the run
+stops answering and coverage below 1.0 is published as measured; a second attempt is a second day,
+not a silent retry.
+
+**Prompt-budget gate (found before the run; both values recorded, D20).** `build_prompt` caps
+passage text at `MAX_CONTEXT_CHARS = 14,000` chars (~3.5k tokens), a constant written for k=8 page
+chunks. Measured offline over the 20 items' top-40 clause hits: the full prompts are
+**33,744–35,250 chars** (median 35,250), and the 14,000-char cap would deliver **19 of the 40
+passages** (the 19th truncated). That is not the adopted default, so the cap is raised to
+**40,000** chars before generating — the smallest round value covering the measured maximum, ~10k
+tokens including labels, well inside the model's context window. This changes no retrieval number
+and cannot affect k=8 prompts (median 1,273 passage tokens, ~5.1k chars); it is required for the
+measurement to see the setting D27 adopted, and it is the value the API now uses.
+
+**Metrics (definitions unchanged, D14/D20/D22).** `answer_coverage` over all 20; `answer_span_f1`
+over answered; `answer_span_hit@0.5` over all 20 and over answered; `answer_citation_correct` over
+all 20 and over answered (retrieval mode, so it measures finding the page, unlike the oracle's
+13/13 "cited what it was given"); `grounded`; run-level input/output tokens; median generation
+latency. Wilson 95% intervals on every rate, from the run file.
+
+**Paired comparison, pre-specified.** `compare_answers` against
+`docs/runs/20261129T134037Z-oracle20.json` on the items both runs answered: mean-F1 difference with
+the 2,000-resample paired bootstrap, McNemar on the 0.5 hits, and per-item citation correctness.
+The paired set is the intersection, never the 20-item set.
+
+**Predictions, recorded so a surprise is visible.** (1) Oracle F1 ≥ clause@40 F1 on the paired
+items, because oracle receives the gold page; (2) clause citation correctness well below the
+oracle's 13/13 and consistent with the run's own `recall@40`, since citing the gold page requires
+retrieving it; (3) coverage may be below 1.0 on provider failures, which is not evidence about the
+model.
+
+**Adoption/publishing rule.** No default changes here: D27's K=40 stands for better or worse.
+Publish coverage with every rate, never quote an answered-only rate without the all-20 denominator,
+and never merge these numbers with the oracle run's or with page-chunk runs. Replace the `TODO` in
+`docs/results.md` only with measured values. If clause-context F1 falls short of the oracle by an
+interval excluding 0, record it as the answer-side price of retrieval error (the gap between D24's
+oracle and this run), not as a prompt defect; changing prompt or model would need its own
+pre-registration.
+
+**Not measured.** 30-item coverage (does not fit 20 requests/day), other K values for answers,
+page-chunk generation on the same subset (a separate quota day), latency under concurrency,
+human/legal review, and any paid-tier behaviour.
+
+**Correction, 2026-11-30 (first attempt produced no answer; recorded before any result existed).**
+The first run (`services/eval/runs/20261130T123335Z-clause40-answers.json`, copied to
+`docs/runs/`) answered **0 of 20**: 7 items failed with `503 UNAVAILABLE` and the remaining 13
+with `429 RESOURCE_EXHAUSTED`. The 429 body is the free tier's **per-minute** cap
+(`generate_content_free_tier_requests, limit: 5`, "Generate content requests per minute limit
+exceeded", "Please retry in 49.1s"), not the 20/day wall. The adapter retried each 503 three times
+within seconds, so the run crossed 5 requests/minute, and it then treated every per-minute 429 as
+the final daily quota and moved on. The adapter now retries a 429 after the provider's own delay
+when its text does not say "per day", and never retries the daily wall; the total per call is
+bounded (3 transient + 3 rate-limit, 6 attempts). This is a harness fix, not a change to the
+metric or the run protocol. The failed attempt is committed with `answer_coverage = 0.0` because
+that is the provider outcome measured, never an answer result; its retrieval block is real
+(`recall@40` 8/20 on this subset) but is not the adopted 30-item number.
+
+**Measured outcome (2026-11-30): no answer was produced, and the default is unchanged.** Both
+attempts are committed because the provider outcome is the measurement:
+
+| run file | requests | answered | outcome |
+|---|---|---|---|
+| `docs/runs/20261130T123335Z-clause40-answers.json` | 34 | **0/20** | 7 × `503 UNAVAILABLE`, each retried 3×; then 13 × 429 |
+| `docs/runs/20261130T123759Z-clause40-answers.json` | 20 | **0/20** | 20 × 429, `limit: 20 ... per day ... retry in 19h22m` |
+
+The free tier enforces **5 requests/minute as well as 20/day**, and failed calls count against the
+daily allowance: attempt 1 made 34 generation calls (7 items × 3 retries + 13 × 1) and wrote no
+answer, and attempt 2 then met the daily wall on all 20 items. So `answer_coverage = 0.0` describes
+each attempt, not the model, and **no answer metric exists at K=40**; D24's oracle numbers remain the only answer measurement in the project. The first
+attempt's retrieval block is real (`recall@40` 8/20 on this subset) but is a 20-item subset, not a
+revision of D27's 30-item 16/30.
+
+Two harness defects were measured and fixed, both before any answer existed:
+
+1. **429s were all treated as the daily wall.** The first attempt's 429 was the 5/minute cap
+   (`limit: 5`, "per minute", "retry in 49.1s"), but the adapter skipped 13 items that would have
+   succeeded a minute later. It now retries a per-minute 429 after the provider's own delay, never
+   retries one whose text says "per day", and bounds each call at 6 attempts.
+2. **Retries spend the free tier's request allowance.** The eval now sets `max_attempts = 1`, so a
+   20-item run cannot spend more than one of the day's 20 requests per item; the API keeps the
+   retry budget.
+
+The measurement is pre-registered and unrun, not abandoned: the allowance returns 2026-12-01
+≈08:00 UTC, and the protocol in this entry is the command to run then.

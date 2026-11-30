@@ -12,6 +12,7 @@ Provider: Google Gemini (`packages/core/models/gemini.py`, D1). Embeddings are l
 | date | model | tier | limit | source |
 |---|---|---|---|---|
 | 2026-11-28 | `gemini-3.8-flash` | Free | **20 generate requests / day** | the API's own 429 body: `generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier … Please retry in 12h8m18.701s` |
+| 2026-11-30 | `gemini-3.8-flash` | Free | **5 generate requests / minute** | the API's own 429 body: `generate_content_free_tier_requests, limit: 5, model: gemini-3.8-flash, description: Generate content requests per minute limit exceeded on Free Tier … Please retry in 49.113793665s` |
 
 Consequences, stated because they shape the eval:
 
@@ -95,6 +96,28 @@ The latency is the cost that matters here: the pre-registered adoption rule allo
 query, and this hardware/model pairing is ~12× over it, which is why the reranker was rejected on
 cost as well as accuracy. A GPU or a smaller cross-encoder would produce different numbers and
 would need its own run.
+
+## 2026-11-30 — two attempts at the clause-default answer run (0 answers, quota spent)
+
+Run files: [`docs/runs/20261130T123335Z-clause40-answers.json`](runs/20261130T123335Z-clause40-answers.json)
+(attempt 1) and [`docs/runs/20261130T123759Z-clause40-answers.json`](runs/20261130T123759Z-clause40-answers.json)
+(attempt 2). Model `gemini-3.8-flash`, prompt `v1`, retrieval mode, `chunks_clause`, k=40, the first
+20 gold items (D28).
+
+| field | attempt 1 | attempt 2 |
+|---|---|---|
+| generation calls | 34 (7 items × 3 + 13 items × 1) | 20 |
+| answered | **0** | **0** |
+| failed | 7 × `503 UNAVAILABLE` (3 calls each), then 13 × 429 | 20 × 429 daily |
+| input / output tokens | 0 / 0 | 0 / 0 |
+| generation latency | none (no answer) | none (no answer) |
+| wall clock | 643.4 s | 66.1 s |
+| currency cost | **$0.00** | **$0.00** |
+
+The first attempt's 34 calls spent the whole 20/day allowance before an answer was written; the
+second met the daily wall on every item (`retry in 19h22m`). This is the measured cost of a
+retrying adapter on a request-counted quota, and it is why the eval now allows one attempt per
+item. No tokens were billed because no completion was returned.
 
 ## Adding a row
 
