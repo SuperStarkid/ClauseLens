@@ -45,6 +45,12 @@ def main() -> int:
     parser.add_argument("--min", type=int, default=DEFAULT_MIN, help="drop multi-chunk-page windows below this")
     parser.add_argument("--embed-model", default=tokens.DEFAULT_MODEL, help="tokenizer source")
     parser.add_argument("--limit", type=int, default=0, help="process only first N docs (debug)")
+    parser.add_argument(
+        "--out",
+        default="chunks.jsonl",
+        help="output file under data/chunks/ (default chunks.jsonl; a second window size writes "
+        "its own file and stats beside it, D27)",
+    )
     args = parser.parse_args()
 
     if not CORPUS.exists():
@@ -55,7 +61,10 @@ def main() -> int:
         docs = docs[: args.limit]
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out_path = OUT_DIR / "chunks.jsonl"
+    out_path = OUT_DIR / args.out
+    stats_path = OUT_DIR / (
+        "ingest-stats.json" if args.out == "chunks.jsonl" else f"{Path(args.out).stem}-stats.json"
+    )
 
     total_pages = 0
     empty_pages = 0
@@ -128,7 +137,7 @@ def main() -> int:
         "chunks_per_doc_min": min(per_doc.values()) if per_doc else 0,
         "chunks_per_doc_max": max(per_doc.values()) if per_doc else 0,
     }
-    (OUT_DIR / "ingest-stats.json").write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
+    stats_path.write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
 
     print(f"\nwrote {out_path.relative_to(REPO)}")
     for key, value in stats.items():

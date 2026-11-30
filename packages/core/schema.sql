@@ -30,6 +30,10 @@ CREATE INDEX IF NOT EXISTS chunks_embedding_idx
 
 -- Provenance for whatever is loaded right now: embedding model, chunk window,
 -- corpus selection hash. Lets an eval number be traced back without local files.
+-- Clause-level index (D27): the same columns and indexes, cut into smaller windows and loaded
+-- separately, so the page-chunk corpus and every published number built on it stay reproducible.
+CREATE TABLE IF NOT EXISTS chunks_clause (LIKE chunks INCLUDING ALL);
+
 CREATE TABLE IF NOT EXISTS corpus_meta (
     key   text PRIMARY KEY,
     value jsonb NOT NULL

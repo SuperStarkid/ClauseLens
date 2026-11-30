@@ -54,6 +54,7 @@ from packages.core.models import get_model
 from packages.core.models.base import MissingKeyError, ModelError
 from packages.core.models.stub import StubModel
 from packages.core.retrieve import (
+    DEFAULT_CHUNK_TABLE,
     DEFAULT_K,
     RERANK_MODEL,
     RERANK_POOL,
@@ -146,6 +147,7 @@ def _context(
     candidate_docs: int | None = None,
     rerank: bool = False,
     pool: int | None = None,
+    chunk_table: str = "chunks",
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The chunks this item's mode feeds the model, plus the mode's timing/rank fields."""
     doc_titles = doc_titles or {}
@@ -162,7 +164,9 @@ def _context(
     if candidate_docs is not None and doc_id is None:
         # Stage one ranks contracts; record where the gold contract landed so the run file can
         # separate "stage one dropped the contract" from "stage two ranked its page badly" (D21).
-        candidates = identify_contracts(question, conn=conn, limit=candidate_docs)
+        candidates = identify_contracts(
+            question, conn=conn, limit=candidate_docs, table=chunk_table
+        )
         stage1_rank = next(
             (rank for rank, candidate in enumerate(candidates, start=1) if candidate == item["doc_id"]),
             None,
@@ -181,7 +185,7 @@ def _context(
         # One retrieval, two orderings (D25): the reordered list and the pool it came from. The
         # pool is recorded with its own ranks so the baseline arm cannot drift from this run.
         reranked, pool, rerank_ms = retrieve_reranked(
-            question, k=k, conn=conn, retriever=retriever, doc_id=doc_id
+            question, k=k, conn=conn, retriever=retriever, doc_id=doc_id, table=chunk_table
         )
         return reranked, {
             "page_rank": page_rank(reranked, item["doc_id"], item["expected_page"]),
@@ -195,7 +199,9 @@ def _context(
             "scope": scope,
             **({"stage1_rank": stage1_rank} if candidate_docs is not None else {}),
         }
-    hits = retrieve(question, k=k, conn=conn, retriever=retriever, doc_id=doc_id, pool=pool)
+    hits = retrieve(
+        question, k=k, conn=conn, retriever=retriever, doc_id=doc_id, pool=pool, table=chunk_table
+    )
     return hits, {
         "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
         "doc_rank": doc_rank(hits, item["doc_id"]),
@@ -250,6 +256,7 @@ def evaluate(
     candidate_docs: int | None = None,
     rerank: bool = False,
     pool: int | None = None,
+    chunk_table: str = "chunks",
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Retrieve (or fetch the gold page), then optionally answer, once per gold item."""
     rows: list[dict[str, Any]] = []
@@ -277,6 +284,7 @@ def evaluate(
                     candidate_docs=candidate_docs,
                     rerank=rerank,
                     pool=pool,
+                    chunk_table=chunk_table,
                 )
             except psycopg.OperationalError:
                 counts["db_reconnects"] += 1
@@ -298,6 +306,7 @@ def evaluate(
                         candidate_docs=candidate_docs,
                         rerank=rerank,
                         pool=pool,
+                        chunk_table=chunk_table,
                     )
                 except psycopg.OperationalError as exc:
                     # Still down: record the item as un-contexted and keep the run alive rather
@@ -396,6 +405,13 @@ def main(argv: list[str] | None = None) -> int:
         help="two-stage retrieval: rank contracts first, then chunks inside the top N (D21)",
     )
     parser.add_argument(
+        "--chunk-table",
+        default=DEFAULT_CHUNK_TABLE,
+        choices=("chunks", "chunks_clause"),
+        help="chunk corpus to retrieve from (default chunks_clause, the adopted clause-level index, "
+        "D27; pass chunks for the page-window corpus every pre-D27 number was measured on)",
+    )
+    parser.add_argument(
         "--pool-depth",
         type=int,
         default=None,
@@ -475,6 +491,7 @@ def main(argv: list[str] | None = None) -> int:
         candidate_docs=args.candidate_docs,
         rerank=args.rerank,
         pool=args.pool_depth,
+        chunk_table=args.chunk_table,
     )
     seconds = time.perf_counter() - started
 
@@ -561,6 +578,7 @@ def main(argv: list[str] | None = None) -> int:
         "name_contract": args.name_contract if args.mode == "retrieval" else None,
         "candidate_docs": args.candidate_docs if args.mode == "retrieval" else None,
         "retrieval_pool": args.pool_depth if args.mode == "retrieval" else None,
+        "chunk_table": args.chunk_table if args.mode == "retrieval" else None,
         "rerank": (
             {
                 "model": RERANK_MODEL,

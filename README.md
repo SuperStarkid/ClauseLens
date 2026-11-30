@@ -103,7 +103,9 @@ cp .env.example .env        # then fill DATABASE_URL and GEMINI_API_KEY
 uv run python -m datasets.build_gold
 uv run python -m services.eval.run_eval --tag full
 
-docs/results.md holds the numbers this produced.
+docs/results.md holds the numbers this produced. Since D27 the default retrieval corpus is the
+clause-level index (`chunks_clause`) at k=40; add `--chunk-table chunks` to reproduce any number
+published before 2026-11-30, which was measured on the page-window corpus.
 ```
 
 ```bash
@@ -154,10 +156,10 @@ target is a one-line wrapper, so run the `uv run python -m ...` command directly
 |---|---|---|
 | `make setup` | install base Python deps | now |
 | `make fetch` | stage first 50 CUAD PDFs + hash manifest | **Step 1 (done)** |
-| `make ingest` | pdfplumber → token-budget chunks → `data/chunks/chunks.jsonl` | **2a done** (DB load in 2b) |
-| `make embed` | bge-small-en-v1.5 vectors, computed offline (+ loads DB if `DATABASE_URL` set) | **done** — 1659 chunks loaded 2026-11-28 |
+| `make ingest` | pdfplumber → page-window chunks (`chunks.jsonl`) **and** 160-token clause chunks (`clause-chunks.jsonl`) | **done** — clause corpus added 2026-11-30 (D27) |
+| `make embed` | bge-small-en-v1.5 vectors, computed offline, loaded into `chunks` and `chunks_clause` | **done** — 1,659 page chunks + 4,657 clause chunks |
 | `make db-init` | create the pgvector schema (idempotent) | **done 2026-11-28** (pgvector 0.8.7) |
-| `make retrieve q="..."` | top-8 chunks for one question, with doc/page/score | **works** — smoke test only, not a metric |
+| `make retrieve q="..."` | top-40 clause chunks (the D27 default) for one question, with doc/page/score | **works** — smoke test only, not a metric |
 | `make gold` | freeze the 30-item gold set from CUAD span annotations, record its hash | **done 2026-11-28** |
 | `make eval` | full 30-item pass (retrieval + answers), writes `services/eval/runs/<stamp>-full.json` | **done 2026-11-28** — retrieval baseline in `docs/results.md`; answer run partial (quota) |
 | `make eval-oracle` | generation only: the gold page is handed to the model, retrieval bypassed (D16) | **works** — no number yet (free tier 20 req/day) |

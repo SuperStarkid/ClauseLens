@@ -22,7 +22,7 @@ import argparse
 import json
 import os
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -36,11 +36,18 @@ CHUNKS = REPO / "data" / "chunks" / "chunks.jsonl"
 OUT_DIR = REPO / "data" / "embeddings"
 
 
-def read_chunks(limit: int = 0) -> list[dict]:
+def _relative(path: Path) -> str:
+    """Repo-relative POSIX path for run provenance, falling back to the absolute path."""
+    normalised = str(path).replace("\\", "/")
+    root = str(REPO).replace("\\", "/")
+    return normalised[len(root) + 1 :] if normalised.startswith(root + "/") else normalised
+
+
+def read_chunks(limit: int = 0, path: Path = CHUNKS) -> list[dict]:
     """Chunk records written by Step 2a, in file order."""
-    if not CHUNKS.exists():
-        raise SystemExit(f"missing {CHUNKS.relative_to(REPO)}; run `make ingest` first")
-    rows = [json.loads(line) for line in CHUNKS.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not path.exists():
+        raise SystemExit(f"missing {path}; run `make ingest` first")
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     return rows[:limit] if limit else rows
 
 
@@ -59,20 +66,24 @@ def embed_chunks(rows: list[dict], model_name: str, batch_size: int) -> tuple[np
     return vectors.astype(np.float32), time.perf_counter() - started
 
 
-def save_artifacts(vectors: np.ndarray, rows: list[dict], meta: dict) -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    np.save(OUT_DIR / "vectors.npy", vectors)
-    (OUT_DIR / "chunk_ids.json").write_text(
+def save_artifacts(
+    vectors: np.ndarray, rows: list[dict], meta: dict, out_dir: Path = OUT_DIR
+) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    np.save(out_dir / "vectors.npy", vectors)
+    (out_dir / "chunk_ids.json").write_text(
         json.dumps([row["chunk_id"] for row in rows], indent=0) + "\n", encoding="utf-8"
     )
-    (OUT_DIR / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
 
-def load_artifacts() -> tuple[np.ndarray, list[dict]]:
+def load_artifacts(
+    chunks_path: Path = CHUNKS, out_dir: Path = OUT_DIR
+) -> tuple[np.ndarray, list[dict]]:
     """Read vectors.npy + chunk_ids.json and re-attach the chunk rows."""
-    vectors = np.load(OUT_DIR / "vectors.npy")
-    ids = json.loads((OUT_DIR / "chunk_ids.json").read_text(encoding="utf-8"))
-    by_id = {row["chunk_id"]: row for row in read_chunks()}
+    vectors = np.load(out_dir / "vectors.npy")
+    ids = json.loads((out_dir / "chunk_ids.json").read_text(encoding="utf-8"))
+    by_id = {row["chunk_id"]: row for row in read_chunks(path=chunks_path)}
     missing = [chunk_id for chunk_id in ids if chunk_id not in by_id]
     if missing:
         raise SystemExit(
@@ -82,8 +93,10 @@ def load_artifacts() -> tuple[np.ndarray, list[dict]]:
     return vectors, [by_id[chunk_id] for chunk_id in ids]
 
 
-def load_into_postgres(vectors: np.ndarray, rows: list[dict], meta: dict) -> int:
-    """Create the schema if needed, then replace the chunks table wholesale."""
+def load_into_postgres(
+    vectors: np.ndarray, rows: list[dict], meta: dict, table: str = "chunks"
+) -> int:
+    """Create the schema if needed, then replace the target chunk table wholesale."""
     conn = db.connect()
     try:
         db.init_schema(conn)
@@ -100,7 +113,7 @@ def load_into_postgres(vectors: np.ndarray, rows: list[dict], meta: dict) -> int
             }
             for index, row in enumerate(rows)
         ]
-        written = db.replace_chunks(conn, payload)
+        written = db.replace_chunks(conn, payload, table=table)
         db.set_meta(conn, meta)
         return written
     finally:
@@ -113,15 +126,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=0, help="only first N chunks (smoke test)")
     parser.add_argument("--no-load", action="store_true", help="write vectors only")
     parser.add_argument("--load-only", action="store_true", help="reuse vectors.npy")
+    parser.add_argument(
+        "--chunks",
+        default=str(CHUNKS),
+        help="chunk jsonl to embed (default data/chunks/chunks.jsonl); a second window size has "
+        "its own file (D27)",
+    )
+    parser.add_argument(
+        "--out-dir", default=str(OUT_DIR), help="embedding artifact directory (default data/embeddings)"
+    )
+    parser.add_argument(
+        "--table", default="chunks", help="Postgres chunk table to load (chunks | chunks_clause)"
+    )
     args = parser.parse_args(argv)
 
     load_dotenv()
     model_name = settings.embed_model()
-    rows = read_chunks(args.limit)
+    chunks_path = Path(args.chunks)
+    out_dir = Path(args.out_dir)
+    rows = read_chunks(args.limit, path=chunks_path)
 
     if args.load_only:
-        vectors, rows = load_artifacts()
-        meta_path = OUT_DIR / "meta.json"
+        vectors, rows = load_artifacts(chunks_path=chunks_path, out_dir=out_dir)
+        meta_path = out_dir / "meta.json"
         meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
         seconds = float(meta.get("encode_seconds", 0.0))
     else:
@@ -140,14 +167,14 @@ def main(argv: list[str] | None = None) -> int:
         "dimension": int(vectors.shape[1]),
         "chunks": len(rows),
         "normalised": True,
-        "chunk_source": str(CHUNKS.relative_to(REPO)).replace("\\", "/"),
+        "chunk_source": _relative(chunks_path),
         "chunk_tokens_total": sum(row["tokens"] for row in rows),
         "encode_seconds": round(seconds, 1),
         "chunks_per_second": round(len(rows) / seconds, 1) if seconds else None,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     if not args.load_only:
-        save_artifacts(vectors, rows, meta)
+        save_artifacts(vectors, rows, meta, out_dir=out_dir)
     print(
         f"\nembedded {len(rows)} chunks x {vectors.shape[1]}d in {seconds:.1f}s "
         f"({meta['chunks_per_second']}/s) with {model_name}"
@@ -155,14 +182,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.no_load or not (os.environ.get("DATABASE_URL") or "").strip():
         print(
-            "DATABASE_URL not set (or --no-load): vectors written to "
-            f"{OUT_DIR.relative_to(REPO)}/. Load later with:\n"
+            f"DATABASE_URL not set (or --no-load): vectors written to {out_dir}. Load later with:\n"
             "  uv run python -m packages.core.embed --load-only"
         )
         return 0
 
-    written = load_into_postgres(vectors, rows, meta)
-    print(f"loaded {written} chunks into Postgres (schema applied if missing)")
+    written = load_into_postgres(vectors, rows, meta, table=args.table)
+    print(f"loaded {written} chunks into {args.table} (schema applied if missing)")
     return 0
 
 

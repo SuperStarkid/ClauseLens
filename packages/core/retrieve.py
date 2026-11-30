@@ -34,7 +34,12 @@ from typing import Any
 from packages.core import db, settings
 
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
-DEFAULT_K = 8
+# D27: clause-level chunks (160-token windows) are the retrieval corpus, and 40 slots is the
+# smallest depth within one item of the best measured page recall inside the 10,000-token budget
+# (16/30 at 6,164 tokens against 17/30 at 60 slots). The page-window corpus stays loaded as
+# `chunks`, and every older number stays reproducible with `--chunk-table chunks`.
+DEFAULT_CHUNK_TABLE = "chunks_clause"
+DEFAULT_K = 40
 RRF_K = 60  # reciprocal rank fusion constant; standard default
 POOL = 50  # candidates pulled from each signal before fusion
 DOC_POOL = 50  # contracts ranked in stage one before the candidate cutoff
@@ -89,6 +94,7 @@ def retrieve(
     doc_id: str | None = None,
     candidate_docs: int | None = None,
     pool: int | None = None,
+    table: str = DEFAULT_CHUNK_TABLE,
 ) -> list[dict[str, Any]]:
     """Top-k chunks for `question`. Pass `conn` to reuse a connection (API path).
 
@@ -117,8 +123,8 @@ def retrieve(
     conn = conn or db.connect()
     try:
         if candidate_docs is not None and doc_id is None:
-            doc_id = identify_contracts(question, conn=conn, limit=candidate_docs)
-        return _rank_chunks(question, conn, k, retriever, doc_id, pool=pool)
+            doc_id = identify_contracts(question, conn=conn, limit=candidate_docs, table=table)
+        return _rank_chunks(question, conn, k, retriever, doc_id, pool=pool, table=table)
     finally:
         if own_connection:
             conn.close()
@@ -153,6 +159,7 @@ def retrieve_reranked(
     retriever: str = "hybrid",
     doc_id: str | list[str] | None = None,
     pool: int = RERANK_POOL,
+    table: str = DEFAULT_CHUNK_TABLE,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], float]:
     """Hybrid candidates -> cross-encoder reorder -> top k (D25).
 
@@ -163,7 +170,7 @@ def retrieve_reranked(
     own_connection = conn is None
     conn = conn or db.connect()
     try:
-        candidates = _rank_chunks(question, conn, max(k, pool), retriever, doc_id)
+        candidates = _rank_chunks(question, conn, max(k, pool), retriever, doc_id, table=table)
     finally:
         if own_connection:
             conn.close()
@@ -179,6 +186,7 @@ def _rank_chunks(
     retriever: str,
     doc_id: str | list[str] | None,
     pool: int | None = None,
+    table: str = DEFAULT_CHUNK_TABLE,
 ) -> list[dict[str, Any]]:
     """Chunk-level retrieval restricted to `doc_id` (one contract, or a candidate set).
 
@@ -186,18 +194,21 @@ def _rank_chunks(
     `max(k, POOL)` and therefore the behaviour of every run before D26.
     """
     if retriever == "dense":
-        return db.search(conn, embed_query(question), k, doc_id=doc_id)
+        return db.search(conn, embed_query(question), k, doc_id=doc_id, table=table)
     if retriever == "lexical":
-        return db.lexical_search(conn, question, k, doc_id=doc_id)
+        return db.lexical_search(conn, question, k, doc_id=doc_id, table=table)
     # hybrid: pull a wider candidate pool from each signal, then fuse by RRF.
     depth = max(k, POOL) if pool is None else max(k, pool)
-    dense_hits = db.search(conn, embed_query(question), depth, doc_id=doc_id)
-    lex_hits = db.lexical_search(conn, question, depth, doc_id=doc_id)
+    dense_hits = db.search(conn, embed_query(question), depth, doc_id=doc_id, table=table)
+    lex_hits = db.lexical_search(conn, question, depth, doc_id=doc_id, table=table)
     return _rrf_fuse(dense_hits, lex_hits, k)
 
 
 def identify_contracts(
-    question: str, conn: Any = None, limit: int = DEFAULT_CANDIDATE_DOCS
+    question: str,
+    conn: Any = None,
+    limit: int = DEFAULT_CANDIDATE_DOCS,
+    table: str = DEFAULT_CHUNK_TABLE,
 ) -> list[str]:
     """Stage one: contracts ranked for this question, best first (D21).
 
@@ -211,9 +222,9 @@ def identify_contracts(
     conn = conn or db.connect()
     try:
         dense = db.document_dense_scores(
-            conn, embed_query(question), top_chunks=DOC_CHUNKS, limit=DOC_POOL
+            conn, embed_query(question), top_chunks=DOC_CHUNKS, limit=DOC_POOL, table=table
         )
-        lexical = db.document_lexical_scores(conn, question, limit=DOC_POOL)
+        lexical = db.document_lexical_scores(conn, question, limit=DOC_POOL, table=table)
     finally:
         if own_connection:
             conn.close()
@@ -226,6 +237,7 @@ def drill_candidates(
     candidates: Sequence[str],
     per_contract: int,
     retriever: str = "hybrid",
+    table: str = DEFAULT_CHUNK_TABLE,
 ) -> dict[str, list[dict[str, Any]]]:
     """Per-contract top chunks for the D23 drill-down, keyed by contract.
 
@@ -236,13 +248,15 @@ def drill_candidates(
     it against the per-contract path before the metric is published.
     """
     if retriever == "dense":
-        rows = db.candidate_dense_ranked(conn, embed_query(question), candidates, per_contract)
+        rows = db.candidate_dense_ranked(
+            conn, embed_query(question), candidates, per_contract, table=table
+        )
         return _group_by_doc(rows, per_contract)
     if retriever == "lexical":
-        rows = db.candidate_lexical_ranked(conn, question, candidates, per_contract)
+        rows = db.candidate_lexical_ranked(conn, question, candidates, per_contract, table=table)
         return _group_by_doc(rows, per_contract)
-    dense = db.candidate_dense_ranked(conn, embed_query(question), candidates, POOL)
-    lexical = db.candidate_lexical_ranked(conn, question, candidates, POOL)
+    dense = db.candidate_dense_ranked(conn, embed_query(question), candidates, POOL, table=table)
+    lexical = db.candidate_lexical_ranked(conn, question, candidates, POOL, table=table)
     by_doc_dense = _group_by_doc(dense, POOL)
     by_doc_lexical = _group_by_doc(lexical, POOL)
     return {

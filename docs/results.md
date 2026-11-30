@@ -727,3 +727,86 @@ uv run python -m services.eval.run_eval --pool-depth 60 --k 60 --ks 8,20,30,40,5
 uv run python -m services.eval.compare_runs docs/runs/20261130T081536Z-depth60.json docs/runs/20261129T101248Z-unscoped-hybrid.json --k 60
 uv run python -m services.eval.compare_runs docs/runs/20261130T081536Z-depth60.json docs/runs/20261129T115722Z-unscoped-k20.json --k 20
 ```
+
+## 2026-11-30 — Clause-level chunks: the same pages at a third of the context — adopted
+
+Run files: `docs/runs/20261130T084706Z-clause60-fix.json` (clause index) and
+`docs/runs/20261130T084526Z-depth60-fix.json` (page index, same protocol). Metric, comparisons and
+adoption rule were fixed in **D27 before the clause index existed**. 30 gold items, unscoped hybrid,
+per-signal pool 60, cut points 8/20/30/40/50/60, no generation, no quota. The clause index is the
+same 50 PDFs and embedder with **160-token windows and 40-token overlap** instead of 510/50:
+4,657 chunks over 1,024 of 1,025 pages, median 160 tokens.
+
+| K | clause page | Wilson 95% | contract hit | median context tokens | page-chunk page |
+|---|---|---|---|---|---|
+| 8 | 6/30 (0.2000) | [0.095, 0.373] | 8/30 (0.2667) | 1,273 | 5/30 (3,657 tok) |
+| 20 | 11/30 (0.3667) | [0.219, 0.545] | 15/30 (0.5000) | 3,133 | 10/30 (8,852 tok) |
+| 30 | 13/30 (0.4333) | [0.274, 0.608] | 18/30 (0.6000) | 4,620 | 10/30 (13,084 tok) |
+| 40 | **16/30 (0.5333)** | [0.361, 0.698] | 22/30 (0.7333) | **6,164** | 11/30 (17,153 tok) |
+| 50 | 16/30 (0.5333) | [0.361, 0.698] | 23/30 (0.7667) | 7,684 | 13/30 (21,239 tok) |
+| 60 | **17/30 (0.5667)** | [0.392, 0.726] | 24/30 (0.8000) | **9,169** | 16/30 (25,572 tok) |
+
+`pool_page_recall@60` = 17/30; MRR@60 0.1167 (page chunks 0.0762).
+
+### Paired, same 30 items
+
+| comparison | clause | page chunks | diff | bootstrap 95% | McNemar |
+|---|---|---|---|---|---|
+| clause@60 vs page@60 | 17/30 | 16/30 | +0.0333 | [−0.1333, +0.2000] | b=4 c=3, p=1.0000 |
+| clause@60 vs page@20 (equal tokens) | 11/30 | 10/30 | +0.0333 | [−0.1667, +0.2333] | b=5 c=4, p=1.0000 |
+| clause@8 vs published page k=8 | 6/30 | 6/30 | 0.0000 | [−0.1667, +0.1667] | b=3 c=3, p=0.6831 |
+| clause@40 vs page@20 (equal tokens, exploratory) | 16/30 | 11/30 | +0.1667 | [+0.0000, +0.3333] | b=6 c=1, p=0.1306 |
+
+### Verdict (D27): adopted — clause-level corpus, default depth 40
+
+All three pre-registered conditions hold. **Price:** 60 clause slots read 9,169 median tokens, 35.9%
+of the page index's 25,572. **Parity at depth:** 17/30 vs 16/30, no significant loss (p=1.0000).
+**No regression at the default:** 6/30 at k=8, identical to the published page-chunk number, for
+1,273 tokens instead of 3,657.
+
+The rule then picks the **smallest** depth in {40, 50, 60} within one item of the 60-slot result:
+**K = 40**, 16/30 at 6,164 tokens. That is the new product default (`DEFAULT_CHUNK_TABLE =
+"chunks_clause"`, `DEFAULT_K = 40`), and it is the first setting measured here that beats the old
+default on both axes: 16/30 against 6/30, for ~1.7× the tokens of k=8 rather than ~7×.
+
+### Two things that went against expectation
+
+- **Finer chunks did not cost contract identification.** The pre-registered guess was that 160-token
+  windows would lose the context that identifies a contract (12–15/30 at 60 slots). Measured: 24/30
+  contracts at 60 slots against 22/30 for page chunks, and more gold pages. A 510-token window
+  averages the governing-law sentence with unrelated text; a 160-token window can be mostly the
+  clause, so both signals rank it higher.
+- **Not a slot-crowding artefact.** The pre-registered check: the clause pool spans a median 49.5
+  distinct pages of its 60 slots against 54.0 for page chunks. It covers *fewer* pages and finds
+  *more* gold ones.
+
+### A harness defect this measurement exposed
+
+pgvector's HNSW returns at most `hnsw.ef_search` rows, which defaults to **40**, so every request
+for more silently got 40 dense candidates. On the page index the lexical signal still filled the
+60-slot fusion, so D26's published numbers reproduce exactly with the cap raised
+(`docs/runs/20261130T084526Z-depth60-fix.json`). On the clause index it did not: termination
+questions received a 44-slot pool, and the pre-fix run (`docs/runs/20261130T083506Z-clause60.json`)
+credited **18/30** at 60 slots. With `db.ensure_ef_search` raising the cap the honest number is
+**17/30** — one item lower, because dense candidates at ranks 41–60 take RRF weight and reorder the
+fusion. Both files are committed; 18/30 is the size of the bug, not a result.
+
+### Caveats
+
+- One window size (160/40), one fusion (RRF k=60), one embedder, n=30 — one item is 3.3 points.
+  Other sizes are unmeasured and would be a new pre-registration.
+- The parity evidence is "no measurable loss at a third of the tokens", not a win: clause@60 vs
+  page@60 is +1 item with p=1.0.
+- Page-level only. **Answer quality at the new 40-slot default is `TODO`** — no generation run has
+  used clause chunks, and the free tier's 20 requests/day still caps a 30-item answer run at two
+  days. The 40-slot prompt (~6.2k tokens) is also unmeasured for generation latency.
+- Latency under concurrency remains unmeasured (single-threaded: 92.0 s for 30 retrieval-only items).
+
+Reproduce (no API key, no quota; ~150 s, after `make ingest && make embed` builds both corpora):
+
+```bash
+uv run python -m services.eval.run_eval --chunk-table chunks_clause --pool-depth 60 --k 60 \
+    --ks 8,20,30,40,50,60 --no-generate --tag clause60
+uv run python -m services.eval.compare_runs docs/runs/20261130T084706Z-clause60-fix.json \
+    docs/runs/20261130T084526Z-depth60-fix.json --k 60
+```

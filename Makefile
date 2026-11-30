@@ -4,7 +4,7 @@
 PY := uv run python
 RUN ?= docs/runs/20261128T192629Z-full.json
 
-.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade eval-drill eval-rerank compare-arms eval-depth
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade eval-drill eval-rerank compare-arms eval-depth eval-clause
 
 setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
 	uv sync
@@ -15,11 +15,13 @@ setup-all:        ## every group: embeddings, model adapters, api server
 fetch:            ## stage the first 50 CUAD contracts as PDFs in data/raw/
 	$(PY) datasets/fetch_cuad.py --limit 50
 
-ingest:           ## pdfplumber -> fixed-window chunks -> Postgres
+ingest:           ## pdfplumber -> page-window chunks, then clause-window chunks (D27)
 	$(PY) -m services.ingest.ingest
+	$(PY) -m services.ingest.ingest --max-tokens 160 --overlap 40 --out clause-chunks.jsonl
 
 embed:            ## bge-small-en-v1.5 embeddings computed offline, written to Postgres
 	$(PY) -m packages.core.embed
+	$(PY) -m packages.core.embed --chunks data/chunks/clause-chunks.jsonl --out-dir data/embeddings/clause --table chunks_clause
 
 db-init:          ## create the pgvector schema (idempotent); needs DATABASE_URL
 	$(PY) -m packages.core.db --init
@@ -65,6 +67,9 @@ compare-answers:  ## paired answer comparison of two runs: make compare-answers 
 
 eval-depth:       ## retrieval-depth curve 20..60 at a fixed 60-deep fusion, no quota (D26)
 	$(PY) -m services.eval.run_eval --pool-depth 60 --k 60 --ks 8,20,30,40,50,60 --no-generate --tag depth60
+
+eval-clause:      ## same curve on the clause-level index, no quota (D27)
+	$(PY) -m services.eval.run_eval --chunk-table chunks_clause --pool-depth 60 --k 60 --ks 8,20,30,40,50,60 --no-generate --tag clause60
 
 eval-rerank:      ## cross-encoder rerank of the hybrid pool, no quota (D25); one run covers k=8 and k=20
 	$(PY) -m services.eval.run_eval --rerank --k 20 --no-generate --tag rerank20

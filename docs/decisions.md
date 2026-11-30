@@ -914,3 +914,163 @@ gets the same page for half the tokens — is a new pre-registration, not an edi
 60 and its effect is only measured at k=8 (5 vs 6) and k=20 (10 vs 8). Page-level only: a page in the
 top 60 can still yield a wrong answer, and no answer was generated. n=30, so a 3-item band is ~10
 points. No latency-under-concurrency measurement; only wall clock (87.0 s for 30 items, 2.9 s/item).
+
+## D27 — Clause-level chunks for a deeper context inside the same token budget: pre-registered
+**2026-11-30, written before any clause-level chunk was built, embedded or run.** D26 measured the
+depth curve and found the product's real constraint is price, not effect: 60 page-level slots find
+16/30 gold pages (p=0.0044 against k=8) but read **25,572** median passage tokens, 2.6× the
+pre-registered 10,000-token budget. 20 slots fit the budget (8,852 tokens) and find only 10/30.
+The open question is whether the *same* pages can be reached at 50–60 slots for **about half** the
+tokens, by retrieving smaller units.
+
+**What is built.** A second, independent index: the same 50 PDFs, the same page-bounded windowing
+code (D9) and the same `BAAI/bge-small-en-v1.5` embedder, but windows of **160 tokens with 40-token
+overlap** instead of 510/50, written to `data/chunks/clause-chunks.jsonl` and loaded into a separate
+table `chunks_clause` (created `LIKE chunks INCLUDING ALL`). Nothing is replaced: the page-chunk
+`chunks` table, its HNSW/GIN indexes and every committed run stay exactly as they are, and the
+clause index is reachable only through `--chunk-table chunks_clause` / `retrieve(table=...)`.
+
+**Why 160 tokens is a fair test and not a tuned number.** At 160-token windows, 60 slots can hold at
+most 60 × (160 + 2) ≈ 9,720 tokens by construction, i.e. under the budget whatever the composition.
+The parameters are chosen before seeing any number: 160 is the largest round ceiling whose 60-slot
+maximum stays under 10,000, and 40-token overlap keeps the shared fraction at 25% rather than the
+~10% of the page windows, so a clause split across a boundary is still visible from one side. This
+is a *window-size* change, not clause detection: no clause boundary is modelled, and the name
+"clause-level" means the unit is a clause-sized passage, not that a parser found clauses.
+
+**Unchanged about the corpus.** Same gold set (frozen, hash-checked), same page rule (D20: a chunk
+never crosses a page boundary, so its `page` is exact), same page-level metric (D14): `page_rank` is
+the rank of the first chunk whose `doc_id` **and** `page` equal the gold item's; `recall@K` its share
+with rank ≤ K. Only the retrieval unit changes, so any difference is attributable to granularity.
+
+**What is measured.** The D26 protocol on the clause index: one unscoped hybrid query per item with
+the per-signal pool fixed at 60, cut at K ∈ {8, 20, 30, 40, 50, 60}, page recall + Wilson 95%
+intervals, contract hit, MRR@60, and `context_tokens@K` at every cut. Cut points are prefixes of one
+fused ordering, so the curve is internally consistent exactly as in D26.
+
+**Pre-registered comparisons** (`services/eval/compare_runs.py`, paired by item, McNemar + 2,000-
+resample bootstrap):
+
+1. **clause@60 vs `20261130T081536Z-depth60.json` K=60** (16/30) — does granularity lose the deep
+   pages?
+2. **clause@60 vs the same run at K=20** (10/30, 8,852 tokens) — the equal-budget test: at roughly
+   the same context, does clause-level retrieval find more pages?
+3. **clause@8 vs the published page-chunk k=8** (`20261129T101248Z-unscoped-hybrid.json`, 6/30) —
+   does granularity damage the current product operating point?
+
+**Adoption rule, pre-registered.** Clause-level chunking is adopted as the retrieval corpus only if
+**all** of:
+
+1. **Price:** median `context_tokens@60` ≤ **10,000** *and* ≤ **50%** of the page-chunk 60-slot
+   context (25,572 → ≤ 12,786).
+2. **Parity at depth:** `recall@60` ≥ **15/30** (no more than one item below the page-chunk 16/30)
+   and comparison 1 shows no significant loss (McNemar `p ≥ 0.05`).
+3. **No regression at the default:** `recall@8` ≥ **5/30** (no more than one item below 6/30).
+
+If all three hold, the corpus changes and the product default depth becomes the **smallest**
+K ∈ {40, 50, 60} whose `recall@K` is within one item of `recall@60` and whose median context is
+≤ 10,000 — i.e. the cheapest depth that gets the deep-context result. If any condition fails,
+page-level chunks stay the corpus, k=8 stays the default, and the run is published as the measured
+granularity trade-off.
+
+**Pre-registered expectation, recorded so a surprise is visible.** Smaller units lose surrounding
+context, which the dense and lexical signals both use: a 160-token window can be about governing law
+without naming the contract, so I expect **contract identification to fall** (page-chunk 22/30 at 60
+slots) and page recall with it, to roughly **12–15/30 at 60 slots**, while context drops to ~9,000
+tokens. The plausible shape is therefore "cheaper but worse", in which case the rule fails and the
+useful residue is the price/quality frontier point. A result *above* 15/30 would say the finer unit
+finds pages the page chunks miss, which would contradict the usual "chunks need context" intuition
+and should be checked for a chunking artefact (e.g. duplicate pages crowding the pool) before being
+believed.
+
+**Not measured:** clause boundaries as a parsing problem, other window sizes, any reranker on this
+index (D25), embeddings other than bge-small, answer quality at the new context (needs quota), and
+latency at corpus scale. One 30-item gold set, one corpus of 50 contracts.
+
+**Correction, 2026-11-30 (found while measuring D27).** The protocol above says the per-signal
+candidate pool was fixed at 60. It was not: pgvector's HNSW scan returns at most `hnsw.ef_search`
+rows, which defaults to **40**, so `LIMIT 60` silently returned 40 dense candidates. The fused
+ordering still held 60 slots (lexical supplied 60), so every published D26 number is a real
+60-slot result — but it was 40 dense + 60 lexical, not 60 + 60. Re-running the identical protocol
+with `hnsw.ef_search` raised (`db.ensure_ef_search`, run
+`docs/runs/20261130T084526Z-depth60-fix.json`) reproduces **every D26 metric unchanged**: 5/10/10/
+11/13/16 at k=8/20/30/40/50/60, MRR@60 0.0762, identical median context tokens. So no D26 number is
+revised; only the description of the dense arm was wrong. The same cap affected the "50 candidates
+per signal" wording in D25 — its fused pool was still 50 rows, so its ceiling argument stands — and
+it is now fixed for all future runs.
+
+**Measured result (corrected run `docs/runs/20261130T084706Z-clause60-fix.json`; 30 gold items,
+unscoped hybrid, per-signal pool 60 with `hnsw.ef_search` fixed, cut points 8/20/30/40/50/60, no
+generation, no quota; Wilson 95%; wall 92.0 s).** Corpus: 4,657 clause chunks over 1,024 of 1,025
+pages (one 57-word redaction-only exhibit page falls below the 50-word-piece floor), median 160
+tokens, 706,120 tokens total.
+
+| K | clause page | Wilson 95% | contract hit | median context tokens |
+|---|---|---|---|---|
+| 8 | 6/30 (0.2000) | [0.095, 0.373] | 8/30 (0.2667) | 1,273 |
+| 20 | 11/30 (0.3667) | [0.219, 0.545] | 15/30 (0.5000) | 3,133 |
+| 30 | 13/30 (0.4333) | [0.274, 0.608] | 18/30 (0.6000) | 4,620 |
+| 40 | **16/30 (0.5333)** | [0.361, 0.698] | 22/30 (0.7333) | 6,164 |
+| 50 | 16/30 (0.5333) | [0.361, 0.698] | 23/30 (0.7667) | 7,684 |
+| 60 | **17/30 (0.5667)** | [0.392, 0.726] | 24/30 (0.8000) | 9,169 |
+
+`pool_page_recall@60` = 17/30 (0.5667), so the curve again ends at its own ceiling. MRR@60 0.1167
+(page chunks: 0.0762).
+
+**Pre-registered comparisons:**
+
+| comparison | clause | page chunks | diff | bootstrap 95% | McNemar |
+|---|---|---|---|---|---|
+| clause@60 vs page@60 | 17/30 | 16/30 | +0.0333 | [−0.1333, +0.2000] | b=4 c=3, p=1.0000 |
+| clause@60 vs page@20 (equal budget) | 11/30 | 10/30 | +0.0333 | [−0.1667, +0.2333] | b=5 c=4, p=1.0000 |
+| clause@8 vs published page k=8 | 6/30 | 6/30 | 0.0000 | [−0.1667, +0.1667] | b=3 c=3, p=0.6831 |
+| clause@40 vs page@20 (exploratory, equal budget) | 16/30 | 11/30 | +0.1667 | [+0.0000, +0.3333] | b=6 c=1, p=0.1306 |
+
+Contract identification also rises at depth (24/30 vs 22/30, p=0.6831), against the pre-registered
+expectation that smaller units would lose it.
+
+**The pre-registered adoption rule passes on all three conditions.**
+
+1. **Price:** median `context_tokens@60` = **9,169** ≤ 10,000 ✓ and **35.9%** of the page-chunk
+   25,572 ✓ (the rule asked for ≤ 50%).
+2. **Parity at depth:** 17/30 ≥ 15/30 ✓, and comparison 1 shows no significant loss (p=1.0000) ✓.
+3. **No regression at the default:** `recall@8` = **6/30** ✓, identical to the published page-chunk
+   k=8 at **1,273 tokens instead of 3,657**.
+
+**Adopted.** The retrieval corpus is now the clause-level index (`chunks_clause`), and the product
+default depth is **K = 40** — the pre-registered rule's choice: the smallest cut in {40, 50, 60}
+within one item of the 60-slot result (16/30 vs 17/30) and inside the token budget, at **6,164**
+median tokens. `DEFAULT_CHUNK_TABLE`/`DEFAULT_K` in `packages/core/retrieve.py` carry it; the API's
+`MAX_K` rises to 60 so its own default validates; `run_eval --chunk-table chunks` keeps every
+pre-D27 number reproducible on the page-window corpus. At K=40 the clause index finds 16/30 where
+page chunks at the same *token* budget (K=20, 8,852 tokens) find 11/30 — the equal-budget figure the
+project has been missing.
+
+**Harness defect found and fixed during this measurement (recorded, not silently absorbed).** The
+pre-fix clause run (`docs/runs/20261130T083506Z-clause60.json`) was measured when pgvector's
+`hnsw.ef_search` cap of 40 silently truncated the dense arm: termination questions got a 44-slot
+pool instead of 60, and that run credited **18/30** at K=60. With the cap raised every item gets 60
+slots and the honest number is **17/30** — one item *lower*, because dense candidates at ranks
+41–60 take RRF weight and reorder the fusion. Both run files are committed: the 18/30 is not a
+result, it is the size of the defect on this metric. The identical page-chunk protocol re-run under
+the fix reproduces every D26 number (D26's correction block), so only the clause numbers needed
+revising.
+
+**The pre-registered artefact check passed, and the pre-registered expectation was wrong.** The
+fear was that finer chunks would inflate page recall by packing several chunks from one page into
+the pool. Measured: the clause pool holds a median **49.5 distinct pages** of its 60 slots against
+54.0 for page chunks, i.e. it covers *fewer* pages and still finds more gold ones, so the gain is
+not slot-crowding. The expectation that 160-token windows would lose contract context (12–15/30)
+was wrong in the other direction: identification rose from 22/30 to 24/30 at 60 slots. What the
+smaller unit buys is a match at the clause's own granularity — a 510-token window averages the
+governing-law sentence together with unrelated text, while a 160-token window can be mostly the
+clause, so both signals rank it higher.
+
+**Unverified / caveats.** One corpus, one gold set (n=30: one item is 3.3 points), one fusion
+(RRF k=60), one embedder. Chunk sizes 160/40 were chosen to fit the budget, not tuned — but they
+are a single point, and no other size was measured. The comparison with page chunks is at unequal
+token cost by design (that is the hypothesis), so the *significant* evidence is the parity test,
+not a win: clause@60 vs page@60 is a direction (p=1.0). Page-level only: no answer was generated at
+the new default, so answer quality and citation usefulness at 50–60 clause passages are `TODO`,
+and the free tier's 20 requests/day means a 30-item answer run still takes two days. Latency is not
+measured under concurrency.

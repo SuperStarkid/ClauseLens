@@ -28,6 +28,7 @@ from typing import Any
 from packages.core import db, settings
 from packages.core.retrieve import (
     DEFAULT_CANDIDATE_DOCS,
+    DEFAULT_CHUNK_TABLE,
     drill_candidates,
     identify_contracts,
     retrieve,
@@ -50,13 +51,14 @@ def _drill(
     candidates: list[str],
     per_contract: int,
     retriever: str,
+    table: str = DEFAULT_CHUNK_TABLE,
 ) -> list[dict[str, Any]]:
     """Round-robin slot list: the r-th best chunk of each candidate, r = 1..c outer, rank inner.
 
     `drill_candidates` returns the same per-contract lists `retrieve(doc_id=...)` would, in two
     window queries; `verify_against_retrieve` checks that equality against the per-contract path.
     """
-    drilled = drill_candidates(question, conn, candidates, per_contract, retriever)
+    drilled = drill_candidates(question, conn, candidates, per_contract, retriever, table=table)
     per_contract_hits: list[list[dict[str, Any]]] = [drilled.get(doc, []) for doc in candidates]
     slots: list[dict[str, Any]] = []
     for depth in range(per_contract):
@@ -91,6 +93,7 @@ def verify_against_retrieve(
     per_contract: int,
     retriever: str = "hybrid",
     sample: int = 2,
+    table: str = DEFAULT_CHUNK_TABLE,
 ) -> dict[str, Any]:
     """Check the two-window-query shortcut returns exactly the per-contract rows (D23).
 
@@ -105,11 +108,20 @@ def verify_against_retrieve(
     try:
         for item in items[:sample]:
             question = item["question"]
-            candidates = identify_contracts(question, conn=conn, limit=candidate_docs)
-            fast = drill_candidates(question, conn, candidates, per_contract, retriever)
+            candidates = identify_contracts(
+                question, conn=conn, limit=candidate_docs, table=table
+            )
+            fast = drill_candidates(
+                question, conn, candidates, per_contract, retriever, table=table
+            )
             for doc_id in candidates:
                 slow = retrieve(
-                    question, k=per_contract, conn=conn, retriever=retriever, doc_id=doc_id
+                    question,
+                    k=per_contract,
+                    conn=conn,
+                    retriever=retriever,
+                    doc_id=doc_id,
+                    table=table,
                 )
                 fast_rows = [(hit["chunk_id"], hit["page"]) for hit in fast.get(doc_id, [])]
                 slow_rows = [(hit["chunk_id"], hit["page"]) for hit in slow]
@@ -128,6 +140,7 @@ def evaluate(
     candidate_docs: int,
     per_contract: int,
     retriever: str = "hybrid",
+    table: str = DEFAULT_CHUNK_TABLE,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Drill every item once at c = per_contract, then slice prefixes for every smaller c."""
     rows: list[dict[str, Any]] = []
@@ -141,17 +154,21 @@ def evaluate(
         for item in items:
             started = time.perf_counter()
             question = item["question"]
-            candidates = identify_contracts(question, conn=conn, limit=candidate_docs)
+            candidates = identify_contracts(
+                question, conn=conn, limit=candidate_docs, table=table
+            )
             stage1_rank = next(
                 (rank for rank, doc in enumerate(candidates, start=1) if doc == item["doc_id"]),
                 None,
             )
             drill_started = time.perf_counter()
-            slots = _drill(question, conn, candidates, per_contract, retriever)
+            slots = _drill(question, conn, candidates, per_contract, retriever, table=table)
             drill_ms = round((time.perf_counter() - drill_started) * 1000)
             # Equal-budget baseline: one unscoped query, truncated per budget below. Same items,
             # same question -- the only difference is how the slots are allocated.
-            unscoped = retrieve(question, k=max_budget, conn=conn, retriever=retriever)
+            unscoped = retrieve(
+                question, k=max_budget, conn=conn, retriever=retriever, table=table
+            )
             row: dict[str, Any] = {
                 **{field: item[field] for field in ITEM_FIELDS},
                 "question_asked": question,
@@ -265,6 +282,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--retriever", choices=("dense", "lexical", "hybrid"), default="hybrid"
     )
+    parser.add_argument(
+        "--chunk-table",
+        default=DEFAULT_CHUNK_TABLE,
+        choices=("chunks", "chunks_clause"),
+        help="chunk corpus the drill runs on (default chunks_clause, D27; D23's numbers used chunks)",
+    )
     parser.add_argument("--tag", default=None, help="label in the run filename")
     parser.add_argument("--dry-run", action="store_true", help="print metrics, write no run file")
     args = parser.parse_args(argv)
@@ -278,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
     started = time.perf_counter()
     print("verifying drill_candidates against per-contract retrieve()...")
     equivalence = verify_against_retrieve(
-        items, args.candidate_docs, args.per_contract, args.retriever
+        items, args.candidate_docs, args.per_contract, args.retriever, table=args.chunk_table
     )
     print(
         f"  {equivalence['contracts_checked']} contracts checked, "
@@ -289,7 +312,9 @@ def main(argv: list[str] | None = None) -> int:
             "  WARNING: the window-query shortcut disagrees with the per-contract path; "
             "the numbers below are NOT the D23 metric. See equivalence_check in the run file."
         )
-    rows, plan = evaluate(items, args.candidate_docs, args.per_contract, args.retriever)
+    rows, plan = evaluate(
+        items, args.candidate_docs, args.per_contract, args.retriever, table=args.chunk_table
+    )
     seconds = time.perf_counter() - started
     metrics, comparisons = summarise(rows, args.candidate_docs, args.per_contract)
 
@@ -303,6 +328,7 @@ def main(argv: list[str] | None = None) -> int:
         "ran_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "embed_model": settings.embed_model(),
         "retriever": args.retriever,
+        "chunk_table": args.chunk_table,
         "candidate_docs": args.candidate_docs,
         "per_contract": args.per_contract,
         "slot_budgets": [args.candidate_docs * depth for depth in range(1, args.per_contract + 1)],

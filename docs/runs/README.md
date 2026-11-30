@@ -24,6 +24,9 @@ are published, and never edited afterwards.
 | `20261129T134037Z-oracle20.json` | cache replay of the oracle run: same 13 answers, adds run-level token totals (D24) |
 | `20261130T080622Z-rerank20.json` | cross-encoder rerank of the hybrid 50-candidate pool, 30 items: 3/30 at k=8 vs 6/30 baseline, 8/30 at k=20 vs 8/30 (D25, not adopted) |
 | `20261130T081536Z-depth60.json` | retrieval-depth curve 20/30/40/50/60 slots with a fixed 60-deep fusion, 30 items: 10/30 to 16/30 pages, ceiling 16/30 (D26, not adopted on the token budget) |
+| `20261130T083506Z-clause60.json` | clause-level curve **before** the `hnsw.ef_search` fix: 15 items got a 44-slot pool, so its 18/30 at k=60 is a defect measurement, not a result (D27) |
+| `20261130T084526Z-depth60-fix.json` | the D26 page-chunk protocol re-run with the HNSW cap raised: every D26 metric reproduces unchanged (D26 correction) |
+| `20261130T084706Z-clause60-fix.json` | clause-level curve with the cap fixed, 30 items: 6/30 at k=8, 16/30 at k=40, 17/30 at k=60 for 9,169 tokens — the adopted corpus (D27) |
 
 Each file carries its own configuration: embed model, generation model and prompt version, k,
 gold-set sha256, per-item ranks/citations/answers, metric definitions and the `unmeasured` list.

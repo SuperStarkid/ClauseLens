@@ -45,7 +45,9 @@ from packages.core.models.base import MissingKeyError, ModelError
 from packages.core.retrieve import DEFAULT_K, retrieve, warm
 
 MAX_QUESTION_CHARS = 2000
-MAX_K = 20  # keeps one request to a bounded amount of returned text
+# D27: the default depth is 50 clause-level chunks (~7.6k passage tokens), so the cap has to
+# admit it -- a default above the cap would make every request fail validation.
+MAX_K = 60
 
 
 class AskRequest(BaseModel):

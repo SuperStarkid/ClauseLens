@@ -26,6 +26,18 @@ from dotenv import load_dotenv
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 DIM = 384  # bge-small-en-v1.5 hidden size; also the vector(384) column
 
+# Retrievable chunk tables. The page-window corpus is the product index; `chunks_clause` is the
+# finer-grained index measured in D27. An allowlist, not an f-string of user input: table names
+# cannot be bound as parameters, so they are validated against exactly these two.
+TABLES = ("chunks", "chunks_clause")
+
+
+def _table(name: str) -> str:
+    """Validate a chunk table name so it can be interpolated safely."""
+    if name not in TABLES:
+        raise ValueError(f"unknown chunk table {name!r}; expected one of {TABLES}")
+    return name
+
 
 def dsn() -> str:
     """Connection string, or a clear failure explaining how to set it."""
@@ -56,16 +68,32 @@ def init_schema(conn: psycopg.Connection) -> None:
         ) from exc
 
 
+def ensure_ef_search(conn: psycopg.Connection, depth: int) -> None:
+    """Raise pgvector's HNSW candidate list to the depth a query actually asks for.
+
+    pgvector defaults `hnsw.ef_search` to 40 and an HNSW scan returns **at most** that many rows,
+    so `LIMIT 60` silently yielded 40. Measured 2026-11-30 (D27): a 60-candidate request returned
+    40 dense rows, which made the depth runs measure a smaller pool than their protocol claimed.
+    Setting it to at least `depth` makes the returned count match `LIMIT`; below 40 nothing
+    changes, so runs at k <= 40 are unaffected. `set_config` is used because `SET` cannot take a
+    bound parameter.
+    """
+    if depth > 40:
+        conn.execute("SELECT set_config('hnsw.ef_search', %s, false)", (str(int(depth)),))
+
+
 def vector_literal(values: Sequence[float]) -> str:
     """Render a vector as pgvector's text form. Fixed precision keeps writes deterministic."""
     return "[" + ",".join(f"{float(v):.7f}" for v in values) + "]"
 
 
-def count_chunks(conn: psycopg.Connection) -> int:
-    return conn.execute("SELECT count(*) FROM chunks").fetchone()[0]
+def count_chunks(conn: psycopg.Connection, table: str = "chunks") -> int:
+    return conn.execute(f"SELECT count(*) FROM {_table(table)}").fetchone()[0]
 
 
-def replace_chunks(conn: psycopg.Connection, rows: Iterable[dict[str, Any]]) -> int:
+def replace_chunks(
+    conn: psycopg.Connection, rows: Iterable[dict[str, Any]], table: str = "chunks"
+) -> int:
     """Truncate `chunks` and insert `rows`. Returns rows written.
 
     Truncate-then-insert rather than upsert: the embedder owns the whole table, and a
@@ -87,10 +115,11 @@ def replace_chunks(conn: psycopg.Connection, rows: Iterable[dict[str, Any]]) -> 
     ]
     if not payload:
         raise SystemExit("refusing to truncate chunks: no rows to load")
-    conn.execute("TRUNCATE chunks")
+    target = _table(table)
+    conn.execute(f"TRUNCATE {target}")
     with conn.cursor() as cur:
         cur.executemany(
-            "INSERT INTO chunks (chunk_id, doc_id, page, chunk_index, text, word_pieces,"
+            f"INSERT INTO {target} (chunk_id, doc_id, page, chunk_index, text, word_pieces,"
             " token_count, embedding) VALUES (%s,%s,%s,%s,%s,%s,%s,%s::vector)",
             payload,
         )
@@ -129,6 +158,7 @@ def search(
     query_vector: Sequence[float],
     k: int = 8,
     doc_id: DocFilter = None,
+    table: str = "chunks",
 ) -> list[dict[str, Any]]:
     """Top-k chunks by cosine distance, nearest first. `score` is cosine similarity.
 
@@ -136,6 +166,7 @@ def search(
     candidate set of documents (stage two of the two-stage retriever): this isolates
     chunk-level retrieval from contract identification.
     """
+    ensure_ef_search(conn, k)
     literal = vector_literal(query_vector)
     condition, doc_params = _doc_clause(doc_id)
     where = f"WHERE {condition}" if condition else ""
@@ -143,7 +174,7 @@ def search(
     sql = (
         "SELECT chunk_id, doc_id, page, chunk_index, text, token_count,"
         " 1 - (embedding <=> %s::vector) AS score"
-        f" FROM chunks {where} ORDER BY embedding <=> %s::vector LIMIT %s"
+        f" FROM {_table(table)} {where} ORDER BY embedding <=> %s::vector LIMIT %s"
     )
     with conn.cursor() as cur:
         cur.execute(sql, tuple(params))
@@ -152,7 +183,11 @@ def search(
 
 
 def lexical_search(
-    conn: psycopg.Connection, query: str, k: int = 8, doc_id: DocFilter = None
+    conn: psycopg.Connection,
+    query: str,
+    k: int = 8,
+    doc_id: DocFilter = None,
+    table: str = "chunks",
 ) -> list[dict[str, Any]]:
     """Top-k chunks by Postgres full-text rank (tsvector/tsquery), nearest first.
 
@@ -165,7 +200,7 @@ def lexical_search(
     sql = (
         "SELECT chunk_id, doc_id, page, chunk_index, text, token_count,"
         " ts_rank(to_tsvector('english', text), plainto_tsquery('english', %s)) AS score"
-        " FROM chunks"
+        f" FROM {_table(table)}"
         f" WHERE {where}to_tsvector('english', text) @@ plainto_tsquery('english', %s)"
         " ORDER BY score DESC LIMIT %s"
     )
@@ -180,6 +215,7 @@ def document_dense_scores(
     query_vector: Sequence[float],
     top_chunks: int = 5,
     limit: int = 50,
+    table: str = "chunks",
 ) -> list[tuple[str, float]]:
     """Contract-level dense score: mean cosine of the document's `top_chunks` best chunks.
 
@@ -187,8 +223,9 @@ def document_dense_scores(
     signal -- one boilerplate paragraph can rank high in forty contracts -- so the mean of
     the best few measures what the document is *about*, not one lucky passage.
     """
+    ensure_ef_search(conn, top_chunks * limit)
     sql = (
-        "WITH s AS (SELECT doc_id, 1 - (embedding <=> %s::vector) AS sim FROM chunks),"
+        f"WITH s AS (SELECT doc_id, 1 - (embedding <=> %s::vector) AS sim FROM {_table(table)}),"
         " r AS (SELECT doc_id, sim, row_number() OVER"
         " (PARTITION BY doc_id ORDER BY sim DESC) AS rn FROM s)"
         " SELECT doc_id, avg(sim) AS score FROM r WHERE rn <= %s"
@@ -200,7 +237,7 @@ def document_dense_scores(
 
 
 def document_lexical_scores(
-    conn: psycopg.Connection, query: str, limit: int = 50
+    conn: psycopg.Connection, query: str, limit: int = 50, table: str = "chunks"
 ) -> list[tuple[str, float]]:
     """Contract-level lexical score: ts_rank over the whole document text.
 
@@ -209,7 +246,7 @@ def document_lexical_scores(
     """
     sql = (
         "SELECT doc_id, ts_rank(to_tsvector('english', string_agg(text, ' ')),"
-        " plainto_tsquery('english', %s)) AS score FROM chunks"
+        f" plainto_tsquery('english', %s)) AS score FROM {_table(table)}"
         " WHERE to_tsvector('english', text) @@ plainto_tsquery('english', %s)"
         " GROUP BY doc_id ORDER BY score DESC LIMIT %s"
     )
@@ -219,7 +256,11 @@ def document_lexical_scores(
 
 
 def candidate_dense_ranked(
-    conn: psycopg.Connection, query_vector: Sequence[float], doc_ids: Sequence[str], per_doc: int
+    conn: psycopg.Connection,
+    query_vector: Sequence[float],
+    doc_ids: Sequence[str],
+    per_doc: int,
+    table: str = "chunks",
 ) -> list[dict[str, Any]]:
     """Each candidate document's `per_doc` best chunks by cosine, ranked *within* the document.
 
@@ -227,9 +268,10 @@ def candidate_dense_ranked(
     window query (D23). The per-document rank is `rn`, so a caller can fuse two signals per
     document exactly as `retrieve(doc_id=...)` would.
     """
+    ensure_ef_search(conn, per_doc * len(doc_ids))
     sql = (
         "WITH s AS (SELECT chunk_id, doc_id, page, chunk_index,"
-        " embedding <=> %s::vector AS dist FROM chunks WHERE doc_id = ANY(%s)),"
+        f" embedding <=> %s::vector AS dist FROM {_table(table)} WHERE doc_id = ANY(%s)),"
         " r AS (SELECT chunk_id, doc_id, page, chunk_index, 1 - dist AS score,"
         " row_number() OVER (PARTITION BY doc_id ORDER BY dist) AS rn FROM s)"
         " SELECT chunk_id, doc_id, page, chunk_index, score, rn FROM r WHERE rn <= %s"
@@ -242,7 +284,11 @@ def candidate_dense_ranked(
 
 
 def candidate_lexical_ranked(
-    conn: psycopg.Connection, query: str, doc_ids: Sequence[str], per_doc: int
+    conn: psycopg.Connection,
+    query: str,
+    doc_ids: Sequence[str],
+    per_doc: int,
+    table: str = "chunks",
 ) -> list[dict[str, Any]]:
     """Each candidate document's `per_doc` best chunks by full-text rank, in one window query.
 
@@ -252,7 +298,7 @@ def candidate_lexical_ranked(
     sql = (
         "WITH s AS (SELECT chunk_id, doc_id, page, chunk_index,"
         " ts_rank(to_tsvector('english', text), plainto_tsquery('english', %s)) AS score"
-        " FROM chunks WHERE doc_id = ANY(%s)"
+        f" FROM {_table(table)} WHERE doc_id = ANY(%s)"
         " AND to_tsvector('english', text) @@ plainto_tsquery('english', %s)),"
         " r AS (SELECT chunk_id, doc_id, page, chunk_index, score,"
         " row_number() OVER (PARTITION BY doc_id ORDER BY score DESC) AS rn FROM s)"
