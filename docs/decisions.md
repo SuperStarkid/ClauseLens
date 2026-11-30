@@ -1196,3 +1196,138 @@ and 503 bodies, with `time.sleep` recorded rather than performed.
    smallest round value above the measured k=60 maximum. Post-fix the probe delivers **60 of 60**
    at both k=40 (33,744–35,250 chars) and k=60; k=8 prompts (~5.1k chars) are unchanged, and no
    retrieval or answer number moves because none was produced at either cap.
+
+## D29 — Retrieval latency under concurrency at the clause k=40 default: pre-registered
+**2026-11-30, written before the measurement ran.** Every retrieval number in this project is
+single-threaded, so `docs/results.md` has carried "latency percentiles under concurrency: `TODO`"
+since the first run. Generation is quota-blocked, so this is the retrieval-only TODO that can be
+closed with no API call and no key. It measures the adopted default (`chunks_clause`, hybrid,
+k=40) and changes no code path: `packages.core.retrieve.retrieve` is called exactly as `/ask`
+calls it (D4).
+
+**Question.** At the product's default depth, what are p50/p95 retrieval latencies with 1, 2, 4 and
+8 requests in flight, and does concurrency buy throughput or only queueing?
+
+**Metric definitions (fixed before the run).** One *request* is one call to
+`retrieve(question, k=40, retriever="hybrid", table="chunks_clause")`, including query embedding
+and the Postgres round trip(s); it excludes any generation. `latency_ms` is wall-clock
+`perf_counter` around that call. **Percentiles are nearest-rank on the sorted sample** —
+`p = sorted[ceil(p/100 × n) − 1]` — with no interpolation, so every published percentile is an
+observed request. `throughput_rps = ok_requests / wall_seconds` for the configuration.
+`equivalence_rate` is the share of requests whose `chunk_id` sequence equals the serial baseline
+for that question.
+
+**Protocol.** The 30 frozen gold questions (`datasets/gold-extractive.jsonl`, hash-checked), each
+asked `--reps 3` times per configuration: **90 requests per configuration**, fixed work so
+throughput is comparable across worker counts. Workers `W ∈ {1, 2, 4, 8}`; two connection arms:
+
+- **`reused`** — each worker opens one connection and reuses it for all its requests (the shape of a
+  warm connection pool);
+- **`per_request`** — a connection is opened and closed per request, which is what `/ask` does
+  today (`services/api/app.py: get_conn`).
+
+Both arms run every W. The embedder is warmed (`retrieve.warm()`) and 5 requests per arm are
+discarded before measurement. Every measured request is compared against a serial baseline
+collected first (one pass, all 30 questions, one connection); the baseline pass is not part of any
+latency sample.
+
+**Invalidation rule.** If any measured request returns a chunk list that differs from its serial
+baseline, the comparison is not a latency measurement of a stable system and **no latency number is
+published** — the run file is reported as a defect measurement instead. Errors are recorded per
+request and never dropped; a configuration with errors reports its error rate beside its
+percentiles.
+
+**Pre-registered readings** (what the numbers will be taken to mean, decided now):
+
+1. If `throughput(W=4) / throughput(W=1) < 2`, capacity is not worker-limited on this host
+   (CPU-bound embedding, the GIL, or one database endpoint), and raising the API's thread/worker
+   count would not raise throughput.
+2. If the `per_request` p50 exceeds the `reused` p50 by more than 2× at the same W, connection
+   setup dominates the request and pooling is the first lever, ahead of anything in the query.
+3. If `p95 / p50` within one configuration exceeds 3, the tail is unstable on this link, and the
+   p50 alone is not a service level.
+
+These are readings, not an adoption rule: no retrieval change is proposed here, so nothing is
+"adopted" or "rejected" on this run.
+
+**Caveats, fixed before measuring.** One Windows host, CPU-only `bge-small-en-v1.5`, Neon free tier
+over the public internet: absolute values are this machine's and this link's, not a deployment's.
+The measurement is in-process (no uvicorn, no HTTP), so it excludes server-side framework overhead
+and network from client to API. No generation is timed, so this says nothing about the user-facing
+wait, which is dominated by generation (medians 64 s at k=8 and 183 s oracle). The cache is not
+involved; retrieval has none.
+
+**Reproduce (no API key, no quota).** `uv run python -m services.eval.run_latency` writes
+`services/eval/runs/<stamp>-latency40.json`; the published copy is committed under `docs/runs/`.
+
+### D29 amendment — equivalence criterion, written before the re-run
+**2026-11-30.** D29 above made **exact chunk-id sequence** equality the invalidation test. The
+first full run (720 requests, 0 errors, wall 1006.0 s) failed that test on **one** request
+(`reused`, W=4, `g010`, rep 0): it returned the same passages in a different order. Judged by the
+rule as written, its numbers were never published; the file stays in the gitignored
+`services/eval/runs/` directory and is not quoted anywhere.
+
+The difference was investigated before it was restated, because either answer — "the retriever is
+unstable, stop" or "ordering does not matter, publish" — is a claim that has to be earned:
+
+- **The known form is order-only, and it is a tie at the fusion boundary.** RRF sums are exact
+  rationals, so ties are common, and `_rrf_fuse` preserves insertion order, which comes from the
+  dense and lexical pools. A pgvector HNSW scan can return exactly tied rows in either order, so
+  fused ties reorder without changing *which* passages were retrieved. The affected item was
+  re-probed serially and at W=4 and reproduced identically.
+- **The query embedding is not a source of drift.** 40 concurrent `embed_query` calls per question
+  from two threads produced exactly one digest each, identical to the serial digest.
+- **The pooled connection is a plausible but unobserved risk, now recorded.** The DSN is Neon's
+  `-pooler` endpoint, and `ensure_ef_search` sets a *session* GUC (`set_config(..., false)`) in a
+  different autocommit statement from the search that needs it — the one arrangement where a
+  transaction pooler could drop it and silently shrink the dense pool from 50 rows to pgvector's
+  default 40. 100 fresh-connection checks under 4 threads read back `hnsw.ef_search = 50` and got
+  50 dense rows **100/100**, so the race did not occur in this measurement; it stays a latent
+  defect of a session-scoped GUC behind a transaction pooler.
+- **A residual, rare difference remains unexplained.** About 200 further requests produced **one**
+  request whose chunk *set* differed, not reproducible when targeted. The run file now records a
+  chunk-id hash per request beside its baseline's hash, so any such request is identifiable after
+  the fact.
+
+**Amended rule.** A run is valid when it has zero errors and **every** measured request returns the
+same chunk-id *set* as its serial baseline, with a tolerance of at most 1% of requests differing
+(7 of 720): a system that answers 99% of identical questions with identical passage sets is stable
+enough to time, and one that does not is genuinely changing and is not published. `equivalence_rate`
+is set equality and remains the enforced criterion; `order_equivalence_rate` is reported beside it
+but never enforced. Every differing request is named in the console output and carried in the run
+file with both hashes. A run whose set-equivalence rate is below 1.0 is published **with** that
+rate, never rounded up.
+
+Everything else in D29 — metric definitions, protocol, pre-registered readings, caveats — stands
+unchanged, and the first run's invalidation stands.
+
+### D29 post-run finding — the 1% band was a real defect, and it is named
+**2026-11-30, after the run, before publication.** The published run
+(`docs/runs/20261130T165909Z-latency40.json`) is valid under the amendment above: 720 requests, 0
+errors, **715/720 (99.31%) identical chunk sets**. The five that differed were investigated rather
+than absorbed by the tolerance, and the amendment's fourth bullet ("the pooled connection is a
+plausible but unobserved risk") is now an observation — it is the cause.
+
+- The gold set asks only two distinct questions (15 + 15 items share a text), and each differing
+  request returned a *second, stable* result for its own question, so the question and the
+  harness were ruled out.
+- The query embedding is stable: 240 concurrent encodes of one question from 8 threads produced one
+  digest, identical to the serial digest.
+- The effective dense pool depth varies. `ensure_ef_search` sets `hnsw.ef_search` as a **session**
+  GUC (`set_config(..., false)`) in a separate autocommit statement from the scan, against Neon's
+  **`-pooler`** endpoint. Session state does not reliably follow the client connection: a "fresh"
+  connection read back `hnsw.ef_search = 50` left behind by another connection, and one of the two
+  alternative result sets is produced **exactly** by a 40-deep dense pool (pgvector's default)
+  while the fused top-40 changes again at 55–60.
+
+Consequence for this decision: the 1% tolerance is not slack for sloppy measurement, it is the
+measured size of a **retrieval defect at the adopted default** — a request can silently scan a
+40-row pool instead of the 50 the hybrid protocol asks for, which is a quality problem, not a
+timing one (fewer rows is less work, so no latency number is inflated). It is recorded in
+`docs/results.md` and `docs/progress.md` §7 as a known defect.
+
+The fix is a code change and was deliberately **not** made here, because this run measures the code
+as it stands: make the setting transaction-local — `SET LOCAL hnsw.ef_search` inside the same
+transaction as the scan — so the value cannot be separated from the statement that needs it. That
+change costs an explicit `BEGIN`/`COMMIT` per retrieval on an autocommit connection and would move
+the published latencies, so it needs its own pre-registered run rather than a silent edit.

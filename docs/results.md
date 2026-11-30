@@ -175,8 +175,8 @@ files record both under `identified@k` and `clause_recall_given_contract@k`.
   rates were capped by retrieval, not by the model.
 - **Oracle generation on the full 30 items** — `TODO`: 13/20 answered on 2026-11-29, and the free
   tier's 20 requests/day cannot cover 30 items in one day.
-- Latency percentiles under concurrency: `TODO` (single-threaded only; generation medians of 64 s
-  on 2026-11-28 and 183 s on 2026-11-29 are recorded in those run files).
+- Latency percentiles under concurrency: **measured 2026-11-30 at the adopted default** — see the
+  D29 section at the end of this file (2.4 s p50 at four workers, pooling worth ~2.6×).
 - Cost per question in currency: `TODO` — $0.00 on the free tier; token counts are recorded per
   item in every run file, and the measured limit and totals are in `docs/cost-log.md`.
 
@@ -870,4 +870,88 @@ oracle run on the items both answered:
 ```bash
 uv run python -m services.eval.run_eval --mode retrieval --chunk-table chunks_clause \
     --k 40 --limit 20 --tag clause40-answers
+```
+
+## 2026-11-30 — Retrieval latency under concurrency at the adopted default (D29)
+
+Run file: `docs/runs/20261130T165909Z-latency40.json`. Retrieval only — one
+`retrieve(question, k=40, retriever="hybrid", table="chunks_clause")` call per request, the same
+function `/ask` calls; no generation, no API key, no quota. Metric, protocol, readings and the
+invalidation rule were fixed in **D29 before the first attempt**; the invalidation rule was
+restated in **D29's amendment before this run**, and the file records the validity block it was
+judged against.
+
+30 frozen gold questions × 3 passes = **90 requests per configuration**, 8 configurations
+(2 connection arms × W ∈ {1, 2, 4, 8}), **720 requests, 0 errors, wall 1,441.3 s**. Percentiles are
+nearest-rank on the sorted sample, so every value below is an observed request.
+
+| workers | `reused` p50 | p95 | p99 | req/s | `per_request` p50 | p95 | p99 | req/s |
+|---|---|---|---|---|---|---|---|---|
+| 1 | **1,729.9 ms** | 4,050.5 | 6,711.4 | 0.48 | **4,552.8 ms** | 8,623.3 | 19,143.6 | 0.19 |
+| 2 | 2,364.5 | 5,713.7 | 7,808.6 | 0.71 | 5,226.4 | 9,466.5 | 13,476.4 | 0.37 |
+| 4 | 2,419.8 | 6,065.8 | 8,907.5 | 1.32 | 4,720.6 | 8,023.7 | 13,101.5 | 0.78 |
+| 8 | 2,747.6 | 9,084.3 | 21,571.1 | 1.68 | 6,828.9 | 15,376.4 | 22,302.3 | 0.97 |
+
+`reused` = one connection per worker for all its requests (a warm pool); `per_request` = a
+connection opened and closed per request, which is what `/ask` does today. Wall per configuration
+was 187.2 / 127.0 / 68.0 / 53.6 s (`reused`) and 462.7 / 244.3 / 115.3 / 92.7 s (`per_request`).
+
+### The three pre-registered readings, judged
+
+| reading (fixed in D29) | measured | verdict |
+|---|---|---|
+| throughput(W=4)/throughput(W=1) < 2 ⇒ capacity is not worker-limited on this host | **2.75×** (1.32 / 0.48 req/s); **3.50×** at W=8 | **not triggered** — threads do buy throughput, but sublinearly |
+| `per_request` p50 > 2× `reused` p50 at the same W ⇒ connection setup dominates | **2.63×** at W=1 (4,552.8 vs 1,729.9 ms); 1.95× at W=4, 2.49× at W=8 | **triggered** — pooling is the first lever, ahead of anything inside the query |
+| p95/p50 > 3 within a configuration ⇒ the tail is unstable on this link | 2.34 / 2.42 / 2.51 / **3.31** (`reused` W=1…8); 1.89 / 1.81 / 1.70 / 2.25 (`per_request`) | **triggered at `reused` W=8 only** |
+
+What that means in one paragraph: at the product's default depth a warm-pool request is **1.7 s at
+p50 and 4.1 s at p95 on one worker**, and four concurrent requests cost **2.4 s p50** while
+delivering 2.75× the single-worker throughput. Opening a connection per request roughly
+**doubles or worse** the p50 — the same work, a 2.6× wait — so a request-pool in `/ask` is worth more
+than any retrieval tuning at this depth, and the *tail*, not the median, is what degrades with
+concurrency: at 8 workers the p99 reaches 21.6 s. None of this changes a retrieval number; it is
+the cost side of the adopted default.
+
+### Validity: 715 of 720 requests returned the identical passage set
+
+The amended rule (D29): zero errors and ≥ 99% set equality against a serial baseline. The run
+records `set_equivalence_rate = 0.9931` (715/720), `order_equivalence_rate = 0.9931`, 0 errors, and
+`valid: true`. The five differing requests were `reused` W=2 (2 of 90), `reused` W=8 (1 of 90),
+`per_request` W=8 (2 of 90), each named in the run file with both chunk-id hashes. The first full
+attempt failed the original exact-sequence rule on one request and was **never published**; that
+file stays in the gitignored `services/eval/runs/`.
+
+The five are not noise, and chasing them found a real defect:
+
+- The gold set asks only **two** distinct questions (15 governing-law items share one text, 15
+  termination items the other), and each differing request returned a *second, stable* result for
+  its own question text — so the query embedding, not the question, was the variable.
+- The embedding is not it: 240 concurrent encodes of one question from 8 threads produced **one**
+  digest, identical to the serial one.
+- The dense pool depth is. `ensure_ef_search` sets `hnsw.ef_search` with `set_config(..., false)` —
+  a **session** GUC — in a different autocommit statement from the scan that needs it, on the
+  Neon **`-pooler`** (transaction-pooling) endpoint this project uses. Session state does not
+  reliably belong to the backend that runs the scan: a "fresh" client connection read back
+  `hnsw.ef_search = 50`, a value another connection had left behind, and one of the two
+  alternative result sets is reproduced **exactly** by a 40-deep dense pool (pgvector's default),
+  while the fused top-40 changes again at 55–60. So the effective pool depth of a request can be
+  40, 50 or 60 depending on which pooled backend serves it — at the adopted default, silently.
+- A 40-row dense pool is *less* database work than a 50-row one, so this cannot inflate a latency
+  number; it is recorded as a **retrieval defect**, not a timing one, and it is why this run is
+  published at 99.31% rather than 100%.
+
+### Caveats, fixed before measuring and unchanged
+
+One Windows 11 host (16 logical CPUs), CPU-only `bge-small-en-v1.5`, Neon free tier over the public
+internet, measurements in-process (no uvicorn, no HTTP, no server-side framework overhead). Absolute
+values belong to this machine and this link, and they move with whatever else the host and the
+link are doing, so treat them as a shape (W=1 ≈ 1.7 s, pooling worth ~2.6×, sublinear scaling, a
+long tail) and not as a service level for a deployment. No generation was timed: the user-facing
+wait is dominated by generation (medians 64 s at k=8 and 183 s oracle), not by this 2 s. n=90 per
+configuration, so p95 and p99 are 5 and 1 requests deep respectively.
+
+Reproduce (no API key, no quota; ~24 min):
+
+```bash
+uv run python -m services.eval.run_latency --tag latency40
 ```

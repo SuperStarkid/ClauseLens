@@ -4,7 +4,7 @@
 PY := uv run python
 RUN ?= docs/runs/20261128T192629Z-full.json
 
-.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade eval-drill eval-rerank compare-arms eval-depth eval-clause
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade eval-drill eval-rerank compare-arms eval-depth eval-clause latency
 
 setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
 	uv sync
@@ -73,6 +73,9 @@ eval-clause:      ## same curve on the clause-level index, no quota (D27)
 
 eval-rerank:      ## cross-encoder rerank of the hybrid pool, no quota (D25); one run covers k=8 and k=20
 	$(PY) -m services.eval.run_eval --rerank --k 20 --no-generate --tag rerank20
+
+latency:          ## retrieval p50/p95 at clause k=40 under 1/2/4/8 workers, no quota (D29)
+	$(PY) -m services.eval.run_latency
 
 compare-arms:     ## reranked run vs its own baseline arm: make compare-arms A=docs/runs/x.json K=8
 	$(PY) -m services.eval.compare_runs --arm-baseline $(A) --k $(or $(K),8)

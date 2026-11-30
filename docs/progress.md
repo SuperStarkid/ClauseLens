@@ -16,11 +16,12 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | Step 2a — extraction and chunking | **DONE** | page-window corpus 1,659 chunks; clause corpus 4,657 chunks (D9, D27) |
 | Step 2b — schema, offline embeddings, dense retrieval | **DONE** | pgvector 0.8.7, `embedding vector(384)`, HNSW cosine |
 | Step 3 — `POST /ask` with grounded generation | **DONE** | `services/api/app.py`, `packages/core/generate.py` (D15) |
-| Step 4 — eval harness over a frozen 30-item gold set | **DONE** | `services/eval/`, 22 committed run files |
+| Step 4 — eval harness over a frozen 30-item gold set | **DONE** | `services/eval/`, 23 committed run files |
 | Web UI — answer, cited pages, retrieved passages, error card | **DONE** | `apps/web`, proxy only (D4) |
 | Default retriever = clause index at k=40 | **DONE** | `DEFAULT_CHUNK_TABLE="chunks_clause"`, `DEFAULT_K=40` (D27) |
 | Prompt budget covers the API ceiling (`MAX_K=60`) | **DONE** | `MAX_CONTEXT_CHARS=56,000`, offline probe 60/60 delivered |
 | Eval one-shot mode fails fast | **DONE** | `no_attempt_left` guard in `packages/core/models/gemini.py` |
+| Latency harness: 2 connection arms × W workers, nearest-rank percentiles, per-request chunk hashes | **DONE** | `services/eval/run_latency.py`, `make latency` (D29) |
 
 ## 2. Product contract fields (`POST /ask`)
 
@@ -49,7 +50,7 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | `drill_page_recall@N×c`, `drill_page_rank`, `drill_contract_recall` | **MEASURED** | 7/10/15 of 30 at 20/40/60 slots (D23) |
 | `unscoped_page_recall@B` | **MEASURED** | 10/16 of 30 at 20/60 slots |
 | median context tokens | **MEASURED** | 3,657 page k=8; 6,164 clause k=40; 9,169 clause k=60 |
-| retrieval latency under concurrency | **TODO** | every run is single-threaded |
+| retrieval latency under concurrency | **MEASURED** | clause k=40, 30 items × 3 passes × 2 connection arms × W 1/2/4/8: 1,729.9 ms p50 at W=1 `reused`, 2,419.8 ms at W=4 (4,050.5 / 6,065.8 p95), 2.75× throughput at W=4; `per_request` p50 2.63× at W=1 (2026-11-30, D29) |
 | other chunk windows than 160/40 | **TODO** | one window measured; any other is a new pre-registration |
 
 ## 4. Answer metric fields
@@ -91,7 +92,7 @@ Sizes are planning estimates, not measurements.
 | 3 | 30-item retrieval-mode answer run (the whole gold set) | **M** — 30 requests | billing **or** 2 more free-tier days | quota |
 | 4 | 30-item oracle run (23 items still unmeasured) | **M** — 30 requests | billing **or** 2 days | quota |
 | 5 | Write D28's outcome and the first answer number at the adopted default into `docs/results.md` | **S** | #1, #2 | #1 |
-| 6 | Latency under concurrency (p50/p95, N workers) | **M** — new runner arg + a run | no quota for retrieval; generation burns requests | #3 for generation |
+| 6 | Generation latency under concurrency (retrieval latency is measured: D29) | **M** — a run | generation burns requests | quota |
 | 7 | Cost per question in currency | **S** — one paid call, record the price source | billing enabled | billing decision |
 | 8 | Citation verification: does the cited page support the answer? | **L** — new check, labels, metric, pre-registration | — | nothing; it is the largest single gap |
 | 9 | Broaden the gold set: 2 of CUAD's 41 clause types are covered | **L** — selection + annotation + a new freeze (invalidates comparability) | — | design choice |
@@ -99,10 +100,10 @@ Sizes are planning estimates, not measurements.
 | 11 | Other chunk windows (e.g. 100/20, 220/40) | **M** — ingest + embed + a pre-registered sweep | — | discretionary |
 | 12 | UI-level verification (the page renders and cites what the API returns) | **S** — manual pass, no numbers | running API | discretionary |
 
-**Counts.** Of the 21 metric rows in §3–§4, **16 carry a published number**, 4 are `TODO`
-(retrieval latency under concurrency, other chunk windows, generation latency at the clause
-default, currency cost) and 1 — citation faithfulness — has no implementation. Two runs are the
-near-term critical path (#1, #2), and both are `S`. The remaining honest work is three things, in order of value: **one answer number at
+**Counts.** Of the 21 metric rows in §3–§4, **17 carry a published number**, 3 are `TODO`
+(other chunk windows, generation latency at the clause default, currency cost) and 1 — citation
+faithfulness — has no implementation. Two runs are the near-term critical path (#1, #2), and both
+are `S`. The remaining honest work is three things, in order of value: **one answer number at
 the adopted default**, **citation verification**, and **coverage beyond two clause types** —
 everything else is either a rejected hypothesis or polish.
 
@@ -116,3 +117,9 @@ everything else is either a rejected hypothesis or polish.
   provider, not about the model; they must never be quoted as answer quality.
 - Generation latency has been measured at two context sizes (k=8, oracle page) and never at the
   adopted 6.2k-token context.
+- **`hnsw.ef_search` does not reliably follow the request.** `ensure_ef_search` sets a session GUC
+  in a separate autocommit statement from the scan, against Neon's `-pooler` endpoint, so a
+  retrieval can silently scan a 40-row dense pool instead of the 50 the hybrid protocol asks for:
+  5 of 720 identical requests in the D29 run returned a stable second result set, one of which is
+  reproduced exactly by the 40-deep pool. Found 2026-11-30; not fixed (the fix is transaction-local
+  `SET LOCAL`, which changes the measured path and needs its own run). Quality, not timing.
