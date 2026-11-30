@@ -4,7 +4,8 @@ Cited question answering over commercial contracts, with a published evaluation 
 **Week 1 status: deliberately naive end-to-end baseline.** No verification, no reranking,
 no hybrid retrieval, no dashboard. Citations are returned but **unverified**.
 
-Progress: Step 1 (corpus), Step 2a (extraction + chunking) and Step 2b (schema, offline
+Progress (field-by-field status and what remains: `docs/progress.md`): Step 1 (corpus),
+Step 2a (extraction + chunking) and Step 2b (schema, offline
 embeddings, dense retrieval) are done. 1659 chunks x 384d vectors are on disk in
 `data/embeddings/` (178 s on CPU) and **as of 2026-11-28 the same 1659 chunks are loaded into
 Neon Postgres**: pgvector 0.8.7, `embedding vector(384)`, HNSW `vector_cosine_ops` index.

@@ -1,0 +1,118 @@
+# Progress audit — 2026-11-30
+
+Field-by-field status of the project, so "how much is left" is answerable without reading
+`docs/results.md` end to end. Every value below is copied from a committed run file; nothing here
+is a new measurement. `docs/results.md` remains the source of truth for what a number *means*.
+
+Legend: **DONE** (built and works) · **MEASURED** (has a committed run) · **PARTIAL** (measured on
+a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on quota/access) ·
+**NOT BUILT** (no code exists) · **REJECTED** (measured, failed its pre-registered rule).
+
+## 1. Build milestones
+
+| field | status | evidence |
+|---|---|---|
+| Step 1 — corpus: 50 CUAD PDFs + hash manifest | **DONE** | `data/raw/`, manifest hash in every run |
+| Step 2a — extraction and chunking | **DONE** | page-window corpus 1,659 chunks; clause corpus 4,657 chunks (D9, D27) |
+| Step 2b — schema, offline embeddings, dense retrieval | **DONE** | pgvector 0.8.7, `embedding vector(384)`, HNSW cosine |
+| Step 3 — `POST /ask` with grounded generation | **DONE** | `services/api/app.py`, `packages/core/generate.py` (D15) |
+| Step 4 — eval harness over a frozen 30-item gold set | **DONE** | `services/eval/`, 22 committed run files |
+| Web UI — answer, cited pages, retrieved passages, error card | **DONE** | `apps/web`, proxy only (D4) |
+| Default retriever = clause index at k=40 | **DONE** | `DEFAULT_CHUNK_TABLE="chunks_clause"`, `DEFAULT_K=40` (D27) |
+| Prompt budget covers the API ceiling (`MAX_K=60`) | **DONE** | `MAX_CONTEXT_CHARS=56,000`, offline probe 60/60 delivered |
+| Eval one-shot mode fails fast | **DONE** | `no_attempt_left` guard in `packages/core/models/gemini.py` |
+
+## 2. Product contract fields (`POST /ask`)
+
+| field | status | note |
+|---|---|---|
+| `question`, `k` | **DONE** | `k` validated `1..60` |
+| `retrieval_ms` | **MEASURED** | single-threaded only; median 275 ms dense (2026-11-28), 92.0 s / 30 items clause run |
+| `generation_ms` | **MEASURED** | k=8 median 64.4 s, oracle median 183.3 s; **not measured at k=40** |
+| `answer` | **DONE** | grounded, passages-only |
+| `answer_model`, `prompt_version` | **DONE** | `gemini-3.8-flash`, prompt `v1` |
+| `cited_ranks` | **DONE** | validated against the passages actually sent; model-invented ids discarded |
+| `grounded` | **PARTIAL** | means "cited ≥1 *valid* passage", **not** "the cited page supports the claim" — see §5 |
+| `answer_error` | **DONE** | missing key / provider failure / unusable JSON, never a 500 |
+| `citations[]` (rank, chunk_id, doc_id, page, chunk_index, score, token_count, text) | **DONE** | built from our retrieval rows, never from model text |
+
+## 3. Retrieval metric fields
+
+| field | status | published value (run) |
+|---|---|---|
+| `recall@k` (exact page) | **MEASURED** | 2/30 dense k=8; 6/30 hybrid k=8; **16/30 clause k=40**, 17/30 k=60 |
+| `doc_recall@k` (contract hit) | **MEASURED** | 4/30 dense k=8; 8/30 hybrid k=8; 22/30 clause k=40 |
+| `identified@k`, `clause_recall_given_contract@k` | **MEASURED** | split identity holds in every run |
+| `MRR@k` | **MEASURED** | 0.0222 dense k=8; 0.0656 hybrid k=8; 0.1167 clause k=60 |
+| `page_or_adjacent@k` | **MEASURED** | 0.1333 dense, 0.2333 hybrid at k=8 |
+| `stage1_doc_recall` | **MEASURED** | 16/30 at N=20 (D21) |
+| `drill_page_recall@N×c`, `drill_page_rank`, `drill_contract_recall` | **MEASURED** | 7/10/15 of 30 at 20/40/60 slots (D23) |
+| `unscoped_page_recall@B` | **MEASURED** | 10/16 of 30 at 20/60 slots |
+| median context tokens | **MEASURED** | 3,657 page k=8; 6,164 clause k=40; 9,169 clause k=60 |
+| retrieval latency under concurrency | **TODO** | every run is single-threaded |
+| other chunk windows than 160/40 | **TODO** | one window measured; any other is a new pre-registration |
+
+## 4. Answer metric fields
+
+| field | status | published value |
+|---|---|---|
+| `answer_coverage` | **MEASURED** | 12/30 (k=8 retrieval, 2026-11-28); 13/20 (oracle, 2026-11-29); **0/20 clause k=40 — quota, not model** |
+| `answer_span_f1` | **MEASURED** | 0.1834 (12 answered, k=8); **0.7049 (13 answered, oracle)**; **TODO at k=40** |
+| `answer_span_hit@0.5` | **MEASURED** | 0/30 k=8; 10/20 oracle; **TODO at k=40** |
+| `answer_citation_correct` | **MEASURED** | 0/30 k=8; 13/20 oracle (given the page); **TODO at k=40** |
+| `grounded` | **MEASURED** | 12/12 k=8; 13/13 oracle; **TODO at k=40** |
+| `answer_containment` (legacy) | **MEASURED** | 2/20 oracle — kept only for continuity with 2026-11-28 |
+| input/output tokens per answer | **MEASURED** | ≈1,078 in / 83 out oracle; ≈3,524 in / 150 out k=8 (retry-inflated); **TODO at k=40** |
+| generation latency at the clause default | **TODO** | ~6.2k passage tokens, never generated |
+| cost per question in currency | **TODO** | free tier, $0.00; no paid price ever observed |
+| citation faithfulness (does the cited page support the claim?) | **NOT BUILT** | no verifier, no gold labels, no metric |
+
+## 5. Hypotheses ledger — what was tried and what it bought
+
+| lever | decision | measured effect | status |
+|---|---|---|---|
+| hybrid dense + full-text (RRF) | **D19 adopted** | page recall@8 2/30 → 6/30, contract 4 → 8 | **DONE** |
+| contract-identification stage (N=20) | D21 not adopted | stage-one 16/30, page recall unchanged 6/30 | **REJECTED** |
+| per-contract drill-down | D23 not adopted | −1 to −3 items vs equal-budget unscoped | **REJECTED** |
+| cross-encoder reranker | D25 not adopted | 3/30 at k=8 vs 6/30; 18.5 s/query | **REJECTED** |
+| deeper context (page chunks, up to 60) | D26 not adopted | 16/30 at k=60, 7× the k=8 tokens | **REJECTED on price** |
+| clause-level chunks (160/40) | **D27 adopted** | 16/30 at k=40 for 6,164 tokens; k=8 parity at 1,273 | **DONE** |
+| generation at clause k=40 | D28 pre-registered | **no answer yet** — two attempts, 0/20 | **BLOCKED** |
+| prompt v2 / query rewrite / multi-clause gold | — | never defined | **NOT BUILT** |
+
+## 6. What is left, in dependency order
+
+Sizes are planning estimates, not measurements.
+
+| # | item | size | needs | blocked by |
+|---|---|---|---|---|
+| 1 | D28 run: clause k=40, first 20 items, publish coverage + F1 + citations + latency | **S** — 1 command, 20 requests, then 5 doc edits | free-tier reset | **quota: 2026-12-01 ≈08:00 UTC** |
+| 2 | Pair the k=40 answers against `20261129T134037Z-oracle20.json` | **S** — 1 command | #1 | #1 |
+| 3 | 30-item retrieval-mode answer run (the whole gold set) | **M** — 30 requests | billing **or** 2 more free-tier days | quota |
+| 4 | 30-item oracle run (23 items still unmeasured) | **M** — 30 requests | billing **or** 2 days | quota |
+| 5 | Write D28's outcome and the first answer number at the adopted default into `docs/results.md` | **S** | #1, #2 | #1 |
+| 6 | Latency under concurrency (p50/p95, N workers) | **M** — new runner arg + a run | no quota for retrieval; generation burns requests | #3 for generation |
+| 7 | Cost per question in currency | **S** — one paid call, record the price source | billing enabled | billing decision |
+| 8 | Citation verification: does the cited page support the answer? | **L** — new check, labels, metric, pre-registration | — | nothing; it is the largest single gap |
+| 9 | Broaden the gold set: 2 of CUAD's 41 clause types are covered | **L** — selection + annotation + a new freeze (invalidates comparability) | — | design choice |
+| 10 | Prompt v2 (only if #1 shows the answer step is the cap) | **M** — pre-register, then measure against prompt v1 | #1's number | #1 |
+| 11 | Other chunk windows (e.g. 100/20, 220/40) | **M** — ingest + embed + a pre-registered sweep | — | discretionary |
+| 12 | UI-level verification (the page renders and cites what the API returns) | **S** — manual pass, no numbers | running API | discretionary |
+
+**Counts.** Of the 21 metric rows in §3–§4, **16 carry a published number**, 4 are `TODO`
+(retrieval latency under concurrency, other chunk windows, generation latency at the clause
+default, currency cost) and 1 — citation faithfulness — has no implementation. Two runs are the
+near-term critical path (#1, #2), and both are `S`. The remaining honest work is three things, in order of value: **one answer number at
+the adopted default**, **citation verification**, and **coverage beyond two clause types** —
+everything else is either a rejected hypothesis or polish.
+
+## 7. Known defects carried forward
+
+- `grounded` is weaker than its name: it validates citation *ranks*, never whether the cited page
+  answers the question. No verifier exists.
+- The gold set is 30 items over 2 of 41 CUAD clause types, so every published "page recall" is a
+  statement about governing law and termination for convenience only.
+- `answer_coverage` at k=40 is 0/20 in two committed attempts. Those files are evidence about the
+  provider, not about the model; they must never be quoted as answer quality.
+- Generation latency has been measured at two context sizes (k=8, oracle page) and never at the
+  adopted 6.2k-token context.
