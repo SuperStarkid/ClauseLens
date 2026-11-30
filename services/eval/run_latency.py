@@ -14,12 +14,12 @@ Pre-registered in D29 before the first run:
 - invalidation, **as amended before the second run (D29 amendment)**: a run is published only
   with zero errors and at most 1% of requests returning a different chunk-id *set* than the
   serial baseline. "Differs" means the set, because a reordered RRF tie is the same retrieval;
-  tie order is recorded separately (`identical_to_serial_order`) and reported, never enforced.
-  The first run, judged by the original exact-sequence rule, was invalid and never published.
+  tie order is recorded separately and reported, never enforced. The first run, judged by the
+  original exact-sequence rule, was invalid and never published.
 
-The run file keeps one row per request (arm, workers, rep, item, latency, ok, set and order
-equivalence, the chunk-id hashes of the result and of its baseline) so a percentile can be
-re-derived without re-running anything.
+The run file keeps one row per request — arm, workers, rep, item, latency, ok/error, set and
+order equivalence, and the hash of its chunk ids beside the hash of its baseline's — so a
+percentile and any differing request can be re-derived without re-running anything.
 
 Usage:
     uv run python -m services.eval.run_latency
@@ -49,16 +49,81 @@ from services.eval.run_eval import MANIFEST_PATH, REPO, RUNS_DIR, load_gold
 ARMS = ("reused", "per_request")
 DEFAULT_WORKERS = "1,2,4,8"
 WARMUP_REQUESTS = 5
-SET_EQUIVALENCE_TOLERANCE = 0.99  # D29 amendment: at most 1% of requests may differ in set
+
+# D29 amendment, stated as the decision states it: at most 1% of requests may differ in chunk set.
+# The run file publishes the equivalent rate floor (0.99) beside the measured rate.
+MAX_DIFFERING_SHARE = 0.01
 
 
-def _percentile(values: list[float], p: float) -> float | None:
-    """Nearest-rank percentile on the sorted sample; no interpolation (D29)."""
-    if not values:
-        return None
-    ordered = sorted(values)
-    index = max(0, math.ceil(p / 100 * len(ordered)) - 1)
-    return round(ordered[index], 1)
+# --- the rule, and the evidence it is read from -------------------------------------------------
+
+
+def _equivalence(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Counts and rates for one set of requests: a configuration, or the whole run.
+
+    The single implementation of this arithmetic, so a configuration's rate and the run's verdict
+    cannot disagree, and `differing` carries the rows themselves so they can be named rather than
+    merely counted.
+    """
+    ok = [row for row in rows if row["ok"]]
+    differing = [row for row in ok if not row["identical_to_serial_set"]]
+    order_matches = sum(1 for row in ok if row["identical_to_serial_order"])
+    return {
+        "requests": len(rows),
+        "ok": len(ok),
+        "errors": len(rows) - len(ok),
+        "differing_set": len(differing),
+        "differing": differing,
+        "set_equivalence_rate": round((len(ok) - len(differing)) / len(ok), 4) if ok else None,
+        "order_equivalence_rate": round(order_matches / len(ok), 4) if ok else None,
+    }
+
+
+def _is_valid(counts: dict[str, Any]) -> bool:
+    """D29's amended rule: zero errors, and at most 1% of requests with a different chunk set.
+
+    The comparison uses the unrounded fraction, so a small sample cannot round its way into
+    validity; the rate above is rounded for publication only.
+    """
+    if counts["errors"] or not counts["ok"]:
+        return False
+    return (counts["ok"] - counts["differing_set"]) / counts["ok"] >= 1 - MAX_DIFFERING_SHARE
+
+
+# --- measurement -------------------------------------------------------------------------------
+
+
+def _sha(chunk_ids: list[str]) -> str:
+    """One hash for both sides of the comparison: a row's ids and its baseline's ids."""
+    return hashlib.sha256(",".join(chunk_ids).encode("utf-8")).hexdigest()
+
+
+def _percentiles(latencies: list[float]) -> dict[str, float | None]:
+    """Nearest-rank p50/p95/p99 and the maximum (D29): no interpolation, so each percentile is an
+    observed request."""
+    if not latencies:  # every request failed: no sample, no percentile
+        keys = ("latency_ms_p50", "latency_ms_p95", "latency_ms_p99", "latency_ms_max")
+        return dict.fromkeys(keys)
+    ordered = sorted(latencies)
+
+    def at(percent: int) -> float:
+        return round(ordered[max(0, math.ceil(percent / 100 * len(ordered)) - 1)], 1)
+
+    return {
+        "latency_ms_p50": at(50),
+        "latency_ms_p95": at(95),
+        "latency_ms_p99": at(99),
+        "latency_ms_max": round(ordered[-1], 1),
+    }
+
+
+def _close(conn: psycopg.Connection | None) -> None:
+    """Close without letting a broken pooled connection end the run."""
+    if conn is not None:
+        try:
+            conn.close()
+        except psycopg.Error:
+            pass
 
 
 def _serial_baseline(
@@ -72,24 +137,23 @@ def _serial_baseline(
             hits = retrieve(item["question"], k=k, conn=conn, retriever="hybrid", table=table)
             baseline[item["item_id"]] = [hit["chunk_id"] for hit in hits]
     finally:
-        conn.close()
+        _close(conn)
     return baseline
 
 
 def _warm_up(arm: str, items: list[dict[str, Any]], k: int, table: str) -> None:
-    """Send a few requests so the measurement does not include first-touch costs."""
-    conn = db.connect() if arm == "reused" else None
+    """Spend a few requests so first-touch costs are not measured as latency."""
+    pooled = db.connect() if arm == "reused" else None
     try:
         for item in items[:WARMUP_REQUESTS]:
-            own = conn or db.connect()
+            own = pooled if pooled is not None else db.connect()
             try:
                 retrieve(item["question"], k=k, conn=own, retriever="hybrid", table=table)
             finally:
-                if own is not conn:
-                    own.close()
+                if own is not pooled:
+                    _close(own)
     finally:
-        if conn is not None:
-            conn.close()
+        _close(pooled)
 
 
 def _run_config(
@@ -99,10 +163,10 @@ def _run_config(
     k: int,
     table: str,
     baseline: dict[str, list[str]],
-    baseline_hashes: dict[str, str],
     reps: int,
 ) -> tuple[list[dict[str, Any]], float]:
     """Issue `reps × len(items)` requests from `workers` threads; return rows and wall seconds."""
+    fresh = arm == "per_request"  # one connection per request, as /ask does today
     tasks: queue.Queue[tuple[int, dict[str, Any]]] = queue.Queue()
     for rep in range(reps):
         for item in items:
@@ -111,49 +175,37 @@ def _run_config(
     lock = threading.Lock()
 
     def worker() -> None:
-        conn = db.connect() if arm == "reused" else None
+        pooled = None if fresh else db.connect()
         try:
             while True:
                 try:
                     rep, item = tasks.get_nowait()
                 except queue.Empty:
                     return
-                own = conn
-                identical_seq: bool | None = None
-                identical_set: bool | None = None
-                chunk_hash: str | None = None
+                baseline_ids = baseline[item["item_id"]]
+                own: psycopg.Connection | None = None
+                ids: list[str] = []
                 error: str | None = None
                 started = time.perf_counter()
                 try:
-                    if arm == "per_request":
+                    if fresh:
                         own = db.connect()
-                    assert own is not None
+                        conn_used = own
+                    else:
+                        if pooled is None:
+                            pooled = db.connect()
+                        conn_used = pooled
                     hits = retrieve(
-                        item["question"], k=k, conn=own, retriever="hybrid", table=table
+                        item["question"], k=k, conn=conn_used, retriever="hybrid", table=table
                     )
                     ids = [hit["chunk_id"] for hit in hits]
-                    baseline_ids = baseline[item["item_id"]]
-                    identical_seq = ids == baseline_ids
-                    identical_set = set(ids) == set(baseline_ids)
-                    chunk_hash = hashlib.sha256(
-                        ",".join(ids).encode("utf-8")
-                    ).hexdigest()
                 except Exception as exc:  # noqa: BLE001 - a failed request is data, not a crash
                     error = f"{type(exc).__name__}: {exc}"
-                    if arm == "reused" and conn is not None:
-                        # A dropped pooled connection would otherwise fail every later request
-                        # on this worker; reopen once and keep the run alive.
-                        try:
-                            conn.close()
-                        except psycopg.Error:
-                            pass
-                        try:
-                            conn = db.connect()
-                        except psycopg.Error:
-                            conn = None
-                elapsed = (time.perf_counter() - started) * 1000
-                if arm == "per_request" and own is not None:
-                    own.close()
+                    if not fresh:
+                        _close(pooled)
+                        pooled = None  # reopen at the start of this worker's next request
+                latency_ms = (time.perf_counter() - started) * 1000
+                _close(own)
                 with lock:
                     rows.append(
                         {
@@ -161,21 +213,19 @@ def _run_config(
                             "workers": workers,
                             "rep": rep,
                             "item_id": item["item_id"],
-                            "latency_ms": round(elapsed, 1),
+                            "latency_ms": round(latency_ms, 1),
                             "ok": error is None,
-                            "identical_to_serial_order": identical_seq,
-                            "identical_to_serial_set": identical_set,
-                            "chunk_ids_hash": chunk_hash,
-                            "baseline_chunk_ids_hash": baseline_hashes[item["item_id"]],
+                            "identical_to_serial_order": ids == baseline_ids if not error else None,
+                            "identical_to_serial_set": (
+                                set(ids) == set(baseline_ids) if not error else None
+                            ),
+                            "chunk_ids_hash": _sha(ids) if not error else None,
+                            "baseline_chunk_ids_hash": _sha(baseline_ids),
                             **({"error": error} if error else {}),
                         }
                     )
         finally:
-            if conn is not None:
-                try:
-                    conn.close()
-                except psycopg.Error:
-                    pass
+            _close(pooled)
 
     started = time.perf_counter()
     threads = [threading.Thread(target=worker, daemon=True) for _ in range(workers)]
@@ -186,30 +236,69 @@ def _run_config(
     return rows, time.perf_counter() - started
 
 
+# --- summarising -------------------------------------------------------------------------------
+
+
 def summarise_config(
     rows: list[dict[str, Any]], wall_seconds: float, arm: str, workers: int
 ) -> dict[str, Any]:
-    """Latency percentiles, throughput and the equivalence check for one configuration."""
-    ok = [row for row in rows if row["ok"]]
-    latencies = [row["latency_ms"] for row in ok]
-    equivalent_set = sum(1 for row in ok if row.get("identical_to_serial_set"))
-    equivalent_order = sum(1 for row in ok if row.get("identical_to_serial_order"))
+    """Latency percentiles, throughput and equivalence for one configuration.
+
+    No `valid` flag here: D29's amended rule is a verdict on the run, not on a configuration, and
+    a configuration holding more than 1% of the run's differing requests is not by itself invalid.
+    """
+    counts = _equivalence(rows)
+    latencies = [row["latency_ms"] for row in rows if row["ok"]]
     return {
         "arm": arm,
         "workers": workers,
-        "requests": len(rows),
-        "ok": len(ok),
-        "errors": len(rows) - len(ok),
-        "latency_ms_p50": _percentile(latencies, 50),
-        "latency_ms_p95": _percentile(latencies, 95),
-        "latency_ms_p99": _percentile(latencies, 99),
-        "latency_ms_max": round(max(latencies), 1) if latencies else None,
-        "latency_ms_mean": round(sum(latencies) / len(latencies), 1) if latencies else None,
-        "throughput_rps": round(len(ok) / wall_seconds, 2) if wall_seconds > 0 else None,
+        "requests": counts["requests"],
+        "ok": counts["ok"],
+        "errors": counts["errors"],
+        **_percentiles(latencies),
+        "throughput_rps": round(counts["ok"] / wall_seconds, 2) if wall_seconds > 0 else None,
         "wall_seconds": round(wall_seconds, 1),
-        "equivalence_rate": round(equivalent_set / len(ok), 4) if ok else None,
-        "order_equivalence_rate": round(equivalent_order / len(ok), 4) if ok else None,
+        "differing_set": counts["differing_set"],
+        "set_equivalence_rate": counts["set_equivalence_rate"],
+        "order_equivalence_rate": counts["order_equivalence_rate"],
     }
+
+
+def _readings(configs: list[dict[str, Any]]) -> dict[str, float | None]:
+    """D29's three pre-registered comparisons, computed once so no reader has to re-derive the
+    arithmetic that decides what the numbers mean. A ratio is None when its denominator is absent
+    (for example when `--workers` omits W=1)."""
+    by_arm = {
+        arm: {config["workers"]: config for config in configs if config["arm"] == arm}
+        for arm in ARMS
+    }
+
+    def ratio(numerator: float | None, denominator: float | None) -> float | None:
+        return round(numerator / denominator, 2) if numerator and denominator else None
+
+    reused_one = by_arm["reused"].get(1, {})
+    readings = {
+        # 1. does capacity scale with workers? throughput(W) / throughput(W=1), warm pool
+        "throughput_w2_over_w1@reused": ratio(
+            by_arm["reused"].get(2, {}).get("throughput_rps"), reused_one.get("throughput_rps")
+        ),
+        "throughput_w4_over_w1@reused": ratio(
+            by_arm["reused"].get(4, {}).get("throughput_rps"), reused_one.get("throughput_rps")
+        ),
+        "throughput_w8_over_w1@reused": ratio(
+            by_arm["reused"].get(8, {}).get("throughput_rps"), reused_one.get("throughput_rps")
+        ),
+        # 2. does connection setup dominate? per_request p50 over reused p50 at the same W
+        "p50_per_request_over_reused@w1": ratio(
+            by_arm["per_request"].get(1, {}).get("latency_ms_p50"), reused_one.get("latency_ms_p50")
+        ),
+    }
+    # 3. is the tail stable? p95 / p50 within each configuration
+    for config in configs:
+        readings[f"p95_over_p50@{config['arm']}_w{config['workers']}"] = ratio(
+            config["latency_ms_p95"], config["latency_ms_p50"]
+        )
+    return readings
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -244,10 +333,6 @@ def main(argv: list[str] | None = None) -> int:
     warm()
     started = time.perf_counter()
     baseline = _serial_baseline(items, args.k, args.chunk_table)
-    baseline_hashes = {
-        item_id: hashlib.sha256(",".join(ids).encode("utf-8")).hexdigest()
-        for item_id, ids in baseline.items()
-    }
 
     configs: list[dict[str, Any]] = []
     rows: list[dict[str, Any]] = []
@@ -255,14 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         _warm_up(arm, items, args.k, args.chunk_table)
         for workers in worker_counts:
             arm_rows, wall = _run_config(
-                arm,
-                workers,
-                items,
-                args.k,
-                args.chunk_table,
-                baseline,
-                baseline_hashes,
-                args.reps,
+                arm, workers, items, args.k, args.chunk_table, baseline, args.reps
             )
             rows.extend(arm_rows)
             config = summarise_config(arm_rows, wall, arm, workers)
@@ -270,78 +348,25 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"  {arm:<11} W={workers}: p50 {config['latency_ms_p50']} ms, "
                 f"p95 {config['latency_ms_p95']} ms, {config['throughput_rps']} req/s, "
-                f"{config['errors']} error(s), set equivalence {config['equivalence_rate']}, "
+                f"{config['errors']} error(s), {config['differing_set']} differing set(s), "
                 f"order equivalence {config['order_equivalence_rate']}"
             )
     seconds = time.perf_counter() - started
 
-    metrics: dict[str, Any] = {}
-    for config in configs:
-        prefix = f"{config['arm']}_w{config['workers']}"
-        for field in (
-            "latency_ms_p50",
-            "latency_ms_p95",
-            "latency_ms_p99",
-            "throughput_rps",
-            "equivalence_rate",
-            "order_equivalence_rate",
-        ):
-            metrics[f"{field}@{prefix}"] = config[field]
-
-    # Pre-registered readings (D29), computed here so the run file cannot be read against a
-    # different arithmetic later. Ratios are None when their denominator is missing or zero.
-    reused = {config["workers"]: config for config in configs if config["arm"] == "reused"}
-    per_request = {config["workers"]: config for config in configs if config["arm"] == "per_request"}
-    base = reused.get(1)
-    scaling = None
-    if base and base.get("throughput_rps") and 4 in reused:
-        scaling = round((reused[4]["throughput_rps"] or 0) / base["throughput_rps"], 2)
-    connect_overhead = None
-    if base and base.get("latency_ms_p50") and per_request.get(1, {}).get("latency_ms_p50"):
-        connect_overhead = round(
-            per_request[1]["latency_ms_p50"] / base["latency_ms_p50"], 2
-        )
-    tail_ratios = {
-        f"{config['arm']}_w{config['workers']}": (
-            round(config["latency_ms_p95"] / config["latency_ms_p50"], 2)
-            if config["latency_ms_p95"] and config["latency_ms_p50"]
-            else None
-        )
-        for config in configs
-    }
-    metrics.update(
-        {
-            "throughput_ratio_w4_over_w1@reused": scaling,
-            "p50_ratio_per_request_over_reused@w1": connect_overhead,
-            **{f"p95_over_p50@{key}": value for key, value in tail_ratios.items()},
-        }
-    )
-
-    # Validity, per D29's amended equivalence rule: no errors, and at least 99% of requests return
-    # the same chunk set as the serial baseline. Set membership — not tie order — is enforced,
-    # because a reordered tie is the same retrieval and a different member is not.
-    ok_rows = [row for row in rows if row["ok"]]
-    errors = len(rows) - len(ok_rows)
-    differing = [row for row in ok_rows if row.get("identical_to_serial_set") is False]
-    set_rate = round((len(ok_rows) - len(differing)) / len(ok_rows), 4) if ok_rows else None
-    order_rate = (
-        round(sum(1 for row in ok_rows if row.get("identical_to_serial_order")) / len(ok_rows), 4)
-        if ok_rows
-        else None
-    )
-    valid = errors == 0 and set_rate is not None and set_rate >= SET_EQUIVALENCE_TOLERANCE
-    for row in differing:
+    counts = _equivalence(rows)
+    valid = _is_valid(counts)
+    for row in counts["differing"]:
         print(
             f"  differing set: {row['arm']} W={row['workers']} rep {row['rep']} "
-            f"{row['item_id']}: {row['latency_ms']} ms, hash {row['chunk_ids_hash'][:12]} vs "
-            f"baseline {row['baseline_chunk_ids_hash'][:12]}"
+            f"{row['item_id']}: {row['latency_ms']} ms, hash {(row['chunk_ids_hash'] or '')[:12]}"
+            f" vs baseline {(row['baseline_chunk_ids_hash'] or '')[:12]}"
         )
-    if not valid:
-        print(
-            f"\nINVALIDATION: {errors} error(s), {len(differing)}/{len(ok_rows)} request(s) with a "
-            f"different chunk set (tolerance {SET_EQUIVALENCE_TOLERANCE}), so no latency number "
-            "is published (D29)."
-        )
+    outcome = "valid" if valid else "INVALID: no latency number is published"
+    print(
+        f"\nD29 amendment: {counts['errors']} error(s), {counts['differing_set']}/{counts['ok']} "
+        f"request(s) with a different chunk set (at most {MAX_DIFFERING_SHARE:.0%} allowed) "
+        f"-> {outcome}"
+    )
 
     run = {
         "tag": args.tag,
@@ -356,16 +381,17 @@ def main(argv: list[str] | None = None) -> int:
         "workers": worker_counts,
         "arms": {
             "reused": "one connection per worker, reused for its requests (warm pool shape)",
-            "per_request": "connection opened and closed per request (what /ask does today)",
+            "per_request": "connection opened per request and closed after it, which /ask does today",
         },
         "metric_definitions": {
-            "latency_ms": "wall clock around retrieve(question, k, conn=..., table=...), query "
-            "embedding and database round trips included, generation excluded",
+            "latency_ms": "wall clock from just before the request's retrieve() to the last chunk "
+            "id it returns; a reused connection is already open, a per_request request includes "
+            "opening its own; connection close and generation excluded",
             "percentile": "nearest-rank on the sorted sample: sorted[ceil(p/100*n)-1], no "
             "interpolation, so each published percentile is an observed request",
             "throughput_rps": "successful requests / wall seconds for the configuration",
-            "equivalence_rate": "share of requests whose chunk_id SET equals the serial baseline "
-            "for that question; this is the invalidation criterion",
+            "set_equivalence_rate": "share of requests whose chunk_id SET equals the serial "
+            "baseline for that question; this is the invalidation criterion (D29 amendment)",
             "order_equivalence_rate": "share of requests whose chunk_id SEQUENCE equals the "
             "baseline; reported, not enforced, because RRF ties reorder under concurrency without "
             "changing which passages were retrieved",
@@ -390,17 +416,18 @@ def main(argv: list[str] | None = None) -> int:
             "sha256": manifest["gold"]["sha256"],
             "built_at_utc": manifest["gold"].get("built_at_utc"),
         },
-        "metrics": metrics,
+        "readings": _readings(configs),
         "configs": configs,
         "validity": {
-            "criterion": "zero errors and set-equivalence >= tolerance against the serial "
-            "baseline (D29 amendment); order equivalence is reported, never enforced",
-            "requests_compared": len(ok_rows),
-            "errors": errors,
-            "differing_set": len(differing),
-            "set_equivalence_rate": set_rate,
-            "order_equivalence_rate": order_rate,
-            "tolerance": SET_EQUIVALENCE_TOLERANCE,
+            "criterion": "D29 amendment: zero errors, and a set-equivalence rate at or above the "
+            "tolerance against the serial baseline (at most 1% of requests differing); order "
+            "equivalence is reported, never enforced",
+            "requests_compared": counts["ok"],
+            "errors": counts["errors"],
+            "differing_set": counts["differing_set"],
+            "set_equivalence_rate": counts["set_equivalence_rate"],
+            "order_equivalence_rate": counts["order_equivalence_rate"],
+            "tolerance": 1 - MAX_DIFFERING_SHARE,
             "valid": valid,
         },
         "wall_seconds": round(seconds, 1),

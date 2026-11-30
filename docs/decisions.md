@@ -1293,10 +1293,12 @@ unstable, stop" or "ordering does not matter, publish" — is a claim that has t
 same chunk-id *set* as its serial baseline, with a tolerance of at most 1% of requests differing
 (7 of 720): a system that answers 99% of identical questions with identical passage sets is stable
 enough to time, and one that does not is genuinely changing and is not published. `equivalence_rate`
-is set equality and remains the enforced criterion; `order_equivalence_rate` is reported beside it
-but never enforced. Every differing request is named in the console output and carried in the run
-file with both hashes. A run whose set-equivalence rate is below 1.0 is published **with** that
-rate, never rounded up.
+(published as `set_equivalence_rate`) is set equality and remains the enforced criterion;
+`order_equivalence_rate` is reported beside it but never enforced. The verdict is computed once,
+over all requests: a configuration holding more than 1% of a run's differing requests is not by
+itself an invalid configuration, so no per-configuration `valid` flag is published. Every differing
+request is named in the console output and carried in the run file with both hashes. A run whose
+set-equivalence rate is below 1.0 is published **with** that rate, never rounded up.
 
 Everything else in D29 — metric definitions, protocol, pre-registered readings, caveats — stands
 unchanged, and the first run's invalidation stands.
