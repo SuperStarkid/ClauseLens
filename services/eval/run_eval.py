@@ -53,7 +53,14 @@ from packages.core.generate import (
 from packages.core.models import get_model
 from packages.core.models.base import MissingKeyError, ModelError
 from packages.core.models.stub import StubModel
-from packages.core.retrieve import DEFAULT_K, identify_contracts, retrieve
+from packages.core.retrieve import (
+    DEFAULT_K,
+    RERANK_MODEL,
+    RERANK_POOL,
+    identify_contracts,
+    retrieve,
+    retrieve_reranked,
+)
 from services.eval import cache as answer_cache
 from services.eval.metrics import (
     DEFAULT_KS,
@@ -66,6 +73,7 @@ from services.eval.metrics import (
     run_wilson_intervals,
     summarise,
     summarise_answers,
+    summarise_baseline,
 )
 
 REPO = Path(__file__).resolve().parents[2]
@@ -94,7 +102,11 @@ def load_gold(limit: int = 0) -> list[dict[str, Any]]:
 
 
 def _hits_json(hits: list[dict[str, Any]], with_score: bool) -> list[dict[str, Any]]:
-    """The citations a run file keeps: rank + address, plus the score retrieval produced."""
+    """The citations a run file keeps: rank + address, plus the score retrieval produced.
+
+    A reranked hit keeps the RRF `score` it arrived with and adds `rerank_score`, so the two
+    orderings are both visible in the run file instead of one overwriting the other (D25).
+    """
     return [
         {
             "rank": rank,
@@ -102,6 +114,11 @@ def _hits_json(hits: list[dict[str, Any]], with_score: bool) -> list[dict[str, A
             "doc_id": hit["doc_id"],
             "page": hit["page"],
             **({"score": round(hit["score"], 4)} if with_score else {}),
+            **(
+                {"rerank_score": round(hit["rerank_score"], 4)}
+                if hit.get("rerank_score") is not None
+                else {}
+            ),
         }
         for rank, hit in enumerate(hits, start=1)
     ]
@@ -126,6 +143,7 @@ def _context(
     name_contract: bool = False,
     doc_titles: dict[str, str] | None = None,
     candidate_docs: int | None = None,
+    rerank: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The chunks this item's mode feeds the model, plus the mode's timing/rank fields."""
     doc_titles = doc_titles or {}
@@ -157,6 +175,24 @@ def _context(
                 "scope": scope,
                 "stage1_rank": stage1_rank,
             }
+    if rerank:
+        # One retrieval, two orderings (D25): the reordered list and the pool it came from. The
+        # pool is recorded with its own ranks so the baseline arm cannot drift from this run.
+        reranked, pool, rerank_ms = retrieve_reranked(
+            question, k=k, conn=conn, retriever=retriever, doc_id=doc_id
+        )
+        return reranked, {
+            "page_rank": page_rank(reranked, item["doc_id"], item["expected_page"]),
+            "doc_rank": doc_rank(reranked, item["doc_id"]),
+            "baseline_page_rank": page_rank(pool, item["doc_id"], item["expected_page"]),
+            "baseline_doc_rank": doc_rank(pool, item["doc_id"]),
+            "pool_size": len(pool),
+            "rerank_ms": rerank_ms,
+            "retrieval_ms": round((time.perf_counter() - started) * 1000),
+            "question_asked": question,
+            "scope": scope,
+            **({"stage1_rank": stage1_rank} if candidate_docs is not None else {}),
+        }
     hits = retrieve(question, k=k, conn=conn, retriever=retriever, doc_id=doc_id)
     return hits, {
         "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
@@ -210,6 +246,7 @@ def evaluate(
     name_contract: bool = False,
     doc_titles: dict[str, str] | None = None,
     candidate_docs: int | None = None,
+    rerank: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Retrieve (or fetch the gold page), then optionally answer, once per gold item."""
     rows: list[dict[str, Any]] = []
@@ -235,6 +272,7 @@ def evaluate(
                     name_contract=name_contract,
                     doc_titles=doc_titles,
                     candidate_docs=candidate_docs,
+                    rerank=rerank,
                 )
             except psycopg.OperationalError:
                 counts["db_reconnects"] += 1
@@ -254,6 +292,7 @@ def evaluate(
                         name_contract=name_contract,
                         doc_titles=doc_titles,
                         candidate_docs=candidate_docs,
+                        rerank=rerank,
                     )
                 except psycopg.OperationalError as exc:
                     # Still down: record the item as un-contexted and keep the run alive rather
@@ -351,6 +390,12 @@ def main(argv: list[str] | None = None) -> int:
         metavar="N",
         help="two-stage retrieval: rank contracts first, then chunks inside the top N (D21)",
     )
+    parser.add_argument(
+        "--rerank",
+        action="store_true",
+        help="reorder the hybrid candidate pool with a cross-encoder before truncating (D25); "
+        "records the un-reranked order of the same pool as the baseline arm",
+    )
     parser.add_argument("--no-cache", action="store_true", help="ignore cached answers, always call the model")
     parser.add_argument(
         "--cache-dir",
@@ -374,6 +419,8 @@ def main(argv: list[str] | None = None) -> int:
             "--mode oracle exists to measure generation, so it cannot be combined with "
             "--no-generate; drop --no-generate (or use --mode retrieval)"
         )
+    if args.mode == "oracle" and args.rerank:
+        raise SystemExit("--rerank reorders retrieved candidates, so it cannot be used with --mode oracle")
 
     tag = args.tag or args.mode
     items = load_gold(args.limit)
@@ -406,11 +453,17 @@ def main(argv: list[str] | None = None) -> int:
         name_contract=args.name_contract,
         doc_titles=doc_titles,
         candidate_docs=args.candidate_docs,
+        rerank=args.rerank,
     )
     seconds = time.perf_counter() - started
 
+    # A reranked run reports the product point (8) and the deeper cut in one file: reordering the
+    # whole pool is global, so k=8 is the same ordering truncated (D25).
+    ks = tuple(sorted({*DEFAULT_KS, args.k})) if args.rerank else (
+        (1, 3, args.k) if args.k not in DEFAULT_KS else DEFAULT_KS
+    )
     if args.mode == "retrieval":
-        metrics = summarise(rows, ks=(1, 3, args.k) if args.k not in DEFAULT_KS else DEFAULT_KS)
+        metrics = summarise(rows, ks=ks)
         answer_note = (
             "answer rates are capped by retrieval recall; --mode oracle isolates generation"
         )
@@ -420,6 +473,13 @@ def main(argv: list[str] | None = None) -> int:
             "retrieval metrics not computed: oracle mode hands the model the gold page, so "
             "recall/MRR would be 1.0 by construction"
         )
+    if args.rerank:
+        metrics.update(summarise_baseline(rows, ks=ks))
+        metrics[f"pool_page_recall@{RERANK_POOL}"] = round(
+            sum(1 for row in rows if row.get("page_rank") is not None) / len(rows), 4
+        )
+        rerank_ms = sorted(row["rerank_ms"] for row in rows if row.get("rerank_ms") is not None)
+        metrics["rerank_ms_median"] = rerank_ms[len(rerank_ms) // 2] if rerank_ms else None
     metrics.update(summarise_answers(rows))
 
     # Run-level totals are pure aggregation of the per-item fields, but the cost log quotes
@@ -460,6 +520,23 @@ def main(argv: list[str] | None = None) -> int:
         "scope": args.scope if args.mode == "retrieval" else None,
         "name_contract": args.name_contract if args.mode == "retrieval" else None,
         "candidate_docs": args.candidate_docs if args.mode == "retrieval" else None,
+        "rerank": (
+            {
+                "model": RERANK_MODEL,
+                "pool": RERANK_POOL,
+                "max_length": 512,
+                "device": "cpu",
+                "batch_size": 16,
+                "note": (
+                    "cross-encoder reorders the hybrid candidate pool; page_rank is the rank in "
+                    "that reordered order, baseline_page_rank the rank in the same pool's original "
+                    "RRF order. The pool is max(k, 50) either way, so one reorder covers every k "
+                    "cut point (D25)"
+                ),
+            }
+            if args.rerank
+            else None
+        ),
         "retrieval": (
             {
                 "dense": "dense-only cosine, query instruction prefix, no reranking (D12/D13)",
@@ -470,6 +547,12 @@ def main(argv: list[str] | None = None) -> int:
                 f"; two-stage: contracts ranked first (document-mean dense + document-lexical, "
                 f"RRF), chunks retrieved inside the top {args.candidate_docs} (D21)"
                 if args.candidate_docs is not None
+                else ""
+            )
+            + (
+                f"; then reordered by the {RERANK_MODEL} cross-encoder over {RERANK_POOL} "
+                "candidates (D25)"
+                if args.rerank
                 else ""
             )
             if args.mode == "retrieval"

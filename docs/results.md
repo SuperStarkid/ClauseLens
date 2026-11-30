@@ -579,3 +579,72 @@ stage, and one this run already half-measures.
    quietly used to justify a different adoption rule.
 3. Page-level only. A pool can contain the right page and still answer the question wrongly;
    nothing here measures generation, and no answer metric was produced.
+
+## 2026-11-30 — Cross-encoder reranker over the hybrid pool: no gain at k=8, no loss at k=20, not adopted
+
+Run file: `docs/runs/20261130T080622Z-rerank20.json`. The metric, the paired comparison and the
+adoption rule were written in **D25 before the reranker was downloaded or run**. 30 gold items,
+unscoped hybrid retrieval, 50-candidate pool, `BAAI/bge-reranker-base` cross-encoder on CPU
+(`max_length 512`, batch 16, torch 2.15.0), no generation, no quota, wall 710.0 s.
+
+One retrieval per item, two orderings — so the arms differ in nothing but order:
+
+- **rerank** — the pool reordered by the cross-encoder, truncated at k (`page_rank`);
+- **baseline** — the same rows in their original RRF order, truncated at k
+  (`baseline_page_rank`).
+
+| k | rerank clause page | baseline clause page | diff | bootstrap 95% | McNemar |
+|---|---|---|---|---|---|
+| 1 | 1/30 (0.0333) [0.006, 0.167] | 1/30 (0.0333) [0.006, 0.167] | 0.0000 | — | — |
+| 3 | 1/30 (0.0333) [0.006, 0.167] | 1/30 (0.0333) [0.006, 0.167] | 0.0000 | — | — |
+| **8** | **3/30 (0.1000)** [0.035, 0.256] | **6/30 (0.2000)** [0.095, 0.373] | −0.1000 | [−0.2667, +0.0667] | b=2 c=5, p=0.4497 |
+| **20** | **8/30 (0.2667)** [0.142, 0.445] | **8/30 (0.2667)** [0.142, 0.445] | 0.0000 | [−0.1333, +0.1667] | b=3 c=3, p=0.6831 |
+
+| k | rerank contract hit | baseline contract hit | diff | bootstrap 95% | McNemar |
+|---|---|---|---|---|---|
+| 8 | 4/30 (0.1333) [0.053, 0.297] | 8/30 (0.2667) [0.142, 0.445] | −0.1333 | [−0.3333, +0.0667] | b=3 c=7, p=0.3428 |
+| 20 | 11/30 (0.3667) [0.219, 0.545] | 13/30 (0.4333) [0.274, 0.608] | −0.0667 | [−0.2333, +0.1333] | b=3 c=5, p=0.7237 |
+
+MRR@20: rerank **0.0572**, baseline **0.0717**. Pool ceiling `pool_page_recall@50` = **8/30
+(0.2667)** [0.142, 0.445]. Median rerank cost **18,546.8 ms per query**.
+
+**Decision (D25): not adopted.** The pre-registered rule required, at k=8, McNemar `p < 0.05`, a
+bootstrap CI excluding 0, at least +2/30 items, and median rerank ≤ 1,500 ms. The measured change
+is −3 items with p=0.4497, so conditions 1–3 fail, and 18.5 s per query fails condition 4 by ~12×.
+Hybrid stays the default; the reranker remains behind `--rerank`.
+
+### What the failure measures
+
+- **The binding constraint is pool membership, not order.** At k=20 the reranker puts all **8** of
+  the reachable pages into the top 20 — it reaches the ceiling exactly. The other 22 gold pages were
+  never among the 50 candidates, so no reordering could retrieve them. This is the same 8/30 that
+  D23 measured at 20 slots, arrived at independently.
+- **At k=8 the cross-encoder changes *which contract* wins, not how well it ranks within one.** RRF
+  already had 6 of the 8 reachable pages in the top 8; reranking keeps 3. It loses five of those
+  six pages — four of them governing law: `g005` 1 → none, `g027` 4 → none, `g015` 5 → none,
+  `g025` 8 → 14, and `g024` 7 → 9 — while gaining `g007` (9 → 6) and `g029` (43 → 7). Contract
+  hits fall from 8/30 to 4/30, including `g003`, whose gold contract RRF had ranked 1st. Fifty
+  near-identical governing-law clauses are not separated better by a cross-encoder than by the
+  fusion — they are separated *differently*.
+- **The cost alone disqualifies it in this configuration.** 18.5 s per query against ~0.3 s for
+  hybrid retrieval is a ~60× latency increase for no measured accuracy gain.
+
+### Caveats, stated rather than implied
+
+- One reranker, one configuration, one CPU. Pool depth, `max_length`, batch size and score
+  normalisation were never tuned; the only variable examined is k.
+- Page-level retrieval only. No answer was generated, so this says nothing about answer quality
+  under a reranked context (that needs quota and its own pre-registration).
+- n=30: a 3-item difference is ~10 points and the intervals overlap. The honest reading is "no
+  measured improvement", not "the reranker is proven harmful".
+- Base-run consistency check: the baseline arm reproduces the committed hybrid numbers exactly —
+  6/30 pages and 8/30 contracts at k=8, 8/30 pages and 13/30 contracts at k=20 — so the comparison
+  is against the published baseline, not a re-tuned one.
+
+Reproduce (no API key, no quota; ~12 min CPU):
+
+```bash
+uv run python -m services.eval.run_eval --rerank --k 20 --no-generate --tag rerank20
+uv run python -m services.eval.compare_runs --arm-baseline docs/runs/20261130T080622Z-rerank20.json --k 8
+uv run python -m services.eval.compare_runs --arm-baseline docs/runs/20261130T080622Z-rerank20.json --k 20
+```

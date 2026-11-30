@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import textwrap
+import time
 from collections.abc import Sequence
 from functools import lru_cache
 from typing import Any
@@ -39,6 +40,8 @@ POOL = 50  # candidates pulled from each signal before fusion
 DOC_POOL = 50  # contracts ranked in stage one before the candidate cutoff
 DOC_CHUNKS = 5  # chunks per document averaged into its stage-one dense score
 DEFAULT_CANDIDATE_DOCS = 20  # fixture of the 50-contract corpus; see D21
+RERANK_MODEL = "BAAI/bge-reranker-base"  # cross-encoder, CPU, 512 tokens; see D25
+RERANK_POOL = 50  # hybrid candidates reordered by the cross-encoder (the default hybrid pool)
 
 
 @lru_cache(maxsize=1)
@@ -49,6 +52,19 @@ def _model():
     model = SentenceTransformer(settings.embed_model(), device="cpu")
     model.max_seq_length = 512
     return model
+
+
+@lru_cache(maxsize=1)
+def _reranker():
+    """Load the cross-encoder reranker once per process (D25).
+
+    A cross-encoder scores (question, passage) pairs jointly, which is the signal reciprocal
+    rank fusion does not have. It only reorders the candidates it is given: D25 pre-registers
+    that it never adds or drops one, so `pool_page_recall@N` stays the ceiling on its rates.
+    """
+    from sentence_transformers import CrossEncoder
+
+    return CrossEncoder(RERANK_MODEL, max_length=512, device="cpu")
 
 
 def warm() -> None:
@@ -101,6 +117,54 @@ def retrieve(
     finally:
         if own_connection:
             conn.close()
+
+
+def rerank_hits(
+    question: str, hits: list[dict[str, Any]], k: int | None = None
+) -> list[dict[str, Any]]:
+    """Reorder `hits` by cross-encoder score; the set of rows is unchanged (D25).
+
+    Each row keeps its RRF `score` and gains `rerank_score`, so a run file shows both orders
+    rather than flattening them into one number. Returns all rows when `k` is None, which is what
+    makes a single reorder usable for several truncation points at once: a global reordering
+    truncated at 8 equals reranking then asking for 8.
+    """
+    if not hits:
+        return []
+    scores = _reranker().predict(
+        [(question, hit["text"]) for hit in hits], batch_size=16, show_progress_bar=False
+    )
+    ordered = [
+        {**hit, "rerank_score": float(score)} for hit, score in zip(hits, scores, strict=True)
+    ]
+    ordered.sort(key=lambda row: row["rerank_score"], reverse=True)
+    return ordered[:k] if k is not None else ordered
+
+
+def retrieve_reranked(
+    question: str,
+    k: int = DEFAULT_K,
+    conn=None,
+    retriever: str = "hybrid",
+    doc_id: str | list[str] | None = None,
+    pool: int = RERANK_POOL,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], float]:
+    """Hybrid candidates -> cross-encoder reorder -> top k (D25).
+
+    Returns ``(reranked_hits, pool, rerank_ms)``. `pool` is the same candidate rows in their
+    original order, which is the baseline arm of the pre-registered comparison: one retrieval,
+    two orderings, so the two arms cannot differ in membership.
+    """
+    own_connection = conn is None
+    conn = conn or db.connect()
+    try:
+        candidates = _rank_chunks(question, conn, max(k, pool), retriever, doc_id)
+    finally:
+        if own_connection:
+            conn.close()
+    started = time.perf_counter()
+    reranked = rerank_hits(question, candidates, k)
+    return reranked, candidates, round((time.perf_counter() - started) * 1000, 1)
 
 
 def _rank_chunks(

@@ -22,6 +22,7 @@ are published, and never edited afterwards.
 | `20261129T123434Z-drill20x3.json` | per-contract drill-down at slot budgets 20/40/60 (D23, negative) |
 | `20261129T133715Z-oracle20.json` | **oracle (generation-only)**, first 20 items: 13 answered, 7 provider failures (2 × 503, 5 × 429) (D24) |
 | `20261129T134037Z-oracle20.json` | cache replay of the oracle run: same 13 answers, adds run-level token totals (D24) |
+| `20261130T080622Z-rerank20.json` | cross-encoder rerank of the hybrid 50-candidate pool, 30 items: 3/30 at k=8 vs 6/30 baseline, 8/30 at k=20 vs 8/30 (D25, not adopted) |
 
 Each file carries its own configuration: embed model, generation model and prompt version, k,
 gold-set sha256, per-item ranks/citations/answers, metric definitions and the `unmeasured` list.

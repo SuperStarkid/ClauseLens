@@ -105,6 +105,26 @@ METRIC_DEFINITIONS = {
         "expected page was also in it. recall@k = doc_recall@k * this, so it separates 'wrong "
         "agreement' from 'right agreement, wrong page'; None when nothing was identified"
     ),
+    "baseline_recall@k": (
+        "reranker runs only (D25): recall@k of the **same** candidate pool in its original RRF order, "
+        "before the cross-encoder reorders it. Same items and same pool as the reranked arm, so the "
+        "difference isolates the ordering and nothing else"
+    ),
+    "baseline_doc_recall@k": (
+        "reranker runs only (D25): contract-hit rate of the same pool in its original RRF order"
+    ),
+    "baseline_mrr@k": (
+        "reranker runs only (D25): MRR of the same pool in its original RRF order"
+    ),
+    "pool_page_recall@N": (
+        "reranker runs only (D25): share of gold items whose page is anywhere in the N hybrid candidates "
+        "before reranking. The ceiling on every reranked rate: reordering cannot create a hit the "
+        "pool does not contain"
+    ),
+    "rerank_ms_median": (
+        "reranker runs only (D25): median wall time of the cross-encoder call per item, CPU, "
+        "pool of `pool` candidates. The cost side of the pre-registered adoption rule"
+    ),
     "answer_coverage": (
         "share of gold items that produced an answer at all; provider failures count against "
         "coverage, never silently out of the denominator"
@@ -293,6 +313,54 @@ def answer_span_hit(answer: str | None, expected_text: str) -> bool:
     return answer_span_f1(answer, expected_text) >= GRADED_HIT_THRESHOLD
 
 
+def summarise_baseline(
+    rows: Iterable[dict[str, Any]], ks: Sequence[int] = DEFAULT_KS, prefix: str = "baseline_"
+) -> dict[str, Any]:
+    """recall/doc_recall/MRR for the reranker's baseline arm (D25).
+
+    Identical arithmetic to `summarise()` on `baseline_page_rank` / `baseline_doc_rank`: the
+    original RRF order of the same candidate pool, so the reranked and baseline arms are compared
+    on one pool, one retrieval and one set of items.
+    """
+    rows = list(rows)
+    if not rows:
+        return {}
+    top_k = max(ks)
+    metrics: dict[str, Any] = {}
+    for k in ks:
+        metrics[f"{prefix}recall@{k}"] = round(
+            sum(
+                1
+                for row in rows
+                if row.get("baseline_page_rank") is not None
+                and row["baseline_page_rank"] <= k
+            )
+            / len(rows),
+            4,
+        )
+        metrics[f"{prefix}doc_recall@{k}"] = round(
+            sum(
+                1
+                for row in rows
+                if row.get("baseline_doc_rank") is not None
+                and row["baseline_doc_rank"] <= k
+            )
+            / len(rows),
+            4,
+        )
+    metrics[f"{prefix}mrr@{top_k}"] = round(
+        sum(
+            1.0 / row["baseline_page_rank"]
+            for row in rows
+            if row.get("baseline_page_rank") is not None
+            and row["baseline_page_rank"] <= top_k
+        )
+        / len(rows),
+        4,
+    )
+    return metrics
+
+
 def summarise_answers(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Answer-side metrics over **all** gold items, so provider failures cannot inflate them.
 
@@ -366,7 +434,14 @@ def run_wilson_intervals(
         elif key.startswith("drill_clause_recall_given_contract@"):
             denom = metrics.get("drill_identified", 0)
         elif key.startswith(
-            ("drill_page_recall@", "drill_contract_recall@", "unscoped_page_recall@")
+            (
+                "drill_page_recall@",
+                "drill_contract_recall@",
+                "unscoped_page_recall@",
+                "pool_page_recall@",
+                "baseline_recall@",
+                "baseline_doc_recall@",
+            )
         ):
             denom = n_items
         elif key in (

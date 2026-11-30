@@ -644,3 +644,134 @@ lever: prompting is fine when the page is right (this entry), and identification
 does not beat plain retrieval at equal budget (D23). The only measured lever left is retrieval
 depth — 6/30 at k=8, 10/30 at 20, 16/30 at 60 slots in the D23 run — and a reranker inside the
 retrieved pool, which is unmeasured and would need its own pre-registered comparison.
+
+## D25 — Cross-encoder reranker over the hybrid pool: metric and comparison pre-registered
+**2026-11-30, written before any reranker was run or downloaded.** D24 closed both answer-side
+hypotheses and left exactly two measured levers: retrieval depth and "a reranker inside the
+retrieved pool", the latter named but unmeasured. This entry fixes the metric, the comparison and
+the adoption rule *before* the first reranker number exists, so the result cannot be a choice.
+
+**What is reranked.** The default retriever's own candidate pool (D19): one unscoped hybrid query
+returns `max(k, POOL) = 50` chunks, dense (bge cosine) and Postgres full-text fused by RRF with
+`RRF_K = 60`. The pipeline is therefore `unscoped hybrid -> 50 candidates -> cross-encoder
+reorder -> truncate to k`. Reranking **reorders, never filters or adds**: the pool is identical
+before and after, so the ceiling on every reranked rate is the share of items whose gold page is
+already in the 50-candidate pool, published as `pool_page_recall@50`. A reranker cannot create a
+hit the pool does not contain, and this number makes that visible instead of implicit.
+
+**Model.** `BAAI/bge-reranker-base`, run on CPU with `sentence-transformers` 6.3.0 /
+torch 2.15.0, `max_length = 512`, batch size 16, temperature not applicable. Cross-encoder
+(question, chunk) pairs, so unlike the bi-encoder it sees the question and passage together — the
+signal the RRF fusion lacks, which is why D19 recorded the fusion's *within-contract* ordering as
+the weak part. Chosen because it is the same family as the embedder, is a documented reranker (not
+a generic similarity model), fits the 512-token chunk ceiling (D9/D11), and costs **no quota and
+no new service**: local compute only, so there is no free-tier constraint of the kind that limited
+D24. Default and cross-encoder scores are recorded per hit; the RRF score is kept, not overwritten.
+
+**Metric (unchanged definitions, D14/D20).** `page_rank` remains the 1-based rank of the first
+chunk whose `doc_id` **and** `page` equal the gold item's; `recall@k` its share with rank ≤ k,
+`doc_recall@k` the contract-hit rate, `MRR@k` the mean reciprocal rank. No new page rule is
+introduced and D18/D20 stand: a continuation page is not a hit.
+
+**Why one run covers both k = 8 and k = 20.** Reranking the full 50-candidate pool is a *global
+reordering*, and the un-reranked hybrid pool is the same 50 candidates at `k = 8` and at `k = 20`
+because the internal pool is `max(k, 50)`. So truncating the reordered pool at 8 and at 20 is
+exactly what `retrieve(k=8)` and `retrieve(k=20)` would return, and the ranks of the two cut points
+are read from one ordering. The run records `page_rank`/`doc_rank` in the reordered order and
+`baseline_page_rank`/`baseline_doc_rank` in the original RRF order for the **same** 50 candidates,
+so the baseline arm is not a second retrieval that might differ — it is the same pool, unscored.
+Metrics are reported at k ∈ {1, 3, 8, 20}; `k = 8` is the product operating point (D19), `k = 20`
+is reported because D21/D23 showed the gap between them is where budget starts to matter.
+
+**Comparison, pre-registered.** Paired by gold item, reranked arm vs the unscoped hybrid baseline
+arm from the same run: McNemar on the binary page hit (`b` = rerank hit / baseline miss, `c` =
+rerank miss / baseline hit) and a paired bootstrap 95% CI (2,000 resamples, seed 0,
+`services/eval/compare_runs.py`) for the difference in `recall@k`. Every published rate carries a
+Wilson 95% interval (`services/eval/metrics.py`).
+
+**Adoption rule, pre-registered.** The reranker becomes the default retrieval path only if **all**
+of these hold at the product operating point, k = 8:
+
+1. McNemar `p < 0.05` on the discordant pairs;
+2. the paired-bootstrap 95% CI of the difference in `recall@8` excludes 0;
+3. the gain is at least **+2/30 items** (6.7 percentage points);
+4. median `rerank_ms` per query is **≤ 1,500 ms** on this CPU.
+
+Conditions 1–3 are the statistical bar for a 30-item set, where +1 item is noise. Condition 4 is a
+cost condition and it is deliberately looser than D23's: reranking adds local compute to a query
+that already exists (no extra database round trips, no extra model calls, no quota), so the bar is
+"the citation step does not become the slow part", not a query-count multiple. If the rule is not
+met, the reranker is published as a measured non-result and hybrid stays the default; it would then
+be available only as an explicit flag, like `--candidate-docs`.
+
+**Pre-registered expectation, recorded so a surprise is visible.** The pool ceiling should land
+near the D23 unscoped budget numbers, ~14–15/30 at 50 slots, against a baseline of 6/30 at k=8 and
+8/30 at k=20. Because D19's within-contract ordering is the known weakness (the k=3 page dip), the
+prediction is that reranking gains more at small k than at k=20: roughly 8–10/30 at k=8. A result
+at or below the baseline would say the cross-encoder does not separate near-identical legal
+boilerplate better than RRF does, which is itself a useful measured answer, not a failure of the
+harness. **A pool ceiling near the baseline makes the comparison uninformative rather than
+negative**, and that will be stated if it happens.
+
+**Not measured by this entry:** reranking inside a two-stage candidate set (D21), per-contract
+drill-down pools (D23), any reranker other than the pre-registered one, and answer quality given a
+reranked context (that needs generation quota and is a separate pre-registration).
+
+**Measured result (run `docs/runs/20261130T080622Z-rerank20.json`, 30 gold items, unscoped hybrid,
+50-candidate pool, `BAAI/bge-reranker-base` on CPU, no generation, no quota; Wilson 95% intervals;
+wall 710.0 s).** Both arms come from the same retrieval: `page_rank` is the rank in the reordered
+pool, `baseline_page_rank` the rank of the identical rows in their original RRF order.
+
+| k | rerank clause page | baseline clause page | diff | bootstrap 95% | McNemar |
+|---|---|---|---|---|---|
+| 1 | 1/30 (0.0333) [0.006, 0.167] | 1/30 (0.0333) [0.006, 0.167] | 0.0000 | — | — |
+| 3 | 1/30 (0.0333) [0.006, 0.167] | 1/30 (0.0333) [0.006, 0.167] | 0.0000 | — | — |
+| 8 | **3/30 (0.1000)** [0.035, 0.256] | **6/30 (0.2000)** [0.095, 0.373] | −0.1000 | [−0.2667, +0.0667] | b=2 c=5, p=0.4497 |
+| 20 | **8/30 (0.2667)** [0.142, 0.445] | **8/30 (0.2667)** [0.142, 0.445] | 0.0000 | [−0.1333, +0.1667] | b=3 c=3, p=0.6831 |
+
+Contract hit and MRR move the same way or worse: 4/30 vs 8/30 at k=8 (McNemar b=3 c=7,
+p=0.3428), 11/30 vs 13/30 at k=20 (b=3 c=5, p=0.7237), MRR@20 0.0572 vs 0.0717.
+`pool_page_recall@50` = **8/30 (0.2667)** [0.142, 0.445].
+
+**The pre-registered adoption rule is not met, on any of its four conditions.** There is no gain at
+k=8 to test (conditions 1–3), and the measured cost fails condition 4 by an order of magnitude:
+median `rerank_ms` = **18,546.8 ms per query** (50 passages × up to 512 tokens, CPU), against the
+pre-registered ≤ 1,500 ms. The reranker is **not adopted**; hybrid stays the default and the
+cross-encoder is reachable only through `--rerank` / `retrieve_reranked()`.
+
+**What the numbers say, beyond "no".**
+
+1. **At k=20 the reranker exactly reaches the pool ceiling.** All 8 pages present in the 50
+   candidates are in the top 20 after reordering, and the 22 pages that are not in the pool cannot
+   be found by any reordering. So at this depth reordering has nowhere left to add: what binds is
+   *pool membership*, not order. That is the same 8/30 D23 measured for unscoped retrieval at 20
+   slots, from a different pipeline.
+2. **At k=8 it is a wash with a negative direction, and the mechanism is contract choice.** RRF
+   already had 6 of the 8 reachable pages in the top 8; the cross-encoder keeps 3 (2 gained, 5
+   lost). The losses are diagnostic: four of the five are governing law — `g005` 1 → none, `g027`
+   4 → none, `g015` 5 → none, `g025` 8 → 14 (`g024` is the fifth, 7 → 9) — while the gains are
+   `g007` (9 → 6) and `g029` (43 → 7). Contract hits fall 8/30 → 4/30, including `g003`, whose gold
+   contract RRF had ranked 1st. A cross-encoder asked "what law governs this agreement?" against
+   fifty near-identical governing-law clauses does not prefer the right contract more reliably
+   than the fusion does; it prefers different contracts.
+3. **The cost is not a tuning detail.** 18.5 s per query on this CPU is ~12× the pre-registered
+   ceiling and roughly 60× the hybrid retrieval latency (~300 ms). A GPU, a smaller cross-encoder
+   or a shallower rerank pool would all be a *new* pre-registration, not a correction of this one.
+
+**What the pool ceiling leaves as the next lever.** `pool_page_recall@50` = 8/30 reproduces the
+published k=20 result and is well below D23's 16/30 at 60 slots. Since reordering cannot add
+members, the unmeasured question is the one D23 already pointed at: *what does pool depth cost and
+buy between 20 and 60 candidates, with no reranker at all*. That is a dose-response measurement of
+`k`, not a new model.
+
+**Implementation note (recorded, rule unchanged).** The reranker is loaded once per process; the
+first attempt at this run was discarded because `_reranker()` was missing its `@lru_cache`, so the
+~1 GB model reloaded per item and the command hit a 295 s wall without producing a run file. It was
+fixed before the recorded run (the log shows two weight loads total, not one per item), and no
+number from the discarded attempt is published. `services/eval/compare_runs.py --arm-baseline`
+does the paired test from the single run file, so the two arms cannot drift.
+
+**Unverified.** One reranker, one configuration, one CPU; `max_length`, batch size, pool depth and
+any score normalisation are untuned and unexamined. Page-level only: a page in the top k can still
+produce a wrong answer. n=30, so a 3-item difference is ~10 points and both arms' intervals overlap
+heavily; the honest reading is "no measured improvement", not "proven harm".

@@ -78,6 +78,24 @@ here (≈ 1,078 in / 83 out). Oracle prompts are one page of text, which is smal
 retrieved chunks plus the earlier run's retry overhead; the two rows record different things and
 neither is a price.
 
+## 2026-11-30 — cross-encoder rerank run (local compute, $0.00)
+
+Run file: [`docs/runs/20261130T080622Z-rerank20.json`](runs/20261130T080622Z-rerank20.json)
+(`BAAI/bge-reranker-base`, 30 gold items, 50-candidate pool per item, no generation, D25).
+
+| field | value |
+|---|---|
+| provider requests | **0** — no API call, no quota spent |
+| model | `BAAI/bge-reranker-base`, local, CPU (downloaded once, ~1 GB, into the HF cache) |
+| pairs scored | 30 items × 50 candidates = 1,500 |
+| latency | median **18,546.8 ms per query** for the rerank step alone; 710.0 s wall for 30 items |
+| currency cost | **$0.00** — local compute only |
+
+The latency is the cost that matters here: the pre-registered adoption rule allowed 1,500 ms per
+query, and this hardware/model pairing is ~12× over it, which is why the reranker was rejected on
+cost as well as accuracy. A GPU or a smaller cross-encoder would produce different numbers and
+would need its own run.
+
 ## Adding a row
 
 After any run that spends money or quota, append a section with: date, model + prompt version,

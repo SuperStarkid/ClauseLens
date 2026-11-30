@@ -132,12 +132,59 @@ def compare(path_a: Path, path_b: Path, k: int = 8) -> int:
     return 0
 
 
+def compare_arms(path: Path, k: int = 8) -> int:
+    """Compare a reranked run against its own baseline arm (D25), from one run file.
+
+    `run_eval --rerank` records both orderings of the *same* candidate pool: `page_rank` after the
+    cross-encoder, `baseline_page_rank` in the original RRF order. Comparing them in one file is
+    the pre-registered test, and it cannot drift the way two retrievals could.
+    """
+    run = json.loads(path.read_text(encoding="utf-8"))
+    rows = [row for row in (run.get("items") or []) if "baseline_page_rank" in row]
+    if not rows:
+        print(f"{path.name} has no baseline arm; run the eval with --rerank (D25)")
+        return 1
+
+    print(f"== {path.name}: rerank vs baseline arm of the same pool ({len(rows)} items, k={k})")
+    print(f"   {_model_metadata(run)}, rerank={run.get('rerank', {}).get('model')}")
+    for label, reranked_key, baseline_key in (
+        ("contract hit", "doc_rank", "baseline_doc_rank"),
+        ("clause page", "page_rank", "baseline_page_rank"),
+    ):
+        a = [1 if (row.get(reranked_key) or 99) <= k else 0 for row in rows]
+        b = [1 if (row.get(baseline_key) or 99) <= k else 0 for row in rows]
+        bb = sum(1 for x, y in zip(a, b) if x == 1 and y == 0)
+        cc = sum(1 for x, y in zip(a, b) if x == 0 and y == 1)
+        obs, lo, hi = _bootstrap_diff(a, b)
+        ci_a = wilson_interval(sum(a), len(a))
+        ci_b = wilson_interval(sum(b), len(b))
+        print(
+            f"  {label:<14} rerank={sum(a)}/{len(a)} CI=[{ci_a[0]:.4f},{ci_a[1]:.4f}]  "
+            f"baseline={sum(b)}/{len(b)} CI=[{ci_b[0]:.4f},{ci_b[1]:.4f}]  "
+            f"diff={obs:+.4f}  bootstrap95%=[{lo:+.4f},{hi:+.4f}]  "
+            f"McNemar b={bb} c={cc} p={_mcnemar(bb, cc):.4f}"
+        )
+    print()
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("run_a", metavar="A")
-    parser.add_argument("run_b", metavar="B")
+    parser.add_argument("run_a", metavar="A", nargs="?")
+    parser.add_argument("run_b", metavar="B", nargs="?")
     parser.add_argument("--k", type=int, default=8)
+    parser.add_argument(
+        "--arm-baseline",
+        action="store_true",
+        help="compare one reranked run file against its own baseline arm (D25); pass only A",
+    )
     args = parser.parse_args(argv)
+    if args.arm_baseline:
+        if not args.run_a or args.run_b:
+            parser.error("--arm-baseline takes exactly one run file")
+        return compare_arms(Path(args.run_a), args.k)
+    if not args.run_a or not args.run_b:
+        parser.error("pass two run files, or one with --arm-baseline")
     return compare(Path(args.run_a), Path(args.run_b), args.k)
 
 
