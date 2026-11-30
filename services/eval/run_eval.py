@@ -113,6 +113,7 @@ def _hits_json(hits: list[dict[str, Any]], with_score: bool) -> list[dict[str, A
             "chunk_id": hit["chunk_id"],
             "doc_id": hit["doc_id"],
             "page": hit["page"],
+            "tokens": hit.get("token_count"),
             **({"score": round(hit["score"], 4)} if with_score else {}),
             **(
                 {"rerank_score": round(hit["rerank_score"], 4)}
@@ -144,6 +145,7 @@ def _context(
     doc_titles: dict[str, str] | None = None,
     candidate_docs: int | None = None,
     rerank: bool = False,
+    pool: int | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The chunks this item's mode feeds the model, plus the mode's timing/rank fields."""
     doc_titles = doc_titles or {}
@@ -193,7 +195,7 @@ def _context(
             "scope": scope,
             **({"stage1_rank": stage1_rank} if candidate_docs is not None else {}),
         }
-    hits = retrieve(question, k=k, conn=conn, retriever=retriever, doc_id=doc_id)
+    hits = retrieve(question, k=k, conn=conn, retriever=retriever, doc_id=doc_id, pool=pool)
     return hits, {
         "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
         "doc_rank": doc_rank(hits, item["doc_id"]),
@@ -247,6 +249,7 @@ def evaluate(
     doc_titles: dict[str, str] | None = None,
     candidate_docs: int | None = None,
     rerank: bool = False,
+    pool: int | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Retrieve (or fetch the gold page), then optionally answer, once per gold item."""
     rows: list[dict[str, Any]] = []
@@ -273,6 +276,7 @@ def evaluate(
                     doc_titles=doc_titles,
                     candidate_docs=candidate_docs,
                     rerank=rerank,
+                    pool=pool,
                 )
             except psycopg.OperationalError:
                 counts["db_reconnects"] += 1
@@ -293,6 +297,7 @@ def evaluate(
                         doc_titles=doc_titles,
                         candidate_docs=candidate_docs,
                         rerank=rerank,
+                        pool=pool,
                     )
                 except psycopg.OperationalError as exc:
                     # Still down: record the item as un-contexted and keep the run alive rather
@@ -391,6 +396,21 @@ def main(argv: list[str] | None = None) -> int:
         help="two-stage retrieval: rank contracts first, then chunks inside the top N (D21)",
     )
     parser.add_argument(
+        "--pool-depth",
+        type=int,
+        default=None,
+        metavar="N",
+        help="hybrid runs: pull N candidates per signal before RRF fusion (default max(k, 50)); "
+        "fixing it above k holds the ordering constant while k moves, for a depth curve (D26)",
+    )
+    parser.add_argument(
+        "--ks",
+        default=None,
+        metavar="LIST",
+        help="comma-separated cut points to score, all <= k (e.g. 8,20,30,40,50,60); "
+        "defaults to the standard sets below",
+    )
+    parser.add_argument(
         "--rerank",
         action="store_true",
         help="reorder the hybrid candidate pool with a cross-encoder before truncating (D25); "
@@ -454,14 +474,21 @@ def main(argv: list[str] | None = None) -> int:
         doc_titles=doc_titles,
         candidate_docs=args.candidate_docs,
         rerank=args.rerank,
+        pool=args.pool_depth,
     )
     seconds = time.perf_counter() - started
 
     # A reranked run reports the product point (8) and the deeper cut in one file: reordering the
-    # whole pool is global, so k=8 is the same ordering truncated (D25).
-    ks = tuple(sorted({*DEFAULT_KS, args.k})) if args.rerank else (
-        (1, 3, args.k) if args.k not in DEFAULT_KS else DEFAULT_KS
-    )
+    # whole pool is global, so k=8 is the same ordering truncated (D25). An explicit --ks does the
+    # same for a depth curve, where every cut is a prefix of one fused ordering (D26).
+    if args.ks:
+        ks = tuple(sorted(int(value) for value in args.ks.split(",") if value.strip()))
+        if max(ks) > args.k:
+            raise SystemExit(f"--ks asks for {max(ks)} but --k is {args.k}; k must cover every cut")
+    elif args.rerank:
+        ks = tuple(sorted({*DEFAULT_KS, args.k}))
+    else:
+        ks = (1, 3, args.k) if args.k not in DEFAULT_KS else DEFAULT_KS
     if args.mode == "retrieval":
         metrics = summarise(rows, ks=ks)
         answer_note = (
@@ -473,6 +500,19 @@ def main(argv: list[str] | None = None) -> int:
             "retrieval metrics not computed: oracle mode hands the model the gold page, so "
             "recall/MRR would be 1.0 by construction"
         )
+    if args.pool_depth is not None:
+        # The curve's ceiling, and the price of each cut point: passage tokens the model would read.
+        metrics[f"pool_page_recall@{args.pool_depth}"] = round(
+            sum(1 for row in rows if row.get("page_rank") is not None) / len(rows), 4
+        )
+        for cut in ks:
+            totals = sorted(
+                sum(hit.get("tokens") or 0 for hit in (row.get("hits") or [])[:cut])
+                for row in rows
+                if row.get("hits")
+            )
+            if totals:
+                metrics[f"context_tokens@{cut}"] = totals[len(totals) // 2]
     if args.rerank:
         metrics.update(summarise_baseline(rows, ks=ks))
         metrics[f"pool_page_recall@{RERANK_POOL}"] = round(
@@ -520,6 +560,7 @@ def main(argv: list[str] | None = None) -> int:
         "scope": args.scope if args.mode == "retrieval" else None,
         "name_contract": args.name_contract if args.mode == "retrieval" else None,
         "candidate_docs": args.candidate_docs if args.mode == "retrieval" else None,
+        "retrieval_pool": args.pool_depth if args.mode == "retrieval" else None,
         "rerank": (
             {
                 "model": RERANK_MODEL,
@@ -553,6 +594,12 @@ def main(argv: list[str] | None = None) -> int:
                 f"; then reordered by the {RERANK_MODEL} cross-encoder over {RERANK_POOL} "
                 "candidates (D25)"
                 if args.rerank
+                else ""
+            )
+            + (
+                f"; per-signal candidate pool fixed at {args.pool_depth}, cut points {list(ks)} "
+                "of one fused ordering (depth curve, D26)"
+                if args.pool_depth is not None
                 else ""
             )
             if args.mode == "retrieval"

@@ -117,9 +117,14 @@ METRIC_DEFINITIONS = {
         "reranker runs only (D25): MRR of the same pool in its original RRF order"
     ),
     "pool_page_recall@N": (
-        "reranker runs only (D25): share of gold items whose page is anywhere in the N hybrid candidates "
-        "before reranking. The ceiling on every reranked rate: reordering cannot create a hit the "
-        "pool does not contain"
+        "share of gold items whose page is anywhere in the N-deep fused candidate ordering: the ceiling "
+        "of the depth curve (D26), and for reranker runs (D25) the ceiling before reranking, since "
+        "reordering cannot create a hit the pool does not contain"
+    ),
+    "context_tokens@K": (
+        "depth-curve runs only (D26): median over items of the summed `token_count` of the first K "
+        "retrieved chunks. The passage-token context a model reads at that depth -- the price side of "
+        "the dose-response, reported at every K"
     ),
     "rerank_ms_median": (
         "reranker runs only (D25): median wall time of the cross-encoder call per item, CPU, "

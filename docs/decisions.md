@@ -775,3 +775,142 @@ does the paired test from the single run file, so the two arms cannot drift.
 any score normalisation are untuned and unexamined. Page-level only: a page in the top k can still
 produce a wrong answer. n=30, so a 3-item difference is ~10 points and both arms' intervals overlap
 heavily; the honest reading is "no measured improvement", not "proven harm".
+
+## D26 — Retrieval-depth dose-response between 20 and 60 slots: metric, comparison and decision rule pre-registered
+**2026-11-30, written before the run.** D25 showed the cross-encoder could not add anything because
+only 8 of 30 gold pages were in the 50-candidate pool: at k=20 it reached the ceiling exactly, so
+ordering was not the constraint — membership was. That leaves depth as the one measured lever still
+unexplored, and it has been measured only in fragments: 6/30 at k=8 (D19), 8/30 for a standalone
+k=20 request (D21), 10/30 at 20 slots and 16/30 at 60 slots inside the D23 drill run. Those numbers
+do not line up because each came from a different fusion depth (D23's own caveat).
+
+**What is measured.** One unscoped hybrid query per gold item with the per-signal candidate pool
+**fixed at 60** for every cut point, fused by the same RRF (k=60) as the default retriever, then
+truncated at K ∈ {20, 30, 40, 50, 60}. Because the pool is fixed, the five cuts are prefixes of one
+ordering: the K=30 set contains the K=20 set. This is a dose-response in **citation slots**, which is
+what the model actually reads, and it removes the D23 inconsistency by construction — every point
+on the curve comes from identical retrieval.
+
+The per-signal pool is deliberately not varied here. At K=20 a 20-deep per-signal fusion is a
+different ranking, not a prefix of the 60-deep one; that comparison is the D23 caveat, not this
+question, and mixing the two would confound "more slots" with "a different fusion".
+
+**Metrics.** Unchanged definitions (D14/D20): `page_rank` = rank of the first chunk whose `doc_id`
+**and** `page` equal the gold item's; `recall@K` its share with rank ≤ K; `doc_recall@K` the
+contract-hit rate; `MRR@60` the mean reciprocal rank. Two additions, both defined here before use:
+
+- `pool_page_recall@60` — share of items whose gold page is anywhere in the 60-deep fused ordering.
+  It is the ceiling of the curve and equals `recall@60`.
+- `context_tokens@K` — median over items of the summed `token_count` of the first K retrieved chunks,
+  i.e. the passage-token context a model would read at that depth. This is the **price** side of the
+  curve; it is reported at every K, not only the chosen one.
+
+Every rate carries a Wilson 95% interval. Marginal yield per 10-slot band (`K−10 → K`) is reported as
+a count of newly-found items, derived from the per-item ranks in the run file.
+
+**Pre-registered expectations, recorded so a surprise is visible.** The D23 run's 60-deep fusion gave
+10/30 at 20 slots and 16/30 at 60, so the curve should land near 10/30 at K=20, ~12–13 at 30, ~14 at
+40, ~15 at 50 and 15–16 at 60: roughly **1.5–2 items per extra 10 slots**, with diminishing returns
+after 40. If the K=20 point reproduces **10/30** rather than the standalone run's 8/30, that confirms
+D23's caveat is about fusion depth and not an error. A curve that is flat between 20 and 60 would
+contradict D23 and would need explaining before anything is adopted.
+
+**Comparison, pre-registered.** Two inferential comparisons only, because the curve itself is nested
+and therefore monotone by construction — a Wilcoxon/McNemar test between adjacent cuts would be
+testing arithmetic:
+
+1. **K=20 here vs the published standalone k=20 run** (`docs/runs/20261129T115722Z-unscoped-k20.json`,
+   8/30): paired McNemar + 2,000-resample paired bootstrap. This isolates the fusion-depth effect at
+   identical citation depth and is the test of D23's caveat.
+2. **K=60 here vs the published k=20 run**: paired McNemar + bootstrap on the 40 extra slots. This is
+   the "is more context worth it" test, and it is the only one that could justify a deeper default.
+
+Both use `services/eval/compare_runs.py`, which reads run files only.
+
+**Adoption rule, pre-registered.** The product default stays **k=8** unless some K satisfies all of:
+
+1. `recall@K` beats the published k=8 baseline (6/30) by **at least +6/30** (20 percentage points);
+2. paired against that baseline, McNemar `p < 0.05` and the bootstrap 95% CI of the difference
+   excludes 0;
+3. median `context_tokens@K` ≤ **10,000**, i.e. about 3× the current k=8 context.
+
+Among the K that pass, the adopted depth is the **smallest** passing K, not the largest: extra slots
+beyond the first passing point buy fewer items per token and every slot is paid for on every query.
+Condition 3 is a product budget, not a statistical one, and it is set before the numbers are seen —
+if the curve turns out to be affordable only at 20–30 slots, that is the answer, and if no K passes,
+k=8 stays and the curve is published as the measured price of context.
+
+**What this does not measure:** per-signal fusion depth (the D23 caveat), lexical-only or dense-only
+depth curves, two-stage or drill pools, reranking (D25), any answer-quality effect of a longer
+context (that needs generation quota and its own pre-registration), and latency under concurrency.
+
+**Measured result (run `docs/runs/20261130T081536Z-depth60.json`, 30 gold items, unscoped hybrid,
+per-signal pool fixed at 60, cut points 8/20/30/40/50/60, no generation, no quota; Wilson 95%
+intervals; wall 87.0 s).** Every point is a prefix of one fused ordering.
+
+| K | clause page | Wilson 95% | contract hit | median context tokens |
+|---|---|---|---|---|
+| 8 | **5/30 (0.1667)** | [0.073, 0.336] | 7/30 (0.2333) | 3,657 |
+| 20 | **10/30 (0.3333)** | [0.192, 0.512] | 16/30 (0.5333) | 8,852 |
+| 30 | **10/30 (0.3333)** | [0.192, 0.512] | 16/30 (0.5333) | 13,084 |
+| 40 | **11/30 (0.3667)** | [0.219, 0.545] | 17/30 (0.5667) | 17,153 |
+| 50 | **13/30 (0.4333)** | [0.274, 0.608] | 19/30 (0.6333) | 21,239 |
+| 60 | **16/30 (0.5333)** | [0.361, 0.698] | 22/30 (0.7333) | 25,572 |
+
+`pool_page_recall@60` = **16/30 (0.5333)** [0.361, 0.698] — the curve ends exactly at its ceiling,
+and reproduces D23's 16/30 at 60 slots from an independent run. MRR@60 0.0762. Cost is ~426 passage
+tokens per slot; 60 slots is **6.99×** the k=8 context.
+
+Marginal yield by band: 8→20 **+5**, 20→30 **0**, 30→40 **+1**, 40→50 **+2**, 50→60 **+3**.
+
+**Paired against the published k=8 baseline (6/30), same items:**
+
+| K | recall | diff | bootstrap 95% | McNemar |
+|---|---|---|---|---|
+| 20 | 10/30 | +0.1333 | [+0.0333, +0.2667] | b=4 c=0, p=0.1336 |
+| 30 | 10/30 | +0.1333 | [+0.0333, +0.2667] | b=4 c=0, p=0.1336 |
+| 40 | 11/30 | +0.1667 | [+0.0333, +0.3333] | b=5 c=0, p=0.0736 |
+| 50 | 13/30 | +0.2333 | [+0.1000, +0.4000] | b=7 c=0, p=0.0233 |
+| 60 | 16/30 | +0.3333 | [+0.1667, +0.5000] | b=10 c=0, p=0.0044 |
+
+And the two pre-registered fusion/depth comparisons: **K=20 here vs the published standalone k=20
+run** is 10/30 vs 8/30, McNemar b=2 c=0, p=0.4795, CI [+0.0000, +0.1667] — the D23 caveat confirmed
+in direction (a 60-deep fusion finds two more pages at the same 20 slots) but not significantly, on
+30 items. **K=60 vs the published k=20** is 16/30 vs 8/30, b=8 c=0, p=0.0133, CI [+0.1333, +0.4333].
+At the small end, this run's own k=8 point is 5/30 against the published 6/30 (b=0 c=1, p=1.0): a
+60-deep fusion is one item *worse* at k=8, so fusion depth is not free at small k either.
+
+**The pre-registered decision rule fails for every K, and the way it fails is the finding.**
+
+| K | (1) ≥ +6/30 over k=8 | (2) p<0.05 and CI excludes 0 | (3) ≤ 10,000 tokens | passes |
+|---|---|---|---|---|
+| 20 | +4 ✗ | p=0.1336 ✗ | 8,852 ✓ | no |
+| 30 | +4 ✗ | p=0.1336 ✗ | 13,084 ✗ | no |
+| 40 | +5 ✗ | p=0.0736 ✗ | 17,153 ✗ | no |
+| 50 | +7 ✓ | p=0.0233 ✓ | 21,239 ✗ | no |
+| 60 | +10 ✓ | p=0.0044 ✓ | 25,572 ✗ | no |
+
+**k=8 stays the default.** The depths that beat the current product by a statistically significant
+margin (50 and 60) each need 2.1–2.6× the pre-registered context budget, and the only depths inside
+the budget (8–20 slots) buy +4/30 with p=0.13. On this evidence more context does work; it is simply
+priced above what the product can spend per query. That is the measured answer, not a failed run.
+
+**What the curve's shape says, and what it does not.** The plateau at 20→30 is not a property of
+"30 slots" in general: in this ordering the 16 reachable gold pages sit at ranks
+**[1, 4, 5, 6, 8, 9, 10, 12, 13, 20]** and then **[38, 43, 48, 54, 57, 58]** — nothing between 21 and
+37 — so the band 20→30 can only contain zero items here. The pre-registered expectation of a smooth
+1.5–2 items per band was wrong in the middle of the curve and right at its ends; one 30-item ordering
+cannot tell "depth has a threshold near slot 38" from "these 30 questions happen to cluster". The
+per-clause split is consistent with D19/D25 though: governing law gains most of the deep items
+(4 → 8 → 8 → 9 → 10 → 12 at 8/20/30/40/50/60) against termination's 1 → 2 → 2 → 2 → 3 → 4, i.e. the
+extra slots buy *contract identification* on near-identical clauses, not within-contract precision.
+
+**Not adopted, and not because depth failed.** Depth is the first lever measured here that moves the
+product number with a significant result (16/30 at 60 slots, p=0.0044). What blocks it is the token
+budget set before the run. Revisiting that budget — or measuring whether a shorter, clause-level chunk
+gets the same page for half the tokens — is a new pre-registration, not an edit to this rule.
+
+**Unverified.** One corpus, one fusion (RRF k=60), one ordering per item; the fusion depth is fixed at
+60 and its effect is only measured at k=8 (5 vs 6) and k=20 (10 vs 8). Page-level only: a page in the
+top 60 can still yield a wrong answer, and no answer was generated. n=30, so a 3-item band is ~10
+points. No latency-under-concurrency measurement; only wall clock (87.0 s for 30 items, 2.9 s/item).

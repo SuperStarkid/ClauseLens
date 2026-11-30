@@ -648,3 +648,82 @@ uv run python -m services.eval.run_eval --rerank --k 20 --no-generate --tag rera
 uv run python -m services.eval.compare_runs --arm-baseline docs/runs/20261130T080622Z-rerank20.json --k 8
 uv run python -m services.eval.compare_runs --arm-baseline docs/runs/20261130T080622Z-rerank20.json --k 20
 ```
+
+## 2026-11-30 — Retrieval-depth dose-response, 20–60 slots: more context works, the budget does not stretch to it
+
+Run file: `docs/runs/20261130T081536Z-depth60.json`. Metric, cut points, comparisons and the
+adoption rule were fixed in **D26 before the run**. 30 gold items, unscoped hybrid retrieval with the
+per-signal candidate pool **held at 60** so every cut point is a prefix of one fused ordering, no
+generation, no quota, wall 87.0 s. This removes the fusion-depth inconsistency D23 had to caveat.
+
+| K | clause page | Wilson 95% | contract hit | median context tokens |
+|---|---|---|---|---|
+| 8 | 5/30 (0.1667) | [0.073, 0.336] | 7/30 (0.2333) | 3,657 |
+| 20 | **10/30 (0.3333)** | [0.192, 0.512] | 16/30 (0.5333) | 8,852 |
+| 30 | 10/30 (0.3333) | [0.192, 0.512] | 16/30 (0.5333) | 13,084 |
+| 40 | 11/30 (0.3667) | [0.219, 0.545] | 17/30 (0.5667) | 17,153 |
+| 50 | 13/30 (0.4333) | [0.274, 0.608] | 19/30 (0.6333) | 21,239 |
+| 60 | **16/30 (0.5333)** | [0.361, 0.698] | 22/30 (0.7333) | 25,572 |
+
+`pool_page_recall@60` = 16/30 (0.5333) [0.361, 0.698]: the curve ends at its own ceiling and
+independently reproduces D23's 16/30 at 60 slots. MRR@60 0.0762. Marginal yield per band: 8→20 **+5**,
+20→30 **0**, 30→40 **+1**, 40→50 **+2**, 50→60 **+3**. Context cost is ~426 tokens per slot, so
+60 slots is **6.99×** the k=8 context.
+
+### Paired against the published baselines (same 30 items)
+
+| comparison | depth arm | published | diff | bootstrap 95% | McNemar |
+|---|---|---|---|---|---|
+| K=20 vs published k=20 | 10/30 | 8/30 | +0.0667 | [+0.0000, +0.1667] | b=2 c=0, p=0.4795 |
+| K=60 vs published k=20 | 16/30 | 8/30 | +0.2667 | [+0.1333, +0.4333] | b=8 c=0, p=0.0133 |
+| depth K=50 vs published k=8 | 13/30 | 6/30 | +0.2333 | [+0.1000, +0.4000] | b=7 c=0, p=0.0233 |
+| depth K=60 vs published k=8 | 16/30 | 6/30 | +0.3333 | [+0.1667, +0.5000] | b=10 c=0, p=0.0044 |
+| depth k=8 vs published k=8 | 5/30 | 6/30 | −0.0333 | [−0.1000, +0.0000] | b=0 c=1, p=1.0000 |
+
+The first row is D23's caveat measured directly: a 60-deep fusion finds two more pages than a 50-deep
+one at the same 20 slots (10 vs 8), in the expected direction but not significantly at n=30. The last
+row is the other end of the same effect — at k=8 the deeper fusion is one item *worse* (5 vs 6), so
+fusion depth trades small-k precision for deep recall and is not free.
+
+### Verdict: k=8 stays the default
+
+The pre-registered rule needed, at some K, a ≥ +6/30 gain over the k=8 baseline, McNemar p<0.05 with
+a bootstrap CI excluding 0, and median context ≤ 10,000 tokens. No K passes:
+
+| K | ≥ +6/30 | p<0.05, CI excludes 0 | ≤ 10,000 tokens | passes |
+|---|---|---|---|---|
+| 20 | +4 ✗ | p=0.1336 ✗ | 8,852 ✓ | **no** |
+| 30 | +4 ✗ | p=0.1336 ✗ | 13,084 ✗ | **no** |
+| 40 | +5 ✗ | p=0.0736 ✗ | 17,153 ✗ | **no** |
+| 50 | +7 ✓ | p=0.0233 ✓ | 21,239 ✗ | **no** |
+| 60 | +10 ✓ | p=0.0044 ✓ | 25,572 ✗ | **no** |
+
+**Depth is the first lever here that demonstrably moves the product number** — 6/30 → 16/30 with
+p=0.0044 — and it is rejected on price, not on effect: the significant depths need 2.1–2.6× the
+pre-registered context budget, while the depths inside the budget buy +4/30 at p=0.13. That is a
+different and more useful kind of negative than D21/D23/D25: the mechanism works, the cost is what
+fails.
+
+### What the shape says, and what it cannot
+
+- The 20→30 plateau is an artefact of this ordering, not a law: the 16 reachable pages sit at ranks
+  [1, 4, 5, 6, 8, 9, 10, 12, 13, 20] and then [38, 43, 48, 54, 57, 58], so no page exists between 21
+  and 37. One 30-item ordering cannot distinguish "a threshold near slot 38" from "these questions
+  cluster".
+- The deep gains are mostly contract identification on boilerplate: governing law goes
+  4 → 8 → 8 → 9 → 10 → 12 across 8/20/30/40/50/60, termination 1 → 2 → 2 → 2 → 3 → 4. Extra slots let
+  the retriever pick the right agreement among near-identical clauses; they do not sharpen
+  within-contract page ranking.
+- Page-level only: a page in the top 60 can still produce a wrong answer. No answer was generated, so
+  this says nothing about answer quality at a longer context — that needs quota.
+- n=30: a 10-slot band is worth 1–3 items, so the middle of the curve is noisy by construction, even
+  though the endpoints are not.
+- Fusion depth is fixed at 60 and its effect is only probed at two points (k=8 and k=20), not swept.
+
+Reproduce (no API key, no quota; ~90 s):
+
+```bash
+uv run python -m services.eval.run_eval --pool-depth 60 --k 60 --ks 8,20,30,40,50,60 --no-generate --tag depth60
+uv run python -m services.eval.compare_runs docs/runs/20261130T081536Z-depth60.json docs/runs/20261129T101248Z-unscoped-hybrid.json --k 60
+uv run python -m services.eval.compare_runs docs/runs/20261130T081536Z-depth60.json docs/runs/20261129T115722Z-unscoped-k20.json --k 20
+```

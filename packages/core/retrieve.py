@@ -88,6 +88,7 @@ def retrieve(
     retriever: str = "hybrid",
     doc_id: str | None = None,
     candidate_docs: int | None = None,
+    pool: int | None = None,
 ) -> list[dict[str, Any]]:
     """Top-k chunks for `question`. Pass `conn` to reuse a connection (API path).
 
@@ -103,6 +104,10 @@ def retrieve(
     When `candidate_docs` is given, stage one ranks contracts and stage two retrieves
     chunks only inside the top `candidate_docs` contracts (D21). It is ignored when
     `doc_id` already scopes the search, since the contract is known.
+
+    `pool` overrides how deep each signal is pulled before RRF fusion (default
+    `max(k, POOL)`). Fixing it above `k` holds the fused ordering constant while the
+    truncation point moves, which is what makes the depth curve prefix-consistent (D26).
     """
     if retriever not in ("dense", "lexical", "hybrid"):
         raise ValueError(f"unknown retriever: {retriever!r}")
@@ -113,7 +118,7 @@ def retrieve(
     try:
         if candidate_docs is not None and doc_id is None:
             doc_id = identify_contracts(question, conn=conn, limit=candidate_docs)
-        return _rank_chunks(question, conn, k, retriever, doc_id)
+        return _rank_chunks(question, conn, k, retriever, doc_id, pool=pool)
     finally:
         if own_connection:
             conn.close()
@@ -173,16 +178,21 @@ def _rank_chunks(
     k: int,
     retriever: str,
     doc_id: str | list[str] | None,
+    pool: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Chunk-level retrieval restricted to `doc_id` (one contract, or a candidate set)."""
+    """Chunk-level retrieval restricted to `doc_id` (one contract, or a candidate set).
+
+    `pool` is the per-signal candidate depth for the hybrid fusion; `None` keeps the default
+    `max(k, POOL)` and therefore the behaviour of every run before D26.
+    """
     if retriever == "dense":
         return db.search(conn, embed_query(question), k, doc_id=doc_id)
     if retriever == "lexical":
         return db.lexical_search(conn, question, k, doc_id=doc_id)
     # hybrid: pull a wider candidate pool from each signal, then fuse by RRF.
-    pool = max(k, POOL)
-    dense_hits = db.search(conn, embed_query(question), pool, doc_id=doc_id)
-    lex_hits = db.lexical_search(conn, question, pool, doc_id=doc_id)
+    depth = max(k, POOL) if pool is None else max(k, pool)
+    dense_hits = db.search(conn, embed_query(question), depth, doc_id=doc_id)
+    lex_hits = db.lexical_search(conn, question, depth, doc_id=doc_id)
     return _rrf_fuse(dense_hits, lex_hits, k)
 
 

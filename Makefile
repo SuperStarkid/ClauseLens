@@ -4,7 +4,7 @@
 PY := uv run python
 RUN ?= docs/runs/20261128T192629Z-full.json
 
-.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade eval-drill eval-rerank compare-arms
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade eval-drill eval-rerank compare-arms eval-depth
 
 setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
 	uv sync
@@ -62,6 +62,9 @@ eval-drill:       ## per-contract drill-down at a slot budget (D23): make eval-d
 
 compare-answers:  ## paired answer comparison of two runs: make compare-answers A=... B=...
 	$(PY) -m services.eval.compare_answers $(A) $(B)
+
+eval-depth:       ## retrieval-depth curve 20..60 at a fixed 60-deep fusion, no quota (D26)
+	$(PY) -m services.eval.run_eval --pool-depth 60 --k 60 --ks 8,20,30,40,50,60 --no-generate --tag depth60
 
 eval-rerank:      ## cross-encoder rerank of the hybrid pool, no quota (D25); one run covers k=8 and k=20
 	$(PY) -m services.eval.run_eval --rerank --k 20 --no-generate --tag rerank20

@@ -23,6 +23,7 @@ are published, and never edited afterwards.
 | `20261129T133715Z-oracle20.json` | **oracle (generation-only)**, first 20 items: 13 answered, 7 provider failures (2 × 503, 5 × 429) (D24) |
 | `20261129T134037Z-oracle20.json` | cache replay of the oracle run: same 13 answers, adds run-level token totals (D24) |
 | `20261130T080622Z-rerank20.json` | cross-encoder rerank of the hybrid 50-candidate pool, 30 items: 3/30 at k=8 vs 6/30 baseline, 8/30 at k=20 vs 8/30 (D25, not adopted) |
+| `20261130T081536Z-depth60.json` | retrieval-depth curve 20/30/40/50/60 slots with a fixed 60-deep fusion, 30 items: 10/30 to 16/30 pages, ceiling 16/30 (D26, not adopted on the token budget) |
 
 Each file carries its own configuration: embed model, generation model and prompt version, k,
 gold-set sha256, per-item ranks/citations/answers, metric definitions and the `unmeasured` list.
