@@ -22,6 +22,7 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | Prompt budget covers the API ceiling (`MAX_K=60`) | **DONE** | `MAX_CONTEXT_CHARS=56,000`, offline probe 60/60 delivered |
 | Eval one-shot mode fails fast | **DONE** | `no_attempt_left` guard in `packages/core/models/gemini.py` |
 | Latency harness: 2 connection arms × W workers, nearest-rank percentiles, per-request chunk hashes | **DONE** | `services/eval/run_latency.py`, `make latency` (D29) |
+| API connection pool (`psycopg_pool`), `/ask` reuses connections | **DONE** | `services/api/app.py`; `CLAUSELENS_DB_POOL=0` keeps the old path for the A/B (D31) |
 
 ## 2. Product contract fields (`POST /ask`)
 
@@ -50,7 +51,7 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | `drill_page_recall@N×c`, `drill_page_rank`, `drill_contract_recall` | **MEASURED** | 7/10/15 of 30 at 20/40/60 slots (D23) |
 | `unscoped_page_recall@B` | **MEASURED** | 10/16 of 30 at 20/60 slots |
 | median context tokens | **MEASURED** | 3,657 page k=8; 6,164 clause k=40; 9,169 clause k=60 |
-| retrieval latency under concurrency | **MEASURED** | clause k=40, 30 items × 3 passes × 2 connection arms × W 1/2/4/8: 1,729.9 ms p50 at W=1 `reused`, 2,419.8 ms at W=4 (4,050.5 / 6,065.8 p95), 2.75× throughput at W=4; `per_request` p50 2.63× at W=1 (2026-11-30, D29) |
+| retrieval latency under concurrency | **MEASURED** | in-process clause k=40 (D30): 2,461.4 ms p50 at W=1 `reused`, 2,613.5 ms at W=4; API `/ask` over HTTP (D31): pool 1,962.8 ms p50 at W=1 and 1,868.7 ms at W=4 vs no-pool 4,194.0 / 3,297.4; 720/720 sets equal |
 | other chunk windows than 160/40 | **TODO** | one window measured; any other is a new pre-registration |
 
 ## 4. Answer metric fields
@@ -92,7 +93,7 @@ Sizes are planning estimates, not measurements.
 | 3 | 30-item retrieval-mode answer run (the whole gold set) | **M** — 30 requests | billing **or** 2 more free-tier days | quota |
 | 4 | 30-item oracle run (23 items still unmeasured) | **M** — 30 requests | billing **or** 2 days | quota |
 | 5 | Write D28's outcome and the first answer number at the adopted default into `docs/results.md` | **S** | #1, #2 | #1 |
-| 6 | Generation latency under concurrency (retrieval latency is measured: D29) | **M** — a run | generation burns requests | quota |
+| 6 | Generation latency under concurrency (retrieval latency is measured: D30/D31) | **M** — a run | generation burns requests | quota |
 | 7 | Cost per question in currency | **S** — one paid call, record the price source | billing enabled | billing decision |
 | 8 | Citation verification: does the cited page support the answer? | **L** — new check, labels, metric, pre-registration | — | nothing; it is the largest single gap |
 | 9 | Broaden the gold set: 2 of CUAD's 41 clause types are covered | **L** — selection + annotation + a new freeze (invalidates comparability) | — | design choice |

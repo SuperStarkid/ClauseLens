@@ -8,8 +8,10 @@ registering the `vector` type on the connection. That keeps this module importab
 and its CLI usable before the extension exists, at the cost of ~5 KB of text per
 query, which is nothing next to the model call.
 
-Every statement runs on an autocommit connection: Neon is remote, so a transaction
-spanning the whole load would hold locks for the duration of a network transfer.
+Connections are autocommit: Neon is remote, so a transaction spanning the whole bulk load
+would hold locks for the duration of a network transfer. The exception is a dense ANN scan,
+which runs in an explicit transaction so `hnsw.ef_search` can be bound to it
+transaction-locally (D30).
 """
 
 from __future__ import annotations
@@ -71,22 +73,25 @@ def init_schema(conn: psycopg.Connection) -> None:
 
 @contextmanager
 def ensure_ef_search(conn: psycopg.Connection, depth: int):
-    """Raise pgvector's HNSW candidate list to `depth` for the transaction that runs the scan.
+    """Bind pgvector's HNSW candidate list to the transaction that runs one dense scan.
 
     pgvector defaults `hnsw.ef_search` to 40 and an HNSW scan returns **at most** that many rows,
-    so `LIMIT 60` silently yielded 40 (D27). Setting it to at least `depth` makes the returned
-    count match `LIMIT`; below 40 nothing changes, so runs at k <= 40 are unaffected.
+    so `LIMIT 60` silently yielded 40 (D27). Raising it is only sound transaction-locally: a
+    session-level setting can be left on a pooled backend and applied to another request's scan
+    (the D29 defect), so `set_config(..., true)` (SQL `SET LOCAL`) and the scan must share one
+    transaction.
 
-    The setting is **transaction-local** (`set_config(..., true)`) and is issued in the same
-    transaction as the scan it governs, so a transaction pooler cannot drop or reuse it across
-    requests (the defect D29 found). `set_config` is used because `SET` cannot take a bound
-    parameter; the context manager opens the transaction on an otherwise-autocommit connection.
+    Use as a context manager and put the scan inside the block -- a bare call does nothing. On an
+    otherwise-autocommit connection this issues `BEGIN`/`COMMIT` around the block; if the caller
+    already has a transaction open it nests a savepoint instead, and the setting then lasts until
+    that outer transaction ends. Below 40 the block is a no-op and opens no transaction. One
+    connection must not be shared by concurrent threads, which `db.connect()`-per-request avoids.
     """
-    if depth > 40:
-        with conn.transaction():
-            conn.execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(int(depth)),))
-            yield
-    else:
+    if depth <= 40:
+        yield
+        return
+    with conn.transaction():
+        conn.execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(int(depth)),))
         yield
 
 

@@ -982,7 +982,7 @@ nearest-rank on the sorted sample, so every value below is an observed request.
 
 `reused` = one connection per worker for all its requests (a warm pool); `per_request` = a
 connection opened and closed per request, which is what `/ask` does today. Wall per configuration
-was 250.2 / 213.5 / 78.6 / 32.5 s (`reused`) and 423.8 / 205.4 / 106.2 / 50.9 s (`per_request`).
+was 246.6 / 214.9 / 78.5 / 32.5 s (`reused`) and 436.8 / 204.9 / 106.2 / 50.8 s (`per_request`).
 
 ### The three pre-registered readings, judged
 
@@ -1043,4 +1043,87 @@ Reproduce (no API key, no quota; ~25 min):
 
 ```bash
 uv run python -m services.eval.run_latency --tag latency40
+```
+
+---
+
+## 2026-12-01 — API `/ask` with a connection pool: ~2× the p50 of per-request connects (D31)
+
+Run file: `docs/runs/20261201T143118Z-api-latency40.json`. This is the first latency run over
+HTTP: a real uvicorn process on 127.0.0.1 serves `POST /ask`, generation is disabled
+(`GEMINI_API_KEY` empty), and the client keeps one HTTP connection per worker so the variable is
+the server's database connection, not client TCP setup. Protocol, arms and the pre-registered
+reading were fixed in **D31 before the run**; the invalidation rule is D29's amended rule carried
+forward.
+
+30 frozen gold questions × 3 passes = 90 requests per configuration, 2 arms × W ∈ {1, 2, 4, 8} =
+720 requests, **0 errors, wall 1,375.2 s**. `http_ms` is the client wall around the full request
+and response; `retrieval_ms` is the server handler's own timer, which starts after `get_conn`
+yields and therefore excludes connection acquisition.
+
+| workers | pool http p50 | p95 | p99 | pool server p50 | no-pool http p50 | p95 | p99 | no-pool server p50 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | **1,962.8 ms** | 2,940.5 | 7,322.7 | 1,961.0 | **4,194.0 ms** | 6,227.0 | 10,940.0 | 2,225.0 |
+| 2 | **1,745.0** | 4,116.6 | 4,909.1 | 1,743.0 | **3,475.9** | 6,247.3 | 7,065.5 | 1,894.0 |
+| 4 | **1,868.7** | 4,079.3 | 5,423.9 | 1,809.0 | **3,297.4** | 5,969.0 | 6,826.5 | 1,760.0 |
+| 8 | **2,300.9** | 7,211.3 | 12,465.6 | 2,292.0 | **4,334.9** | 7,865.3 | 11,751.7 | 2,103.0 |
+
+Throughput (req/s): pool 0.46 / 0.97 / 1.79 / 2.25; no-pool 0.22 / 0.50 / 1.04 / 1.56. Wall per
+configuration: pool 195.0 / 92.9 / 50.2 / 40.0 s; no-pool 405.5 / 180.6 / 86.4 / 57.7 s.
+
+### The causal comparison: same code, same HTTP layer
+
+| workers | pool http p50 | no-pool http p50 | pool / no-pool | speedup | pool server p50 | no-pool server p50 | server ratio |
+|---|---|---|---|---|---|---|---|
+| 1 | 1,962.8 | 4,194.0 | 0.47 | **2.14×** | 1,961.0 | 2,225.0 | 0.88 |
+| 2 | 1,745.0 | 3,475.9 | 0.50 | **1.99×** | 1,743.0 | 1,894.0 | 0.92 |
+| 4 | 1,868.7 | 3,297.4 | 0.57 | **1.76×** | 1,809.0 | 1,760.0 | 1.03 |
+| 8 | 2,300.9 | 4,334.9 | 0.53 | **1.88×** | 2,292.0 | 2,103.0 | 1.09 |
+
+The server-side p50 is within 12% across arms while the client-side p50 differs by 1.8-2.1×. That
+is the mechanism, not a coincidence: the handler's timer starts after the dependency has acquired
+a connection, so the pool's gain is entirely connect/TLS acquisition, not retrieval.
+
+### Pre-registered reading, judged
+
+| reading (fixed in D31) | measured | verdict |
+|---|---|---|
+| W=1 pool p50 lower than no-pool | 1,962.8 < 4,194.0 ms (ratio 0.47) | **confirmed** |
+| W=2/4/8 pool not slower | 0.50 / 0.57 / 0.53 | **confirmed** |
+| gap expected smaller than D30's 1.72× in-process ratio | measured 1.76-2.14× | **sign right, size wrong** — the pool removes more than D30's in-process gap suggested; reported as measured |
+
+### Against D30 (reference, not like-for-like)
+
+D30 measured `retrieve()` in-process with `reused` and `per_request` connections. This run adds
+the HTTP layer and the pool's checkout/return, so the ratios below are context, not a claim:
+
+| workers | pool API p50 | D30 `reused` p50 | ratio | no-pool API p50 | D30 `per_request` p50 | ratio |
+|---|---|---|---|---|---|---|
+| 1 | 1,962.8 | 2,461.4 | 0.80 | 4,194.0 | 4,245.3 | 0.99 |
+| 2 | 1,745.0 | 3,064.7 | 0.57 | 3,475.9 | 3,907.9 | 0.89 |
+| 4 | 1,868.7 | 2,613.5 | 0.72 | 3,297.4 | 3,727.4 | 0.88 |
+| 8 | 2,300.9 | 1,835.2 | 1.25 | 4,334.9 | 3,542.0 | 1.22 |
+
+At W=8 both arms are ~1.2× slower than their D30 counterparts, so that row is host/link weather,
+not a pool effect; the within-run W=8 comparison (1.88×) is the one to read.
+
+### Validity: 720 of 720 requests returned the identical passage set
+
+Both arms: 0 errors, 0 differing sets, `set_equivalence_rate = 1.0000`, `order_equivalence_rate =
+1.0000`; `valid: true` for each arm and for the run. The pool returns the same rows as the
+per-request path, so this is an implementation change, not a retrieval change.
+
+### Caveats
+
+One Windows 11 host (16 logical CPUs), CPU-only `bge-small-en-v1.5`, Neon free tier over the public
+internet, one uvicorn worker. The client keeps one HTTP connection per worker and reconnects once
+on a transport error; the server's DB connection is the variable. No generation was timed: `/ask`
+returns citations with `answer_error` because the server is started with an empty key. n=90 per
+configuration, so p95/p99 are 5 and 1 requests deep. The absolute values belong to this machine and
+link; read the within-run ratio, not the milliseconds.
+
+Reproduce (no API key, no quota; ~23 min):
+
+```bash
+uv run python -m services.eval.run_api_latency
 ```

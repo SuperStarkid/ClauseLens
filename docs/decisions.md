@@ -1379,3 +1379,48 @@ the public internet: absolute values are this machine's and this link's. In-proc
 no HTTP); no generation timed. The fix adds a transaction per dense scan, so absolute latencies
 are not directly comparable to D29's; only D30's own numbers are published as the fixed-path
 measurement.
+
+---
+
+## D31 — One connection pool on the API path, measured over HTTP under concurrency
+
+**2026-12-01, pre-registered before the run.** `/ask` opened a database connection per request
+(`services/api/app.py::get_conn` calling `db.connect()`), which is the `per_request` arm D29/D30
+measured: at k=40 its p50 was 1.72× the reused-connection p50 at W=1 (4,245.3 vs 2,461.4 ms in
+D30). The API therefore paid a Neon connect + TLS handshake on every question.
+
+**Change.** `services/api/app.py` opens one `psycopg_pool.ConnectionPool` in the FastAPI lifespan
+(`min_size=2`, `max_size=10`, `timeout=30 s`, connections `autocommit=True`) and `get_conn` yields a
+pooled connection, returning it after the response. `CLAUSELENS_DB_POOL=0` preserves the old
+per-request path so both arms run the same code and the same HTTP layer.
+
+**Protocol.** 30 frozen gold questions × `--reps 3` = 90 requests per configuration, W ∈ {1, 2, 4,
+8}, two arms (`pool`, `no_pool`), `POST /ask` over HTTP against a real uvicorn process on
+127.0.0.1, generation disabled (`GEMINI_API_KEY` empty), warm embedder, 5 discarded warm-up
+requests per arm, a serial baseline pass per arm that is not sampled, `chunks_clause`, hybrid,
+k=40. No API call, no quota. Client wall time (`http_ms`) and the server's `retrieval_ms` are
+recorded separately; percentiles are nearest-rank.
+
+**Invalidation.** Zero request errors and at most 1% of requests with a different chunk set than
+that arm's serial baseline (D29's amended rule). Order equality is reported, never enforced.
+
+**Pre-registered reading.** At W=1 the `pool` arm's `http_ms` p50 is **lower** than the `no_pool`
+arm's. The gap is expected to be smaller than D30's 1.72× in-process ratio because HTTP overhead
+is common to both arms; the sign, not the exact size, is the claim. At W=2/4/8 the `pool` arm must
+not be slower than `no_pool`; if it is, the run is published as a negative result and pool
+sizing/queueing is investigated before any claim is made.
+
+**Comparison against D30.** The within-run `pool` vs `no_pool` difference is the causal estimate.
+D30's in-process `reused`/`per_request` arms are cited as the reference shape, not as a
+like-for-like speedup: this run adds the HTTP layer and the pool's own checkout/return.
+
+**Caveats.** One Windows host, CPU-only embedder, Neon free tier over the public internet; one
+uvicorn worker; the HTTP client keeps one connection per worker so the variable is the server's DB
+connection, not the client's TCP setup; no generation timed; n=90 per configuration.
+
+**Result (2026-12-01, after the run).** 720 requests, 0 errors, 0 differing sets; both arms valid.
+The pool's `http_ms` p50 was lower at every W: 1,962.8 vs 4,194.0 ms at W=1 (0.47), 1,745.0 vs
+3,475.9 at W=2 (0.50), 1,868.7 vs 3,297.4 at W=4 (0.57), 2,300.9 vs 4,334.9 at W=8 (0.53). The
+server `retrieval_ms` p50 was within 12% across arms, so the gain is connection acquisition, not
+retrieval. The pre-registered gap was expected to be smaller than D30's 1.72× in-process ratio; it
+was larger (1.76-2.14×). Published run: `docs/runs/20261201T143118Z-api-latency40.json`.

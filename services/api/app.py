@@ -11,6 +11,11 @@ show exactly the citations the answer rests on. With no key -- or if the provide
 the endpoint still returns 200 with the retrieved citations and an `answer_error` explaining
 why there is no answer, because retrieval alone is still useful and a 500 would be misleading.
 
+The database connection is process-pooled (`psycopg_pool`), opened in the lifespan and shared by
+`/ask` and `/health`: D29/D30 measured a connection opened per request as 1.7-2.6x the p50 of a
+reused one. Set `CLAUSELENS_DB_POOL=0` to fall back to the old per-request path, which the A/B
+latency run uses (D31).
+
 Citations are *retrieved*, not independently verified: nothing here checks that a cited page
 semantically supports the answer beyond the model having been given only those pages. The eval
 measures the two things that can be measured cheaply (D15): answer containment and whether the
@@ -30,12 +35,15 @@ measures the query alone rather than a one-off model load.
 
 from __future__ import annotations
 
+import os
 import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, AsyncIterator, Iterator
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, HTTPException, Request
+from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field, field_validator
 
 from packages.core import db, settings
@@ -49,6 +57,13 @@ MAX_QUESTION_CHARS = 2000
 # supported request is 60 (~9.2k), so the cap has to admit the ceiling -- a default above the
 # cap would make every request fail validation.
 MAX_K = 60
+
+# D31: one process-wide pool instead of a connection per request. Small on purpose: Neon's free
+# tier caps connections, and the API threadpool can burst above the benchmark's 8 workers.
+POOL_ENABLED_ENV = "CLAUSELENS_DB_POOL"
+POOL_MIN = 2
+POOL_MAX = 10
+POOL_TIMEOUT = 30.0
 
 
 class AskRequest(BaseModel):
@@ -105,8 +120,42 @@ class AskResponse(BaseModel):
     citations: list[Citation]
 
 
-def get_conn() -> Iterator[psycopg.Connection]:
-    """One autocommit connection per request, closed even when the handler raises."""
+def _pool_enabled() -> bool:
+    """D31's A/B switch: the default is the pool; 0/false/no keeps the old path."""
+    load_dotenv()
+    value = (os.environ.get(POOL_ENABLED_ENV) or "1").strip().lower()
+    return value not in ("0", "false", "no")
+
+
+def _build_pool() -> ConnectionPool:
+    return ConnectionPool(
+        conninfo=db.dsn(),
+        min_size=POOL_MIN,
+        max_size=POOL_MAX,
+        timeout=POOL_TIMEOUT,
+        kwargs={"autocommit": True, "connect_timeout": 15},
+        name="clauselens-api",
+        open=False,
+    )
+
+
+def get_conn(request: Request) -> Iterator[psycopg.Connection]:
+    """A pooled connection, or the old per-request one when `CLAUSELENS_DB_POOL=0`."""
+    pool = request.app.state.pool
+    if pool is not None:
+        try:
+            with pool.connection() as conn:
+                yield conn
+        except psycopg.Error as exc:
+            raise HTTPException(
+                status_code=503, detail=f"database unavailable: {exc}"
+            ) from exc
+        return
+    if request.app.state.pool_error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"database unavailable: {request.app.state.pool_error}",
+        )
     try:
         conn = db.connect()
     except SystemExit as exc:  # db.dsn() raises when DATABASE_URL is missing
@@ -121,11 +170,26 @@ def get_conn() -> Iterator[psycopg.Connection]:
 
 Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 
+
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Load bge-small-en-v1.5 before serving, so `retrieval_ms` excludes the model load."""
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Load the embedder and open the database pool before serving."""
     warm()
+    app.state.pool = None
+    app.state.pool_error = None
+    if _pool_enabled():
+        try:
+            pool = _build_pool()
+            pool.open(wait=True, timeout=POOL_TIMEOUT)
+        except (Exception, SystemExit) as exc:
+            # Keep serving without a pool: /ask returns 503 with this reason, as it did when a
+            # per-request connect failed, instead of failing the whole process at startup.
+            app.state.pool_error = str(exc)
+        else:
+            app.state.pool = pool
     yield
+    if app.state.pool is not None:
+        app.state.pool.close()
 
 
 app = FastAPI(
