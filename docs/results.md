@@ -955,3 +955,92 @@ Reproduce (no API key, no quota; ~24 min):
 ```bash
 uv run python -m services.eval.run_latency --tag latency40
 ```
+
+---
+
+## 2026-12-01 — Retrieval latency under concurrency, fixed `hnsw.ef_search` path (D30)
+
+Run file: `docs/runs/20261201T133352Z-latency40.json`. Retrieval only — one
+`retrieve(question, k=40, retriever="hybrid", table="chunks_clause")` call per request, the same
+function `/ask` calls; no generation, no API key, no quota. Metric, protocol and readings are
+identical to D29; the invalidation rule is D29's amended rule carried forward. The code change
+was pre-registered in **D30 before the run** and is the only difference from D29: `hnsw.ef_search`
+is now set transaction-local (`set_config(..., true)`) inside the same transaction as the scan that
+needs it (`packages/core/db.py`, `ensure_ef_search` converted to a context manager; callers
+`db.search`, `db.document_dense_scores`, `db.candidate_dense_ranked` run their SELECT inside it).
+
+30 frozen gold questions × 3 passes = **90 requests per configuration**, 8 configurations
+(2 connection arms × W ∈ {1, 2, 4, 8}), **720 requests, 0 errors, wall 1,507.4 s**. Percentiles are
+nearest-rank on the sorted sample, so every value below is an observed request.
+
+| workers | `reused` p50 | p95 | p99 | req/s | `per_request` p50 | p95 | p99 | req/s |
+|---|---|---|---|---|---|---|---|---|
+| 1 | **2,461.4 ms** | 4,936.7 | 8,863.4 | 0.36 | **4,245.3 ms** | 7,984.7 | 11,550.6 | 0.21 |
+| 2 | 3,064.7 | 8,527.7 | 47,186.8 | 0.42 | 3,907.9 | 6,966.9 | 10,739.6 | 0.44 |
+| 4 | 2,613.5 | 7,773.6 | 9,814.4 | 1.15 | 3,727.4 | 8,722.0 | 12,960.8 | 0.85 |
+| 8 | 1,835.2 | 6,182.2 | 10,395.5 | 2.77 | 3,542.0 | 7,682.6 | 9,814.8 | 1.77 |
+
+`reused` = one connection per worker for all its requests (a warm pool); `per_request` = a
+connection opened and closed per request, which is what `/ask` does today. Wall per configuration
+was 250.2 / 213.5 / 78.6 / 32.5 s (`reused`) and 423.8 / 205.4 / 106.2 / 50.9 s (`per_request`).
+
+### The three pre-registered readings, judged
+
+| reading (fixed in D29/D30) | measured | verdict |
+|---|---|---|
+| throughput(W=4)/throughput(W=1) < 2 ⇒ capacity is not worker-limited on this host | **3.19×** (1.15 / 0.36 req/s); **7.69×** at W=8 | **not triggered** — threads buy throughput, sublinearly at W=2 (1.17×) then superlinearly |
+| `per_request` p50 > 2× `reused` p50 at the same W ⇒ connection setup dominates | **1.72×** at W=1 (4,245.3 vs 2,461.4 ms); 1.43× at W=2, 1.43× at W=4, 1.93× at W=8 | **not triggered** — pooling still helps, but less than in D29's run |
+| p95/p50 > 3 within a configuration ⇒ the tail is unstable on this link | 2.01 / 2.78 / 2.97 / **3.37** (`reused` W=1…8); 1.88 / 1.78 / 2.34 / 2.17 (`per_request`) | **triggered at `reused` W=8 only** |
+
+What that means in one paragraph: at the product's default depth a warm-pool request is **2.5 s at
+p50 and 4.9 s at p95 on one worker**, and four concurrent requests cost **2.6 s p50** while
+delivering 3.19× the single-worker throughput. Opening a connection per request still costs
+~1.7× the p50 — the same work, a 1.7× wait — so a request-pool in `/ask` remains worth more than
+any retrieval tuning at this depth, though the gap narrowed against D29's run. The tail is still the
+cost that degrades with concurrency: at 8 workers the p99 reaches 10.4 s, and at 2 workers one
+request took 47.2 s. None of this changes a retrieval number; it is the cost side of the adopted
+default measured on the fixed path.
+
+### Validity: 720 of 720 requests returned the identical passage set
+
+The amended rule (D29/D30): zero errors and ≥ 99% set equality against a serial baseline. The run
+records `set_equivalence_rate = 1.0000` (720/720), `order_equivalence_rate = 1.0000`, 0 errors, and
+`valid: true`. This is the intended outcome of the fix: the transaction-local setting removes the
+only identified cause of the 5 differing sets in D29's run, and the concurrent sets now match the
+serial baseline exactly.
+
+### Comparison with D29 (same protocol, different code path)
+
+D29's numbers are published as the **defective** path's measurement; D30's as the **fixed** path's.
+They are not a like-for-like speedup comparison — D30 adds a `BEGIN`/`COMMIT` per dense scan that
+D29 did not pay — and absolute values move with host and link. The honest comparison is on
+correctness, not latency:
+
+| quantity | D29 (defective) | D30 (fixed) |
+|---|---|---|
+| set-equivalence rate | 0.9931 (715/720) | **1.0000 (720/720)** |
+| differing sets | 5 | **0** |
+| errors | 0 | 0 |
+| valid | true | true |
+
+Latency did move, in both directions and at different workers, which is consistent with the
+pre-registered expectation that the explicit transaction changes the path: `reused` W=1 p50 rose
+from 1,729.9 ms to 2,461.4 ms, while W=8 p50 fell from 2,747.6 ms to 1,835.2 ms; `per_request`
+W=1 p50 fell from 4,552.8 ms to 4,245.3 ms. Treat the shape (pooling worth ~1.7×, sublinear
+scaling at low W, a long tail) as the durable claim, not any single millisecond.
+
+### Caveats, fixed before measuring and unchanged
+
+One Windows 11 host (16 logical CPUs), CPU-only `bge-small-en-v1.5`, Neon free tier over the public
+internet, measurements in-process (no uvicorn, no HTTP, no server-side framework overhead). Absolute
+values belong to this machine and this link, and they move with whatever else the host and the
+link are doing, so treat them as a shape and not as a service level for a deployment. No generation
+was timed: the user-facing wait is dominated by generation (medians 64 s at k=8 and 183 s oracle),
+not by this 2 s. n=90 per configuration, so p95 and p99 are 5 and 1 requests deep respectively.
+D30's wall clock is 1,507.4 s against D29's 1,441.3 s, consistent with the added transaction.
+
+Reproduce (no API key, no quota; ~25 min):
+
+```bash
+uv run python -m services.eval.run_latency --tag latency40
+```

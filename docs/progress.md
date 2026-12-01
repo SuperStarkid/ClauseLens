@@ -117,9 +117,8 @@ everything else is either a rejected hypothesis or polish.
   provider, not about the model; they must never be quoted as answer quality.
 - Generation latency has been measured at two context sizes (k=8, oracle page) and never at the
   adopted 6.2k-token context.
-- **`hnsw.ef_search` does not reliably follow the request.** `ensure_ef_search` sets a session GUC
-  in a separate autocommit statement from the scan, against Neon's `-pooler` endpoint, so a
-  retrieval can silently scan a 40-row dense pool instead of the 50 the hybrid protocol asks for:
-  5 of 720 identical requests in the D29 run returned a stable second result set, one of which is
-  reproduced exactly by the 40-deep pool. Found 2026-11-30; not fixed (the fix is transaction-local
-  `SET LOCAL`, which changes the measured path and needs its own run). Quality, not timing.
+- **`hnsw.ef_search` defect: fixed 2026-12-01 (D30).** `ensure_ef_search` is now a context manager
+  that sets the GUC transaction-local (`set_config(..., true)`) in the same transaction as the
+  scan (`packages/core/db.py`); the three callers run their SELECT inside it. The D30 re-measurement
+  returned 0 differing sets out of 720 (set-equivalence 1.0000), against 5/720 in D29's defective
+  path. Published run: `docs/runs/20261201T133352Z-latency40.json`.

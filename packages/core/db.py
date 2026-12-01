@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Iterable, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -68,18 +69,25 @@ def init_schema(conn: psycopg.Connection) -> None:
         ) from exc
 
 
-def ensure_ef_search(conn: psycopg.Connection, depth: int) -> None:
-    """Raise pgvector's HNSW candidate list to the depth a query actually asks for.
+@contextmanager
+def ensure_ef_search(conn: psycopg.Connection, depth: int):
+    """Raise pgvector's HNSW candidate list to `depth` for the transaction that runs the scan.
 
     pgvector defaults `hnsw.ef_search` to 40 and an HNSW scan returns **at most** that many rows,
-    so `LIMIT 60` silently yielded 40. Measured 2026-11-30 (D27): a 60-candidate request returned
-    40 dense rows, which made the depth runs measure a smaller pool than their protocol claimed.
-    Setting it to at least `depth` makes the returned count match `LIMIT`; below 40 nothing
-    changes, so runs at k <= 40 are unaffected. `set_config` is used because `SET` cannot take a
-    bound parameter.
+    so `LIMIT 60` silently yielded 40 (D27). Setting it to at least `depth` makes the returned
+    count match `LIMIT`; below 40 nothing changes, so runs at k <= 40 are unaffected.
+
+    The setting is **transaction-local** (`set_config(..., true)`) and is issued in the same
+    transaction as the scan it governs, so a transaction pooler cannot drop or reuse it across
+    requests (the defect D29 found). `set_config` is used because `SET` cannot take a bound
+    parameter; the context manager opens the transaction on an otherwise-autocommit connection.
     """
     if depth > 40:
-        conn.execute("SELECT set_config('hnsw.ef_search', %s, false)", (str(int(depth)),))
+        with conn.transaction():
+            conn.execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(int(depth)),))
+            yield
+    else:
+        yield
 
 
 def vector_literal(values: Sequence[float]) -> str:
@@ -166,7 +174,6 @@ def search(
     candidate set of documents (stage two of the two-stage retriever): this isolates
     chunk-level retrieval from contract identification.
     """
-    ensure_ef_search(conn, k)
     literal = vector_literal(query_vector)
     condition, doc_params = _doc_clause(doc_id)
     where = f"WHERE {condition}" if condition else ""
@@ -176,10 +183,11 @@ def search(
         " 1 - (embedding <=> %s::vector) AS score"
         f" FROM {_table(table)} {where} ORDER BY embedding <=> %s::vector LIMIT %s"
     )
-    with conn.cursor() as cur:
-        cur.execute(sql, tuple(params))
-        columns = [c.name for c in cur.description]
-        return [dict(zip(columns, row)) for row in cur.fetchall()]
+    with ensure_ef_search(conn, k):
+        with conn.cursor() as cur:
+            cur.execute(sql, tuple(params))
+            columns = [c.name for c in cur.description]
+            return [dict(zip(columns, row)) for row in cur.fetchall()]
 
 
 def lexical_search(
@@ -223,7 +231,6 @@ def document_dense_scores(
     signal -- one boilerplate paragraph can rank high in forty contracts -- so the mean of
     the best few measures what the document is *about*, not one lucky passage.
     """
-    ensure_ef_search(conn, top_chunks * limit)
     sql = (
         f"WITH s AS (SELECT doc_id, 1 - (embedding <=> %s::vector) AS sim FROM {_table(table)}),"
         " r AS (SELECT doc_id, sim, row_number() OVER"
@@ -231,9 +238,10 @@ def document_dense_scores(
         " SELECT doc_id, avg(sim) AS score FROM r WHERE rn <= %s"
         " GROUP BY doc_id ORDER BY score DESC LIMIT %s"
     )
-    with conn.cursor() as cur:
-        cur.execute(sql, (vector_literal(query_vector), top_chunks, limit))
-        return [(row[0], float(row[1])) for row in cur.fetchall()]
+    with ensure_ef_search(conn, top_chunks * limit):
+        with conn.cursor() as cur:
+            cur.execute(sql, (vector_literal(query_vector), top_chunks, limit))
+            return [(row[0], float(row[1])) for row in cur.fetchall()]
 
 
 def document_lexical_scores(
@@ -268,7 +276,6 @@ def candidate_dense_ranked(
     window query (D23). The per-document rank is `rn`, so a caller can fuse two signals per
     document exactly as `retrieve(doc_id=...)` would.
     """
-    ensure_ef_search(conn, per_doc * len(doc_ids))
     sql = (
         "WITH s AS (SELECT chunk_id, doc_id, page, chunk_index,"
         f" embedding <=> %s::vector AS dist FROM {_table(table)} WHERE doc_id = ANY(%s)),"
@@ -277,10 +284,11 @@ def candidate_dense_ranked(
         " SELECT chunk_id, doc_id, page, chunk_index, score, rn FROM r WHERE rn <= %s"
         " ORDER BY doc_id, rn"
     )
-    with conn.cursor() as cur:
-        cur.execute(sql, (vector_literal(query_vector), list(doc_ids), per_doc))
-        columns = [c.name for c in cur.description]
-        return [dict(zip(columns, row)) for row in cur.fetchall()]
+    with ensure_ef_search(conn, per_doc * len(doc_ids)):
+        with conn.cursor() as cur:
+            cur.execute(sql, (vector_literal(query_vector), list(doc_ids), per_doc))
+            columns = [c.name for c in cur.description]
+            return [dict(zip(columns, row)) for row in cur.fetchall()]
 
 
 def candidate_lexical_ranked(

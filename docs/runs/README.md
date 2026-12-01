@@ -30,6 +30,7 @@ are published, and never edited afterwards.
 | `20261130T123335Z-clause40-answers.json` | generation at the adopted default (clause, k=40), first 20 items: **0 answered** — 7 × 503 (retried 3×, spending the day) then 13 × 429 (D28, failed attempt) |
 | `20261130T123759Z-clause40-answers.json` | same protocol after the per-minute-429 fix: **0 answered**, 20 × 429 daily wall (D28, failed attempt) |
 | `20261130T165909Z-latency40.json` | retrieval latency at the clause k=40 default, 30 items × 3 passes × 8 configurations (2 connection arms × 1/2/4/8 workers), 720 requests, 0 errors: 1,729.9 ms p50 at W=1 `reused`, 2,419.8 ms at W=4; 715/720 sets equal to baseline (D29) |
+| `20261201T133352Z-latency40.json` | same protocol as D29, measured on the fixed path (D30): `hnsw.ef_search` set transaction-local in the same transaction as the scan; 720 requests, 0 errors, 0 differing sets (set-equivalence 1.0000); 2,461.4 ms p50 at W=1 `reused`, 2,613.5 ms at W=4 |
 
 Each file carries its own configuration: embed model, generation model and prompt version, k,
 gold-set sha256, per-item ranks/citations/answers, metric definitions and the `unmeasured` list.

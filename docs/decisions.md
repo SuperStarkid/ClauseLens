@@ -1333,3 +1333,49 @@ as it stands: make the setting transaction-local — `SET LOCAL hnsw.ef_search` 
 transaction as the scan — so the value cannot be separated from the statement that needs it. That
 change costs an explicit `BEGIN`/`COMMIT` per retrieval on an autocommit connection and would move
 the published latencies, so it needs its own pre-registered run rather than a silent edit.
+
+---
+
+## D30 — `hnsw.ef_search` made transaction-local, and re-measured under concurrency
+
+**2026-12-01, pre-registered before the run.** D29's published run found that 5 of 720 requests
+(0.69%) returned a different chunk *set* than the serial baseline, because `ensure_ef_search`
+set `hnsw.ef_search` as a **session** GUC (`set_config(..., false)`) in a separate autocommit
+statement from the scan, behind Neon's transaction pooler: the value did not reliably follow the
+connection, so a request could silently scan pgvector's default 40-row pool instead of the 50 the
+hybrid protocol asks for.
+
+**Fix.** `packages/core/db.py`: `ensure_ef_search` is now a context manager that opens a
+transaction on the otherwise-autocommit connection and issues `set_config('hnsw.ef_search', %s,
+true)` (transaction-local) in the same transaction as the scan it governs. The three callers
+(`db.search`, `db.document_dense_scores`, `db.candidate_dense_ranked`) run their SELECT inside
+that transaction. No other retrieval behaviour changes; the value can no longer leak across pooled
+connections or outlive the statement that needs it.
+
+**Cost of the fix, stated up front.** Every dense scan that needs the cap now pays one
+`BEGIN`/`COMMIT` on an autocommit connection (previously the SET and the SELECT were each their own
+autocommit transaction, so the scan already committed; now the SET and the SELECT share one). The
+published latencies are therefore expected to move, and this run is the measurement of the fixed
+code path, not a re-quote of D29's numbers.
+
+**Protocol.** Identical to D29: 30 frozen gold questions, `--reps 3`, `W ∈ {1, 2, 4, 8}`, two
+connection arms (`reused`, `per_request`), warm embedder, 5 discarded warm-up requests per arm, a
+serial baseline pass that is not sampled, `chunks_clause`, hybrid, k=40. No API call, no quota.
+
+**Invalidation rule (carried from D29 amendment).** Zero errors and at most 1% of requests with a
+different chunk *set* than the serial baseline. Order equality is reported, never enforced.
+Because the fix removes the only identified cause of set differences, the expectation is that the
+set-equivalence rate is at or above the tolerance; if it is not, the run is published as a defect
+measurement and the remaining cause is investigated before any number is quoted.
+
+**Pre-registered readings (same as D29).**
+1. If `throughput(W=4) / throughput(W=1) < 2`, capacity is not worker-limited on this host.
+2. If the `per_request` p50 exceeds the `reused` p50 by more than 2× at the same W, connection
+   setup dominates.
+3. If `p95 / p50` within one configuration exceeds 3, the tail is unstable on this link.
+
+**Caveats, carried from D29.** One Windows host, CPU-only `bge-small-en-v1.5`, Neon free tier over
+the public internet: absolute values are this machine's and this link's. In-process (no uvicorn,
+no HTTP); no generation timed. The fix adds a transaction per dense scan, so absolute latencies
+are not directly comparable to D29's; only D30's own numbers are published as the fixed-path
+measurement.
