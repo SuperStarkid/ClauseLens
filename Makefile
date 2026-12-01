@@ -4,7 +4,7 @@
 PY := uv run python
 RUN ?= docs/runs/20261128T192629Z-full.json
 
-.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade eval-drill eval-rerank compare-arms eval-depth eval-clause latency api-latency
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade regrade-citations eval-drill eval-rerank compare-arms eval-depth eval-clause latency api-latency
 
 setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
 	uv sync
@@ -79,6 +79,9 @@ latency:          ## retrieval p50/p95 at clause k=40 under 1/2/4/8 workers, no 
 
 api-latency:      ## /ask over HTTP at W=1/2/4/8, pool vs no-pool, no generation (D31)
 	$(PY) -m services.eval.run_api_latency
+
+regrade-citations: ## cross-encoder citation faithfulness on the stored answer runs (D32)
+	$(PY) -m services.eval.regrade_citations docs/runs/20261128T195209Z-answers.json docs/runs/20261129T133715Z-oracle20.json
 
 compare-arms:     ## reranked run vs its own baseline arm: make compare-arms A=docs/runs/x.json K=8
 	$(PY) -m services.eval.compare_runs --arm-baseline $(A) --k $(or $(K),8)

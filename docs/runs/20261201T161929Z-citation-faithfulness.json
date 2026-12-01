@@ -1,0 +1,2406 @@
+{
+  "tag": "citation-faithfulness",
+  "ran_at_utc": "2026-12-01T16:19:29+00:00",
+  "verifier": {
+    "model": "BAAI/bge-reranker-base",
+    "model_type": "cross-encoder relevance/support score, not NLI entailment",
+    "threshold": 0.5,
+    "max_length": 512,
+    "batch_size": 8,
+    "device": "cpu",
+    "input": "answer sentence (query) against the cited passage's text fetched by chunk_id from the run's chunk table (document, truncated at max_length)",
+    "score": "sigmoid relevance from the cross-encoder; higher means the passage is more responsive to the sentence"
+  },
+  "metric_definitions": {
+    "answer_span_f1": "mean ROUGE-L F1 between the generated answer and the normalised CUAD answer span, over **answered** items only (0..1, graded). Replaces verbatim containment as the headline: longest-common-subsequence overlap gives a correct paraphrase partial credit instead of 0",
+    "citation_sentence_support_rate": "among sentences in answered items, the share for which at least one cited passage scores at or above the pre-registered cross-encoder support threshold (D32)",
+    "citation_answer_support_rate": "among answered items, the share whose every sentence has at least one cited passage scoring at or above the pre-registered cross-encoder support threshold (D32)",
+    "citation_pair_support_rate": "among (answer sentence, cited passage) pairs, the share the cross-encoder scores at or above the support threshold; a secondary diagnostic of citation precision (D32)"
+  },
+  "runs": [
+    {
+      "path": "docs\\runs\\20261128T195209Z-answers.json",
+      "tag": "answers",
+      "mode": null,
+      "generation_model": "gemini-3.8-flash",
+      "k": 8,
+      "chunk_table": "chunks",
+      "items_total": 30,
+      "answered": 12,
+      "metrics": {
+        "answered": 12,
+        "items_total": 30,
+        "answer_span_f1": 0.1834,
+        "sentences": 53,
+        "supported_sentences": 17,
+        "citation_sentence_support_rate": 0.3208,
+        "supported_answers": 0,
+        "citation_answer_support_rate": 0.0,
+        "cited_pairs": 326,
+        "supported_pairs": 17,
+        "citation_pair_support_rate": 0.0521
+      },
+      "items": [
+        {
+          "item_id": "g002",
+          "answer": "The provided passages do not state that either party may unilaterally terminate the agreement for convenience. While the passages outline specific termination rights—such as upon mutual agreement, non-renewal, material breach, assignment, or insolvency—they do not contain a provision granting either party the right to terminate for convenience.",
+          "answer_span_f1": 0.1351,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "sentences": [
+            {
+              "text": "The provided passages do not state that either party may unilaterally terminate the agreement for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.134
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0198
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.2537
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0549
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.1118
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.1214
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.2537
+            },
+            {
+              "text": "While the passages outline specific termination rights—such as upon mutual agreement, non-renewal, material breach, assignment, or insolvency—they do not contain a provision granting either party the right to terminate for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.1251
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0196
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.6737
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0454
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0967
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.1032
+                }
+              ],
+              "supported": true,
+              "best_rank": 3,
+              "best_probability": 0.6737
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g004",
+          "answer": "None of the provided passages grant either party the right to unilaterally terminate the agreement for convenience. Across the agreements, termination is restricted to specific occurrences such as material breach, insolvency, failure to meet conditions, non-renewal, assignment to a third party, or by mutual agreement [1, 2, 3, 4, 5, 6]. The only mention of \"convenience\" in the passages states that paragraph headings \"are for convenience only and will not be deemed to limit or in any way affect the scope, meaning or intent of this Agreement\" [1].",
+          "answer_span_f1": 0.1575,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "sentences": [
+            {
+              "text": "None of the provided passages grant either party the right to unilaterally terminate the agreement for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0728
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0111
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.1708
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0157
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0226
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0441
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.1708
+            },
+            {
+              "text": "Across the agreements, termination is restricted to specific occurrences such as material breach, insolvency, failure to meet conditions, non-renewal, assignment to a third party, or by mutual agreement [1, 2, 3, 4, 5, 6].",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0236
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0233
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0486
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0147
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.1132
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0836
+                }
+              ],
+              "supported": false,
+              "best_rank": 5,
+              "best_probability": 0.1132
+            },
+            {
+              "text": "The only mention of \"convenience\" in the passages states that paragraph headings \"are for convenience only and will not be deemed to limit or in any way affect the scope, meaning or intent of this Agreement\" [1].",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.99
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0012
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0003
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.99
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g006",
+          "answer": "The provided passages do not show that either party can terminate for convenience. The passages specify various other grounds for termination—such as by mutual written agreement, upon material breach, bankruptcy, or assignment—but lack any unilateral termination for convenience clause across the excerpts [1], [2], [3], [4], [5], [6]. The only reference to the word \"convenience\" appears in Passage [1], which solely provides that \"headings of the paragraphs hereof are for convenience only\" [1].",
+          "answer_span_f1": 0.1321,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "sentences": [
+            {
+              "text": "The provided passages do not show that either party can terminate for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0586
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0064
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0703
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0174
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0125
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0717
+                }
+              ],
+              "supported": false,
+              "best_rank": 6,
+              "best_probability": 0.0717
+            },
+            {
+              "text": "The passages specify various other grounds for termination—such as by mutual written agreement, upon material breach, bankruptcy, or assignment—but lack any unilateral termination for convenience clause across the excerpts [1], [2], [3], [4], [5], [6].",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0034
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.002
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0027
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0018
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0011
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0037
+                }
+              ],
+              "supported": false,
+              "best_rank": 6,
+              "best_probability": 0.0037
+            },
+            {
+              "text": "The only reference to the word \"convenience\" appears in Passage [1], which solely provides that \"headings of the paragraphs hereof are for convenience only\" [1].",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.874
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.874
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g008",
+          "answer": "The provided passages do not indicate that either party can terminate for convenience, and they do not specify which agreement is referenced. None of the agreements contain a termination for convenience clause. Instead, the passages only permit termination under defined circumstances, such as by mutual agreement ([2], [5]), material breach or default ([3], [4], [5], [6]), bankruptcy or insolvency ([5], [6]), upon assignment to a third party ([1]), or by written notice prior to the expiration of a term ([2], [6]).",
+          "answer_span_f1": 0.1565,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "sentences": [
+            {
+              "text": "The provided passages do not indicate that either party can terminate for convenience, and they do not specify which agreement is referenced.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0677
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0054
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0346
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0084
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0638
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0792
+                }
+              ],
+              "supported": false,
+              "best_rank": 6,
+              "best_probability": 0.0792
+            },
+            {
+              "text": "None of the agreements contain a termination for convenience clause.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0056
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0017
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0008
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0012
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0018
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.003
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.0056
+            },
+            {
+              "text": "Instead, the passages only permit termination under defined circumstances, such as by mutual agreement ([2], [5]), material breach or default ([3], [4], [5], [6]), bankruptcy or insolvency ([5], [6]), upon assignment to a third party ([1]), or by written notice prior to the expiration of a term ([2], [6]).",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0557
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0245
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.045
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0026
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0374
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0977
+                }
+              ],
+              "supported": false,
+              "best_rank": 6,
+              "best_probability": 0.0977
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g009",
+          "answer": "The prompt does not specify which agreement is referenced. Across the provided contracts, the governing laws are: - Passage [1]: Governed by \"the laws of the State of New York\". - Passage [2]: Governed by \"the laws of Spain\". - Passage [3]: Enforced and interpreted under \"the laws of the State of California\". - Passage [4]: Governed by \"the laws of the State of Nevada\". - Passage [7]: Governed exclusively by \"the laws of the State of Colorado\".",
+          "answer_span_f1": 0.2286,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            7
+          ],
+          "sentences": [
+            {
+              "text": "The prompt does not specify which agreement is referenced.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0107
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0006
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0026
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0018
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.003
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.0107
+            },
+            {
+              "text": "Across the provided contracts, the governing laws are:",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.1325
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0534
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.1482
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0868
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0085
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.1482
+            },
+            {
+              "text": "Passage [1]: Governed by \"the laws of the State of New York\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.3486
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0003
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.3486
+            },
+            {
+              "text": "Passage [2]: Governed by \"the laws of Spain\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0211
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0001
+                }
+              ],
+              "supported": false,
+              "best_rank": 2,
+              "best_probability": 0.0211
+            },
+            {
+              "text": "Passage [3]: Enforced and interpreted under \"the laws of the State of California\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0025
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.185
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.001
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0019
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.185
+            },
+            {
+              "text": "Passage [4]: Governed by \"the laws of the State of Nevada\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0002
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0006
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.4953
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0003
+                }
+              ],
+              "supported": false,
+              "best_rank": 4,
+              "best_probability": 0.4953
+            },
+            {
+              "text": "Passage [7]: Governed exclusively by \"the laws of the State of Colorado\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0011
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0007
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.5842
+                }
+              ],
+              "supported": true,
+              "best_rank": 7,
+              "best_probability": 0.5842
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g010",
+          "answer": "None of the provided passages state that either party may unilaterally terminate the agreement for convenience. The passages only authorize termination under specific circumstances, such as for material breach ([3], [4], [5], [6]), insolvency or bankruptcy ([5], [6]), certain specified events ([2], [6]), non-renewal at the end of a term ([2], [6]), or upon mutual written agreement ([2], [5]). (Passage [1] only mentions the word \"convenience\" regarding paragraph headings being \"for convenience only\").",
+          "answer_span_f1": 0.0721,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "sentences": [
+            {
+              "text": "None of the provided passages state that either party may unilaterally terminate the agreement for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.1221
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0105
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0654
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0115
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0445
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0635
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.1221
+            },
+            {
+              "text": "The passages only authorize termination under specific circumstances, such as for material breach ([3], [4], [5], [6]), insolvency or bankruptcy ([5], [6]), certain specified events ([2], [6]), non-renewal at the end of a term ([2], [6]), or upon mutual written agreement ([2], [5]).",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0017
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.026
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.1074
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0179
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0916
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0365
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.1074
+            },
+            {
+              "text": "(Passage [1] only mentions the word \"convenience\" regarding paragraph headings being \"for convenience only\").",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.7233
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0001
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.7233
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g012",
+          "answer": "The passages do not specify which agreement is being referenced, and none of the provided excerpts contain a provision permitting either party to unilaterally terminate the agreement for convenience. The passages only provide for termination under specific circumstances, such as by mutual agreement ([2], [5]), for material breach ([3], [4], [5], [6]), upon assignment to a third party ([1]), non-renewal at the end of a term ([2], [6]), bankruptcy/insolvency ([5], [6]), or other defined events ([2], [4], [6]).",
+          "answer_span_f1": 0.1553,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "sentences": [
+            {
+              "text": "The passages do not specify which agreement is being referenced, and none of the provided excerpts contain a provision permitting either party to unilaterally terminate the agreement for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0462
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0132
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.03
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.009
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0975
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0579
+                }
+              ],
+              "supported": false,
+              "best_rank": 5,
+              "best_probability": 0.0975
+            },
+            {
+              "text": "The passages only provide for termination under specific circumstances, such as by mutual agreement ([2], [5]), for material breach ([3], [4], [5], [6]), upon assignment to a third party ([1]), non-renewal at the end of a term ([2], [6]), bankruptcy/insolvency ([5], [6]), or other defined events ([2], [4], [6]).",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0028
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0051
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.1709
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.008
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0737
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0382
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.1709
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g013",
+          "answer": "The provided passages come from multiple different agreements, each specifying different governing law: - Passage [1]: Governed by \"the laws of the State of New York (without giving effect to its conflicts of law principles)\". - Passage [2]: Governed by and construed in accordance with \"the laws of Spain\". - Passage [3]: Interpreted and enforced in accordance with \"the laws of the State of California\". - Passage [4]: Governed by \"the laws of the State of Nevada\". - Passage [7]: Governed exclusively by \"the laws of the State of Colorado\". Passages [5], [6], and [8] do not specify governing law.",
+          "answer_span_f1": 0.2742,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sentences": [
+            {
+              "text": "The provided passages come from multiple different agreements, each specifying different governing law:",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0119
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0064
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0461
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0199
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0012
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0034
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0081
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0017
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.0461
+            },
+            {
+              "text": "Passage [1]: Governed by \"the laws of the State of New York (without giving effect to its conflicts of law principles)\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.9967
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0008
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0002
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0002
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0001
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.9967
+            },
+            {
+              "text": "Passage [2]: Governed by and construed in accordance with \"the laws of Spain\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.4149
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0007
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0025
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0003
+                }
+              ],
+              "supported": false,
+              "best_rank": 2,
+              "best_probability": 0.4149
+            },
+            {
+              "text": "Passage [3]: Interpreted and enforced in accordance with \"the laws of the State of California\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0011
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.5039
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0009
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0015
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0028
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0003
+                }
+              ],
+              "supported": true,
+              "best_rank": 3,
+              "best_probability": 0.5039
+            },
+            {
+              "text": "Passage [4]: Governed by \"the laws of the State of Nevada\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0002
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0006
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.4953
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0001
+                }
+              ],
+              "supported": false,
+              "best_rank": 4,
+              "best_probability": 0.4953
+            },
+            {
+              "text": "Passage [7]: Governed exclusively by \"the laws of the State of Colorado\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0011
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0007
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.5842
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0001
+                }
+              ],
+              "supported": true,
+              "best_rank": 7,
+              "best_probability": 0.5842
+            },
+            {
+              "text": "Passages [5], [6], and [8] do not specify governing law.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0062
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0009
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0057
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0028
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0006
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0002
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.0062
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g014",
+          "answer": "The passages do not specify which agreement is being referenced, and none of the provided agreements grant either party the right to terminate unilaterally for convenience. Passage [1] only mentions that paragraph headings \"are for convenience only.\" Passage [2] allows termination \"at any time, by mutual written agreement\" if the parties determine the arrangement is no longer in their best interests, but does not permit unilateral termination for convenience. The remaining provisions exclusively govern expiration/non-renewal or termination for cause, such as material breach, bankruptcy, or failure to perform [2, 3, 4, 5, 6].",
+          "answer_span_f1": 0.1026,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "sentences": [
+            {
+              "text": "The passages do not specify which agreement is being referenced, and none of the provided agreements grant either party the right to terminate unilaterally for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0276
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0119
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.121
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0068
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0934
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0134
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.121
+            },
+            {
+              "text": "Passage [1] only mentions that paragraph headings \"are for convenience only.\" Passage [2] allows termination \"at any time, by mutual written agreement\" if the parties determine the arrangement is no longer in their best interests, but does not permit unilateral termination for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.1114
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0166
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0034
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0027
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0125
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.1114
+            },
+            {
+              "text": "The remaining provisions exclusively govern expiration/non-renewal or termination for cause, such as material breach, bankruptcy, or failure to perform [2, 3, 4, 5, 6].",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0011
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0303
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0278
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0115
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.051
+                }
+              ],
+              "supported": false,
+              "best_rank": 6,
+              "best_probability": 0.051
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g017",
+          "answer": "Because the question does not specify which agreement is referenced, the governing laws across the provided agreements are: - Under [1], matters are governed by the \"laws of the State of New York\". - Under [2], the agreement is governed by the \"laws of Spain\". - Under [3], the agreement is governed by the \"laws of the State of California\". - Under [4], the agreement is governed by the \"laws of the State of Nevada\". - Under [7], the agreement is governed exclusively by the \"laws of the State of Colorado\". The passages for Upjohn Inc. ([5], [8]) and CytoDyn Inc. ([6]) do not contain governing law provisions.",
+          "answer_span_f1": 0.2432,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sentences": [
+            {
+              "text": "Because the question does not specify which agreement is referenced, the governing laws across the provided agreements are:",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0841
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0124
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0547
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0448
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0041
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0201
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.037
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0017
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.0841
+            },
+            {
+              "text": "Under [1], matters are governed by the \"laws of the State of New York\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.9451
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0007
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0008
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0014
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.003
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0014
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0002
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.9451
+            },
+            {
+              "text": "Under [2], the agreement is governed by the \"laws of Spain\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0019
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.3023
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.003
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0144
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0098
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0029
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0068
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0006
+                }
+              ],
+              "supported": false,
+              "best_rank": 2,
+              "best_probability": 0.3023
+            },
+            {
+              "text": "Under [3], the agreement is governed by the \"laws of the State of California\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0032
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0021
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.494
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0335
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0079
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0034
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0231
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0006
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.494
+            },
+            {
+              "text": "Under [4], the agreement is governed by the \"laws of the State of Nevada\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0013
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0025
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0032
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.9838
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0033
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0024
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0078
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0006
+                }
+              ],
+              "supported": true,
+              "best_rank": 4,
+              "best_probability": 0.9838
+            },
+            {
+              "text": "Under [7], the agreement is governed exclusively by the \"laws of the State of Colorado\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0014
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0015
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0106
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0121
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0026
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0021
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.8968
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0004
+                }
+              ],
+              "supported": true,
+              "best_rank": 7,
+              "best_probability": 0.8968
+            },
+            {
+              "text": "The passages for Upjohn Inc. ([5], [8]) and CytoDyn Inc. ([6]) do not contain governing law provisions.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0017
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.001
+                },
+                {
+                  "rank": 5,
+                  "probability": 0.0385
+                },
+                {
+                  "rank": 6,
+                  "probability": 0.0002
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0001
+                },
+                {
+                  "rank": 8,
+                  "probability": 0.0463
+                }
+              ],
+              "supported": false,
+              "best_rank": 8,
+              "best_probability": 0.0463
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g019",
+          "answer": "The question does not specify which agreement it refers to, and the passages include multiple agreements with different governing laws: - Document [1]: Governed by \"the laws of the State of New York\". - Document [2]: Governed by \"the laws of Spain\". - Document [3]: Interpreted and enforced in accordance with \"the laws of the State of California\". - Document [4]: Governed by \"the laws of the State of Nevada\". - Document [7]: Governed exclusively by \"the laws of the State of Colorado\".",
+          "answer_span_f1": 0.2957,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            7
+          ],
+          "sentences": [
+            {
+              "text": "The question does not specify which agreement it refers to, and the passages include multiple agreements with different governing laws:",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0074
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.003
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0307
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0206
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0245
+                }
+              ],
+              "supported": false,
+              "best_rank": 3,
+              "best_probability": 0.0307
+            },
+            {
+              "text": "Document [1]: Governed by \"the laws of the State of New York\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.6094
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0007
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0007
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0005
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.6094
+            },
+            {
+              "text": "Document [2]: Governed by \"the laws of Spain\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0296
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0001
+                }
+              ],
+              "supported": false,
+              "best_rank": 2,
+              "best_probability": 0.0296
+            },
+            {
+              "text": "Document [3]: Interpreted and enforced in accordance with \"the laws of the State of California\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.5125
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0007
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0019
+                }
+              ],
+              "supported": true,
+              "best_rank": 3,
+              "best_probability": 0.5125
+            },
+            {
+              "text": "Document [4]: Governed by \"the laws of the State of Nevada\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.4983
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0004
+                }
+              ],
+              "supported": false,
+              "best_rank": 4,
+              "best_probability": 0.4983
+            },
+            {
+              "text": "Document [7]: Governed exclusively by \"the laws of the State of Colorado\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0006
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0009
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0009
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.4672
+                }
+              ],
+              "supported": false,
+              "best_rank": 7,
+              "best_probability": 0.4672
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g023",
+          "answer": "The provided passages reference multiple different agreements, and the question does not specify which agreement is being asked about. The governing laws specified are: - Passage [1]: \"The laws of the State of New York... govern all matters arising out of or relating to this Agreement\". - Passage [2]: \"governed by, and construed in accordance with the laws of Spain.\" - Passage [3]: \"interpreted and enforced in accordance with the laws of the State of California\". - Passage [4]: \"governed by the laws of the State of Nevada.\" - Passage [7]: \"governed exclusively by the laws of the State of Colorado.\"",
+          "answer_span_f1": 0.2479,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2,
+            3,
+            4,
+            7
+          ],
+          "sentences": [
+            {
+              "text": "The provided passages reference multiple different agreements, and the question does not specify which agreement is being asked about.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0015
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0011
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0006
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0018
+                }
+              ],
+              "supported": false,
+              "best_rank": 7,
+              "best_probability": 0.0018
+            },
+            {
+              "text": "The governing laws specified are:",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.3912
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.1721
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.1602
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.1563
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0094
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.3912
+            },
+            {
+              "text": "Passage [1]: \"The laws of the State of New York... govern all matters arising out of or relating to this Agreement\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.9989
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0011
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0159
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.2286
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0023
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.9989
+            },
+            {
+              "text": "Passage [2]: \"governed by, and construed in accordance with the laws of Spain.\"",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.93
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0007
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0002
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0001
+                }
+              ],
+              "supported": true,
+              "best_rank": 2,
+              "best_probability": 0.93
+            },
+            {
+              "text": "Passage [3]: \"interpreted and enforced in accordance with the laws of the State of California\".",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0014
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0009
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.7696
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0008
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0048
+                }
+              ],
+              "supported": true,
+              "best_rank": 3,
+              "best_probability": 0.7696
+            },
+            {
+              "text": "Passage [4]: \"governed by the laws of the State of Nevada.\"",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0003
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0007
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.4975
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.0004
+                }
+              ],
+              "supported": false,
+              "best_rank": 4,
+              "best_probability": 0.4975
+            },
+            {
+              "text": "Passage [7]: \"governed exclusively by the laws of the State of Colorado.\"",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 3,
+                  "probability": 0.0011
+                },
+                {
+                  "rank": 4,
+                  "probability": 0.0005
+                },
+                {
+                  "rank": 7,
+                  "probability": 0.8945
+                }
+              ],
+              "supported": true,
+              "best_rank": 7,
+              "best_probability": 0.8945
+            }
+          ],
+          "supported": false
+        }
+      ]
+    },
+    {
+      "path": "docs\\runs\\20261129T133715Z-oracle20.json",
+      "tag": "oracle20",
+      "mode": "oracle",
+      "generation_model": "gemini-3.8-flash",
+      "k": null,
+      "chunk_table": "chunks",
+      "items_total": 20,
+      "answered": 13,
+      "metrics": {
+        "answered": 13,
+        "items_total": 20,
+        "answer_span_f1": 0.7049,
+        "sentences": 20,
+        "supported_sentences": 14,
+        "citation_sentence_support_rate": 0.7,
+        "supported_answers": 8,
+        "citation_answer_support_rate": 0.6154,
+        "cited_pairs": 21,
+        "supported_pairs": 14,
+        "citation_pair_support_rate": 0.6667
+      },
+      "items": [
+        {
+          "item_id": "g001",
+          "answer": "The agreement is governed by and construed in accordance with the laws of the State of Nevada, \"which laws shall prevail in the event of any conflict.\"",
+          "answer_span_f1": 0.6885,
+          "grounded": true,
+          "cited_ranks": [
+            1
+          ],
+          "sentences": [
+            {
+              "text": "The agreement is governed by and construed in accordance with the laws of the State of Nevada, \"which laws shall prevail in the event of any conflict.\"",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.9992
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.9992
+            }
+          ],
+          "supported": true
+        },
+        {
+          "item_id": "g002",
+          "answer": "No, both parties cannot terminate for convenience. Only Rogers has the right to terminate for convenience: \"Notwithstanding any other provision of this Agreement, Rogers may terminate this Agreement, at any time, upon sixty (60) days’ prior written notice to Licensor.\" In contrast, mutual termination rights under Section 19 require specified causes, such as default, liquidation, or bankruptcy.",
+          "answer_span_f1": 0.5926,
+          "grounded": true,
+          "cited_ranks": [
+            1
+          ],
+          "sentences": [
+            {
+              "text": "No, both parties cannot terminate for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0054
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.0054
+            },
+            {
+              "text": "Only Rogers has the right to terminate for convenience: \"Notwithstanding any other provision of this Agreement, Rogers may terminate this Agreement, at any time, upon sixty (60) days’ prior written notice to Licensor.\" In contrast, mutual termination rights under Section 19 require specified causes, such as default, liquidation, or bankruptcy.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.9969
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.9969
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g003",
+          "answer": "Under Section 27 (\"APPLICABLE LAW\"), the agreement \"is subject to all laws, regulations, license conditions and decisions of the Canadian Radio-television and Telecommunications Commission ('CRTC') municipal, provincial and federal governments or other authorities which are applicable to Rogers and/or Licensor, and which are now in force or hereafter adopted.\" The passage does not otherwise name a specific governing law jurisdiction.",
+          "answer_span_f1": 0.8364,
+          "grounded": true,
+          "cited_ranks": [
+            1
+          ],
+          "sentences": [
+            {
+              "text": "Under Section 27 (\"APPLICABLE LAW\"), the agreement \"is subject to all laws, regulations, license conditions and decisions of the Canadian Radio-television and Telecommunications Commission ('CRTC') municipal, provincial and federal governments or other authorities which are applicable to Rogers and/or Licensor, and which are now in force or hereafter adopted.\" The passage does not otherwise name a specific governing law jurisdiction.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.7108
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.7108
+            }
+          ],
+          "supported": true
+        },
+        {
+          "item_id": "g004",
+          "answer": "ETON has discretionary termination rights, while the passages do not grant a termination for convenience right to Aucta. Specifically, ETON may terminate the Agreement \"at its sole discretion\": (1) at any time \"if the Dossier or marketing application for the Product is not approved by December 31, 2020\" (or a later agreed date), and (2) after approval of the Dossier or marketing application \"upon providing one hundred eighty (180) days’ written notice to Aucta.\" The provided passages do not show that Aucta has the right to terminate for convenience.",
+          "answer_span_f1": 0.4252,
+          "grounded": true,
+          "cited_ranks": [
+            1
+          ],
+          "sentences": [
+            {
+              "text": "ETON has discretionary termination rights, while the passages do not grant a termination for convenience right to Aucta.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.9941
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.9941
+            },
+            {
+              "text": "Specifically, ETON may terminate the Agreement \"at its sole discretion\": (1) at any time \"if the Dossier or marketing application for the Product is not approved by December 31, 2020\" (or a later agreed date), and (2) after approval of the Dossier or marketing application \"upon providing one hundred eighty (180) days’ written notice to Aucta.\" The provided passages do not show that Aucta has the right to terminate for convenience.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.9995
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.9995
+            }
+          ],
+          "supported": true
+        },
+        {
+          "item_id": "g005",
+          "answer": "Pursuant to Section 23, the agreement \"shall be governed by laws of the Province of Ontario and the federal laws of Canada applicable therein.\"",
+          "answer_span_f1": 0.8636,
+          "grounded": true,
+          "cited_ranks": [
+            1,
+            2
+          ],
+          "sentences": [
+            {
+              "text": "Pursuant to Section 23, the agreement \"shall be governed by laws of the Province of Ontario and the federal laws of Canada applicable therein.\"",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0004
+                },
+                {
+                  "rank": 2,
+                  "probability": 0.9968
+                }
+              ],
+              "supported": true,
+              "best_rank": 2,
+              "best_probability": 0.9968
+            }
+          ],
+          "supported": true
+        },
+        {
+          "item_id": "g006",
+          "answer": "Yes. Under Section 12.02, \"either Party may terminate this Agreement or all/part of a Project for any reason and at any time upon giving the other Party sixty (60) days prior written notice.\"",
+          "answer_span_f1": 0.9091,
+          "grounded": true,
+          "cited_ranks": [
+            2
+          ],
+          "sentences": [
+            {
+              "text": "Yes.",
+              "per_cited": [
+                {
+                  "rank": 2,
+                  "probability": 0.0029
+                }
+              ],
+              "supported": false,
+              "best_rank": 2,
+              "best_probability": 0.0029
+            },
+            {
+              "text": "Under Section 12.02, \"either Party may terminate this Agreement or all/part of a Project for any reason and at any time upon giving the other Party sixty (60) days prior written notice.\"",
+              "per_cited": [
+                {
+                  "rank": 2,
+                  "probability": 0.9999
+                }
+              ],
+              "supported": true,
+              "best_rank": 2,
+              "best_probability": 0.9999
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g007",
+          "answer": "According to Section 15 of the agreement, \"All questions with respect to the construction of this Agreement, and the rights and liabilities of the Parties hereto, shall be governed by the laws of the State of Florida.\"",
+          "answer_span_f1": 0.8955,
+          "grounded": true,
+          "cited_ranks": [
+            1
+          ],
+          "sentences": [
+            {
+              "text": "According to Section 15 of the agreement, \"All questions with respect to the construction of this Agreement, and the rights and liabilities of the Parties hereto, shall be governed by the laws of the State of Florida.\"",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.9996
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.9996
+            }
+          ],
+          "supported": true
+        },
+        {
+          "item_id": "g008",
+          "answer": "Yes. According to Section 12.2, the agreement \"may be terminated by either party for any reason or no reason, whether or not extended beyond the initial term, by giving the other party written notice ninety (90) days in advance.\"",
+          "answer_span_f1": 0.8919,
+          "grounded": true,
+          "cited_ranks": [
+            1
+          ],
+          "sentences": [
+            {
+              "text": "Yes.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0026
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.0026
+            },
+            {
+              "text": "According to Section 12.2, the agreement \"may be terminated by either party for any reason or no reason, whether or not extended beyond the initial term, by giving the other party written notice ninety (90) days in advance.\"",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.8122
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.8122
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g011",
+          "answer": "According to Section 17(a), the agreement \"shall be governed by and construed in all respects in accordance with the laws of the State of New York, without giving effect to any conflicts of laws principles.\" Additionally, Section 17(b) states that the merits of any dispute resolved in arbitration \"shall be resolved in accordance with the laws of the State of New York, without reference to its choice of law rules.\"",
+          "answer_span_f1": 0.5825,
+          "grounded": true,
+          "cited_ranks": [
+            1
+          ],
+          "sentences": [
+            {
+              "text": "According to Section 17(a), the agreement \"shall be governed by and construed in all respects in accordance with the laws of the State of New York, without giving effect to any conflicts of laws principles.\" Additionally, Section 17(b) states that the merits of any dispute resolved in arbitration \"shall be resolved in accordance with the laws of the State of New York, without reference to its choice of law rules.\"",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.987
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.987
+            }
+          ],
+          "supported": true
+        },
+        {
+          "item_id": "g012",
+          "answer": "The provided passages do not specify whether either party can terminate the agreement for convenience mid-term. Passage [2] states that the agreement \"may be terminated by both Parties with a notification period of *** before the end of the Initial Term\" and that it automatically extends \"until such time as *** termination notice is provided.\" However, the full termination provisions (including Article 18, referenced in Section 17.1) are omitted from the text.",
+          "answer_span_f1": 0.4421,
+          "grounded": true,
+          "cited_ranks": [
+            2
+          ],
+          "sentences": [
+            {
+              "text": "The provided passages do not specify whether either party can terminate the agreement for convenience mid-term.",
+              "per_cited": [
+                {
+                  "rank": 2,
+                  "probability": 0.0006
+                }
+              ],
+              "supported": false,
+              "best_rank": 2,
+              "best_probability": 0.0006
+            },
+            {
+              "text": "Passage [2] states that the agreement \"may be terminated by both Parties with a notification period of *** before the end of the Initial Term\" and that it automatically extends \"until such time as *** termination notice is provided.\" However, the full termination provisions (including Article 18, referenced in Section 17.1) are omitted from the text.",
+              "per_cited": [
+                {
+                  "rank": 2,
+                  "probability": 0.0116
+                }
+              ],
+              "supported": false,
+              "best_rank": 2,
+              "best_probability": 0.0116
+            }
+          ],
+          "supported": false
+        },
+        {
+          "item_id": "g013",
+          "answer": "Under Section 9.11 of the agreement, the agreement is \"governed by, and construed in accordance with, the laws of the State of New York, without giving effect to the conflict of laws principles thereof.\"",
+          "answer_span_f1": 0.8125,
+          "grounded": true,
+          "cited_ranks": [
+            2
+          ],
+          "sentences": [
+            {
+              "text": "Under Section 9.11 of the agreement, the agreement is \"governed by, and construed in accordance with, the laws of the State of New York, without giving effect to the conflict of laws principles thereof.\"",
+              "per_cited": [
+                {
+                  "rank": 2,
+                  "probability": 0.9992
+                }
+              ],
+              "supported": true,
+              "best_rank": 2,
+              "best_probability": 0.9992
+            }
+          ],
+          "supported": true
+        },
+        {
+          "item_id": "g015",
+          "answer": "Under Section 15.3, the agreement is governed by the laws of the State of California. Specifically, it \"shall be interpreted and enforced in accordance with the laws of the State of California as applied to agreements made, entered into and performed entirely in California by California residents, notwithstanding the actual residence of the parties, without giving effect to any choice of laws of California that would require the application of the laws of a state other than California.\"",
+          "answer_span_f1": 0.8732,
+          "grounded": true,
+          "cited_ranks": [
+            2
+          ],
+          "sentences": [
+            {
+              "text": "Under Section 15.3, the agreement is governed by the laws of the State of California.",
+              "per_cited": [
+                {
+                  "rank": 2,
+                  "probability": 0.8727
+                }
+              ],
+              "supported": true,
+              "best_rank": 2,
+              "best_probability": 0.8727
+            },
+            {
+              "text": "Specifically, it \"shall be interpreted and enforced in accordance with the laws of the State of California as applied to agreements made, entered into and performed entirely in California by California residents, notwithstanding the actual residence of the parties, without giving effect to any choice of laws of California that would require the application of the laws of a state other than California.\"",
+              "per_cited": [
+                {
+                  "rank": 2,
+                  "probability": 0.9871
+                }
+              ],
+              "supported": true,
+              "best_rank": 2,
+              "best_probability": 0.9871
+            }
+          ],
+          "supported": true
+        },
+        {
+          "item_id": "g018",
+          "answer": "Not generally. Under Section 9.01, subject to Section 9.02, the agreement \"may not be terminated except by an agreement in writing signed by a duly authorized officer of each of the Parties.\" However, under Section 9.02, Nuance alone has the right to terminate the agreement \"at any time, in its sole discretion, prior to the Distribution.\"",
+          "answer_span_f1": 0.3505,
+          "grounded": true,
+          "cited_ranks": [
+            1
+          ],
+          "sentences": [
+            {
+              "text": "Not generally.",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.0001
+                }
+              ],
+              "supported": false,
+              "best_rank": 1,
+              "best_probability": 0.0001
+            },
+            {
+              "text": "Under Section 9.01, subject to Section 9.02, the agreement \"may not be terminated except by an agreement in writing signed by a duly authorized officer of each of the Parties.\" However, under Section 9.02, Nuance alone has the right to terminate the agreement \"at any time, in its sole discretion, prior to the Distribution.\"",
+              "per_cited": [
+                {
+                  "rank": 1,
+                  "probability": 0.9992
+                }
+              ],
+              "supported": true,
+              "best_rank": 1,
+              "best_probability": 0.9992
+            }
+          ],
+          "supported": false
+        }
+      ]
+    }
+  ]
+}

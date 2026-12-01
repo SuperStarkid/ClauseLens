@@ -32,6 +32,10 @@ are published, and never edited afterwards.
 | `20261130T165909Z-latency40.json` | retrieval latency at the clause k=40 default, 30 items × 3 passes × 8 configurations (2 connection arms × 1/2/4/8 workers), 720 requests, 0 errors: 1,729.9 ms p50 at W=1 `reused`, 2,419.8 ms at W=4; 715/720 sets equal to baseline (D29) |
 | `20261201T133352Z-latency40.json` | same protocol as D29, measured on the fixed path (D30): `hnsw.ef_search` set transaction-local in the same transaction as the scan; 720 requests, 0 errors, 0 differing sets (set-equivalence 1.0000); 2,461.4 ms p50 at W=1 `reused`, 2,613.5 ms at W=4 |
 | `20261201T143118Z-api-latency40.json` | `/ask` over HTTP (uvicorn, generation disabled), 30 items × 3 passes × 2 DB arms (pool / no-pool) × W 1/2/4/8, 720 requests, 0 errors, 0 differing sets: pool http p50 1,962.8 ms vs no-pool 4,194.0 ms at W=1; 1,868.7 vs 3,297.4 at W=4; server `retrieval_ms` p50 within 12% across arms (D31) |
+| `20261201T161929Z-citation-faithfulness.json` | derived re-grade (not an eval run) of the two answer runs: `BAAI/bge-reranker-base` support >= 0.5; k=8 17/53 sentences and 0/12 answers, oracle 14/20 and 8/13, beside `answer_span_f1` 0.1834 / 0.7049 (D32) |
+
+The `-citation-faithfulness.json` file is a derived report over two stored runs, not a new eval
+run; it makes no generation or retrieval call and the source run files are unchanged.
 
 Each file carries its own configuration: embed model, generation model and prompt version, k,
 gold-set sha256, per-item ranks/citations/answers, metric definitions and the `unmeasured` list.

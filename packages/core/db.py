@@ -340,6 +340,24 @@ def page_chunks(conn: psycopg.Connection, doc_id: str, page: int) -> list[dict[s
         return [dict(zip(columns, row)) for row in cur.fetchall()]
 
 
+def chunk_texts(
+    conn: psycopg.Connection, chunk_ids: Sequence[str], table: str = "chunks"
+) -> dict[str, str]:
+    """Return `chunk_id -> text` for the given ids from one validated chunk table.
+
+    Used by the offline citation-faithfulness re-grade (D32): a run file keeps a citation as
+    a rank plus a chunk id, not the passage text, so the verifier reads exactly the text the
+    model was shown from the same table the run used.
+    """
+    ids = list(dict.fromkeys(chunk_ids))
+    if not ids:
+        return {}
+    sql = f"SELECT chunk_id, text FROM {_table(table)} WHERE chunk_id = ANY(%s)"
+    with conn.cursor() as cur:
+        cur.execute(sql, (ids,))
+        return {chunk_id: text for chunk_id, text in cur.fetchall()}
+
+
 def _main(argv: list[str] | None = None) -> int:
     import argparse
 

@@ -1424,3 +1424,75 @@ The pool's `http_ms` p50 was lower at every W: 1,962.8 vs 4,194.0 ms at W=1 (0.4
 server `retrieval_ms` p50 was within 12% across arms, so the gain is connection acquisition, not
 retrieval. The pre-registered gap was expected to be smaller than D30's 1.72× in-process ratio; it
 was larger (1.76-2.14×). Published run: `docs/runs/20261201T143118Z-api-latency40.json`.
+
+---
+
+## D32 — Citation faithfulness: does a cited passage support each answer sentence?
+
+**2026-12-01, pre-registered before the re-grade.** `grounded` only checks that a cited rank was
+among the passages sent (`packages/core/generate.py`), and `answer_citation_correct` only asks
+whether the cited page is the gold page. Neither answers the question a reader asks of a
+citation: *does this passage actually support the sentence next to it?* The answer runs store the
+answer text, the cited ranks and the chunk ids, so this can be re-derived offline -- no
+generation, no retrieval, no quota.
+
+**Definition.** For every stored answer with text:
+
+1. Split the answer into sentences with a fixed regex: break after `.`, `!` or `?` when the next
+   non-space character begins a sentence, and treat each ` - ` bullet as its own unit (the
+   model's list answers are separate claims, not one sentence). Hyphenated words have no spaces
+   and are not split. Every unit is written to the report verbatim.
+2. For each sentence `s` and each cited rank `r` in the stored `cited_ranks`, fetch the text of the
+   passage at rank `r` from the run's chunk table by `chunk_id` (run files keep ids, not text) and
+   score the pair `(s, passage_r)` with the cached cross-encoder
+   **`BAAI/bge-reranker-base`**: query = answer sentence, document = passage, CPU, batch 8,
+   `max_length=512`. The score is the model's sigmoid relevance; higher means the passage is more
+   responsive to the sentence. The answer sentence is the query because a cross-encoder expects
+   `(query, document)`.
+3. A sentence is **supported** when the maximum support score over the answer's cited passages is
+   at least **0.5**. The threshold is fixed before any number is looked at.
+4. Report three rates, all over **answered** items (an item with no answer has no sentences; the
+   answered/total count is printed beside every rate):
+   - `citation_sentence_support_rate` = supported sentences / all sentences;
+   - `citation_answer_support_rate` = answered items whose every sentence is supported / answered
+     items;
+   - `citation_pair_support_rate` = (sentence, cited passage) pairs at or above 0.5 / all pairs
+     (secondary: a model that cites six passages when one supports the sentence has a high
+     sentence rate and a low pair rate).
+
+   `answer_span_f1` is re-derived on the same answers from the frozen gold with the existing D22
+   metric, so the two numbers share a denominator.
+
+**Population.** The two existing runs with answers: `20261128T195209Z-answers.json` (12/30
+answered, k=8) and `20261129T133715Z-oracle20.json` (13/20, oracle). The cache replay
+`20261129T134037Z-oracle20.json` contains the same 13 answers and is not a second sample; it is
+not scored separately. The two clause k=40 answer runs answered 0 items, so their faithfulness
+rate is undefined (0/0), not zero.
+
+**Verifier amendment before the final measurement.** Three passes were tried and the first two
+were discarded: (1) a whole passage with an NLI xsmall model scored a direct Nevada-law quote
+**0.1385** against the page chunk; (2) splitting the passage into sentences, then into two-sentence
+windows, still scored the exact containing sentence only **0.06-0.37** because the answer's "Under
+Section 9.11" prefix is not entailed. The same pairs score **0.71-1.00** with the cached
+`BAAI/bge-reranker-base` cross-encoder, and an unrelated pair scores **0.00004**. The adopted
+verifier is therefore a cross-encoder support score, not NLI entailment: it measures whether the
+passage is responsive to the sentence, not logical proof. The discarded passes are not published.
+
+**Validity and limits.** A cross-encoder relevance score is a proxy, not a lawyer: it can score a
+topically related passage highly even when the sentence overstates, negates or adds a condition,
+and it is not a proof of entailment. The check is conservative in the citation dimension -- one
+cited passage must support the sentence by itself; the union of cited passages is not used as a
+premise. The sentence splitter is regex-based and can split an abbreviation before a capitalised
+word; every split is published so a reader can audit it. The metric is a **diagnostic reported
+beside `answer_span_f1`**, never a replacement for it and never legal correctness. No retrieval or
+generation change follows from it.
+
+**Result (2026-12-01, after the re-grade).** 2026-11-28 k=8 (12/30 answered): `answer_span_f1`
+0.1834, sentence support **17/53 = 0.3208**, answer support **0/12**, pair support 17/326 =
+0.0521. Oracle (13/20): `answer_span_f1` 0.7049, sentence support **14/20 = 0.7000**, answer
+support **8/13 = 0.6154**, pair support 14/21 = 0.6667. The k=8 answers are largely refusals or
+negative claims; a passage-support score cannot support an absence claim, so 0/12 fully supported
+is honest but not a retrieval verdict. With the gold page, 8/13 answers are fully supported; 5
+answers still contain an unsupported sentence (`g012`'s "do not specify" and several two-sentence
+answers). The clause k=40 runs answered 0 items, so their rate is undefined (0/0). Published
+report: `docs/runs/20261201T161929Z-citation-faithfulness.json`.

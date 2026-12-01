@@ -169,10 +169,12 @@ files record both under `identified@k` and `clause_recall_given_contract@k`.
 
 ### What is not measured
 
-- **Answer correctness / citation faithfulness** — measured 2026-11-28, but **partially**: 12 of
-  30 items got an answer before the free-tier quota ran out. See the next section; do not quote
-  its 0.0 rates without the 12/30 coverage. The 2026-11-29 oracle run (13/20 answered) shows those
-  rates were capped by retrieval, not by the model.
+- **Answer correctness / citation faithfulness** — answer correctness measured 2026-11-28 and
+  2026-11-29, but **partially**: 12 of 30 and 13 of 20 items got an answer. Citation faithfulness
+  is now measured on those answered items (2026-12-01, D32): 17/53 sentences and 0/12 answers
+  under k=8, 14/20 sentences and 8/13 answers with the oracle page. See the sections below; do not
+  quote any rate without its coverage. The 2026-11-29 oracle run shows the answer step was capped
+  by retrieval, not by the model.
 - **Oracle generation on the full 30 items** — `TODO`: 13/20 answered on 2026-11-29, and the free
   tier's 20 requests/day cannot cover 30 items in one day.
 - Latency percentiles under concurrency: **measured 2026-11-30 at the adopted default** — see the
@@ -254,6 +256,8 @@ the `0/20` denominators below.
 |---|---|---|
 | answer_coverage | **0.6500 (13/20)** [0.4329, 0.8188] | — |
 | answer_span_f1 (mean) | — | **0.7049** |
+| citation_sentence_support (D32) | — | **0.7000 (14/20)** |
+| citation_answer_support, every sentence (D32) | — | **0.6154 (8/13)** |
 | answer_span_hit@0.5 | 0.5000 (10/20) [0.2993, 0.7007] | **0.7692 (10/13)** [0.4974, 0.9182] |
 | answer_containment (verbatim, LEGACY) | 0.1000 (2/20) [0.0279, 0.3010] | 0.1538 (2/13) [0.0433, 0.4224] |
 | answer_citation_correct | 0.6500 (13/20) [0.4329, 0.8188] | 1.0000 (13/13) |
@@ -369,6 +373,14 @@ longer matches `datasets/manifest.json`, so a "tuned" gold set cannot be measure
   items only. Lexical, so it cannot detect a negation; not legal correctness.
 - **answer_containment** — *legacy* strict floor: the answer repeats the normalised gold span
   verbatim. Kept for continuity with the 2026-11-28 run; superseded by `answer_span_f1`.
+- **citation_sentence_support_rate** — among sentences in answered items, the share for which at
+  least one cited passage scores >= 0.5 on the `BAAI/bge-reranker-base` cross-encoder (query =
+  sentence, document = cited passage). A support proxy, not NLI entailment; answered items only
+  (D32).
+- **citation_answer_support_rate** — answered items whose every sentence is supported / answered
+  items (D32).
+- **citation_pair_support_rate** — (sentence, cited passage) pairs at or above 0.5 / all pairs;
+  secondary diagnostic of citation precision (D32).
 
 ## 2026-11-29 — Hybrid retrieval: dense + Postgres full-text
 
@@ -510,6 +522,9 @@ Run file: `docs/runs/20261128T195209Z-answers.json` (`gemini-3.8-flash`, prompt 
 |---|---|---|
 | answer_coverage | 0.4000 (12/30) | quota-limited run, unchanged |
 | answer_span_f1 (mean over answered) | **0.1834** | graded; the old binary reported 0 |
+| citation_sentence_support (D32) | **17/53 = 0.3208** | 17 sentences have a cited passage at >= 0.5 |
+| citation_answer_support, every sentence (D32) | **0/12 = 0.0000** | none of the 12 answers is fully supported |
+| citation_pair_support (D32) | **17/326 = 0.0521** | most cited passages are not responsive to the sentence |
 | answer_span_hit@0.5 (all items) | 0/30, CI [0.0000, 0.1135] | no answer reached the threshold |
 | answer_span_hit@0.5 (answered) | 0/12, CI [0.0000, 0.2425] | same, over the 12 that exist |
 | answer_containment (legacy verbatim) | 0/30 | kept for continuity with the 2026-11-28 section |
@@ -524,6 +539,41 @@ Re-derive with:
 
 ```bash
 uv run python -m services.eval.regrade_answers docs/runs/20261128T195209Z-answers.json
+```
+
+## 2026-12-01 — Citation faithfulness (re-graded, no new model calls)
+
+`grounded` only validates citation ranks, and `answer_citation_correct` only asks whether the
+cited page is the gold page; neither asks whether the cited passage supports the sentence. D32
+defines a support check and re-grades the two existing answer runs **offline** — no generation,
+no retrieval, no quota — with `services/eval/regrade_citations.py`:
+
+Run file: `docs/runs/20261201T161929Z-citation-faithfulness.json` (derived; the source runs are
+unchanged). The verifier is the cached `BAAI/bge-reranker-base` cross-encoder: query = answer
+sentence, document = cited passage (truncated at 512 tokens), threshold 0.5. It is a **support
+proxy**, not NLI entailment: a topically related passage can score high even when the sentence
+overstates or negates it.
+
+| run | answered | answer_span_f1 | sentence support | answer support (every sentence) | pair support |
+|---|---|---|---|---|---|
+| 2026-11-28, k=8 | 12/30 | 0.1834 | **17/53 = 0.3208** | **0/12 = 0.0000** | 17/326 = 0.0521 |
+| 2026-11-29, oracle page | 13/20 | **0.7049** | **14/20 = 0.7000** | **8/13 = 0.6154** | 14/21 = 0.6667 |
+
+Read the coverage before the rates: both runs are provider-limited. The k=8 answers are mostly
+refusals or negative claims ("the passages do not state ..."), and a support scorer cannot
+support an absence claim from one passage; that is why 0 of 12 answers is fully supported even
+though 17 sentences are. With the gold page given, 70% of sentences and 8 of 13 answers are fully
+supported, so the answer step is better than the retrieval-mode number suggests — but 5 of 13
+oracle answers still contain at least one unsupported sentence (`g012`'s "do not specify" and
+several two-sentence answers). `answer_span_f1` and support share the answered denominator;
+neither is legal correctness. The two clause k=40 answer runs answered 0 items, so their
+faithfulness rate is undefined (0/0), not zero.
+
+Re-derive with:
+
+```bash
+uv run python -m services.eval.regrade_citations \
+  docs/runs/20261128T195209Z-answers.json docs/runs/20261129T133715Z-oracle20.json
 ```
 
 ## 2026-11-29 — Per-contract drill-down at a stated slot budget: no gain over equal-budget unscoped

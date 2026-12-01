@@ -40,6 +40,22 @@ def wilson_interval(successes: int, n: int, z: float = 1.96) -> tuple[float, flo
     high = (centre + half) / denom
     return (max(0.0, low), min(1.0, high))
 
+CITATION_METRIC_DEFINITIONS = {
+    "citation_sentence_support_rate": (
+        "among sentences in answered items, the share for which at least one cited passage "
+        "scores at or above the pre-registered cross-encoder support threshold (D32)"
+    ),
+    "citation_answer_support_rate": (
+        "among answered items, the share whose every sentence has at least one cited passage "
+        "scoring at or above the pre-registered cross-encoder support threshold (D32)"
+    ),
+    "citation_pair_support_rate": (
+        "among (answer sentence, cited passage) pairs, the share the cross-encoder scores at "
+        "or above the support threshold; a secondary diagnostic of citation precision (D32)"
+    ),
+}
+
+
 METRIC_DEFINITIONS = {
     "page_rank": (
         "1-based rank of the first retrieved chunk whose doc_id and page both equal the "
@@ -160,6 +176,7 @@ METRIC_DEFINITIONS = {
         "This is NOT citation verification: it only checks that a cited rank was in the "
         "passages sent, not that the passage supports the claim. Alias: cited_retrieved_passage."
     ),
+    **CITATION_METRIC_DEFINITIONS,
 }
 
 

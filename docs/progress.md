@@ -60,6 +60,8 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 |---|---|---|
 | `answer_coverage` | **MEASURED** | 12/30 (k=8 retrieval, 2026-11-28); 13/20 (oracle, 2026-11-29); **0/20 clause k=40 — quota, not model** |
 | `answer_span_f1` | **MEASURED** | 0.1834 (12 answered, k=8); **0.7049 (13 answered, oracle)**; **TODO at k=40** |
+| `citation_sentence_support_rate` | **MEASURED (partial)** | 0.3208 (17/53, k=8); **0.7000 (14/20, oracle)**; no k=40 answers (D32) |
+| `citation_answer_support_rate` | **MEASURED (partial)** | 0.0000 (0/12, k=8); **0.6154 (8/13, oracle)**; no k=40 answers (D32) |
 | `answer_span_hit@0.5` | **MEASURED** | 0/30 k=8; 10/20 oracle; **TODO at k=40** |
 | `answer_citation_correct` | **MEASURED** | 0/30 k=8; 13/20 oracle (given the page); **TODO at k=40** |
 | `grounded` | **MEASURED** | 12/12 k=8; 13/13 oracle; **TODO at k=40** |
@@ -67,7 +69,7 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | input/output tokens per answer | **MEASURED** | ≈1,078 in / 83 out oracle; ≈3,524 in / 150 out k=8 (retry-inflated); **TODO at k=40** |
 | generation latency at the clause default | **TODO** | ~6.2k passage tokens, never generated |
 | cost per question in currency | **TODO** | free tier, $0.00; no paid price ever observed |
-| citation faithfulness (does the cited page support the claim?) | **NOT BUILT** | no verifier, no gold labels, no metric |
+| citation faithfulness (does the cited page support the claim?) | **MEASURED (partial)** | cross-encoder support, not entailment: 17/53 sentences, 0/12 answers (k=8); 14/20 sentences, 8/13 answers (oracle); no k=40 answers (D32) |
 
 ## 5. Hypotheses ledger — what was tried and what it bought
 
@@ -95,23 +97,24 @@ Sizes are planning estimates, not measurements.
 | 5 | Write D28's outcome and the first answer number at the adopted default into `docs/results.md` | **S** | #1, #2 | #1 |
 | 6 | Generation latency under concurrency (retrieval latency is measured: D30/D31) | **M** — a run | generation burns requests | quota |
 | 7 | Cost per question in currency | **S** — one paid call, record the price source | billing enabled | billing decision |
-| 8 | Citation verification: does the cited page support the answer? | **L** — new check, labels, metric, pre-registration | — | nothing; it is the largest single gap |
+| 8 | Citation verification: does the cited page support the answer? | **DONE (partial)** — verifier + offline re-grade on the two answered runs; no k=40 answers | — | — |
 | 9 | Broaden the gold set: 2 of CUAD's 41 clause types are covered | **L** — selection + annotation + a new freeze (invalidates comparability) | — | design choice |
 | 10 | Prompt v2 (only if #1 shows the answer step is the cap) | **M** — pre-register, then measure against prompt v1 | #1's number | #1 |
 | 11 | Other chunk windows (e.g. 100/20, 220/40) | **M** — ingest + embed + a pre-registered sweep | — | discretionary |
 | 12 | UI-level verification (the page renders and cites what the API returns) | **S** — manual pass, no numbers | running API | discretionary |
 
-**Counts.** Of the 21 metric rows in §3–§4, **17 carry a published number**, 3 are `TODO`
-(other chunk windows, generation latency at the clause default, currency cost) and 1 — citation
-faithfulness — has no implementation. Two runs are the near-term critical path (#1, #2), and both
-are `S`. The remaining honest work is three things, in order of value: **one answer number at
-the adopted default**, **citation verification**, and **coverage beyond two clause types** —
-everything else is either a rejected hypothesis or polish.
+**Counts.** Of the 23 metric rows in §3–§4, **20 carry a published number** (citation
+faithfulness only on the 12 + 13 answered items), and 3 are `TODO` (other chunk windows,
+generation latency at the clause default, currency cost). Two runs are the near-term critical
+path (#1, #2), and both are `S`. The remaining honest work is **one answer number at the adopted
+default**, **the still-missing k=40 faithfulness number** (it needs an answer first), and
+**coverage beyond two clause types** — everything else is either a rejected hypothesis or polish.
 
 ## 7. Known defects carried forward
 
 - `grounded` is weaker than its name: it validates citation *ranks*, never whether the cited page
-  answers the question. No verifier exists.
+  answers the question. The D32 verifier now scores the stored answers, but it is a cross-encoder
+  support proxy, not entailment, and there are no k=40 answers to score.
 - The gold set is 30 items over 2 of 41 CUAD clause types, so every published "page recall" is a
   statement about governing law and termination for convenience only.
 - `answer_coverage` at k=40 is 0/20 in two committed attempts. Those files are evidence about the
