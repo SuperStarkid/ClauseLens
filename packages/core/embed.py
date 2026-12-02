@@ -36,13 +36,6 @@ CHUNKS = REPO / "data" / "chunks" / "chunks.jsonl"
 OUT_DIR = REPO / "data" / "embeddings"
 
 
-def _relative(path: Path) -> str:
-    """Repo-relative POSIX path for run provenance, falling back to the absolute path."""
-    normalised = str(path).replace("\\", "/")
-    root = str(REPO).replace("\\", "/")
-    return normalised[len(root) + 1 :] if normalised.startswith(root + "/") else normalised
-
-
 def read_chunks(limit: int = 0, path: Path = CHUNKS) -> list[dict]:
     """Chunk records written by Step 2a, in file order."""
     if not path.exists():
@@ -94,9 +87,14 @@ def load_artifacts(
 
 
 def load_into_postgres(
-    vectors: np.ndarray, rows: list[dict], meta: dict, table: str = "chunks"
+    vectors: np.ndarray,
+    rows: list[dict],
+    meta: dict,
+    table: str = "chunks",
+    chunks_path: Path = CHUNKS,
 ) -> int:
     """Create the schema if needed, then replace the target chunk table wholesale."""
+    db._check_meta_matches(meta, rows, chunks_path)
     conn = db.connect()
     try:
         db.init_schema(conn)
@@ -114,7 +112,7 @@ def load_into_postgres(
             for index, row in enumerate(rows)
         ]
         written = db.replace_chunks(conn, payload, table=table)
-        db.set_meta(conn, meta)
+        db.set_corpus_meta(conn, table, meta)
         return written
     finally:
         conn.close()
@@ -138,9 +136,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--table", default="chunks", help="Postgres chunk table to load (chunks | chunks_clause)"
     )
+    parser.add_argument(
+        "--sync-meta",
+        action="store_true",
+        help="write this corpus's provenance from <out-dir>/meta.json, without embedding or loading",
+    )
     args = parser.parse_args(argv)
 
     load_dotenv()
+    if args.sync_meta:
+        meta_path = Path(args.out_dir) / "meta.json"
+        if not meta_path.exists():
+            raise SystemExit(f"missing {meta_path}; run without --sync-meta first")
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        conn = db.connect()
+        try:
+            db.set_corpus_meta(conn, args.table, meta)
+        finally:
+            conn.close()
+        print(f"wrote {args.table} provenance to corpus_meta from {meta_path}")
+        return 0
+
     model_name = settings.embed_model()
     chunks_path = Path(args.chunks)
     out_dir = Path(args.out_dir)
@@ -167,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         "dimension": int(vectors.shape[1]),
         "chunks": len(rows),
         "normalised": True,
-        "chunk_source": _relative(chunks_path),
+        "chunk_source": db._relative(chunks_path),
         "chunk_tokens_total": sum(row["tokens"] for row in rows),
         "encode_seconds": round(seconds, 1),
         "chunks_per_second": round(len(rows) / seconds, 1) if seconds else None,
@@ -187,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    written = load_into_postgres(vectors, rows, meta, table=args.table)
+    written = load_into_postgres(vectors, rows, meta, table=args.table, chunks_path=chunks_path)
     print(f"loaded {written} chunks into {args.table} (schema applied if missing)")
     return 0
 

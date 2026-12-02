@@ -28,6 +28,7 @@ from dotenv import load_dotenv
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 DIM = 384  # bge-small-en-v1.5 hidden size; also the vector(384) column
+REPO = Path(__file__).resolve().parents[2]
 
 # Retrievable chunk tables. The page-window corpus is the product index; `chunks_clause` is the
 # finer-grained index measured in D27. An allowlist, not an f-string of user input: table names
@@ -139,8 +140,12 @@ def replace_chunks(
     return len(payload)
 
 
-def set_meta(conn: psycopg.Connection, values: dict[str, Any]) -> None:
-    """Write provenance key/values into corpus_meta."""
+def _set_meta(conn: psycopg.Connection, values: dict[str, Any]) -> None:
+    """Write provenance key/values into corpus_meta.
+
+    Private: callers must use `set_corpus_meta`, which namespaces the keys so one
+    corpus cannot overwrite another's record.
+    """
     with conn.cursor() as cur:
         for key, value in values.items():
             cur.execute(
@@ -148,6 +153,54 @@ def set_meta(conn: psycopg.Connection, values: dict[str, Any]) -> None:
                 " ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
                 (key, json.dumps(value)),
             )
+
+
+def set_corpus_meta(
+    conn: psycopg.Connection, table: str, values: dict[str, Any]
+) -> None:
+    """Write provenance for one chunk table, namespaced by that table.
+
+    Each value is stored as `<table>.<key>`, so loading the clause corpus cannot
+    overwrite the page corpus's record. The page corpus (`chunks`) also writes
+    the unprefixed keys, which `README.md` and older run files refer to.
+    """
+    target = _table(table)
+    keys = {f"{target}.{key}": value for key, value in values.items()}
+    if target == "chunks":
+        keys.update(values)
+    _set_meta(conn, keys)
+
+
+
+def _relative(path: Path) -> str:
+    """Repo-relative POSIX path for run provenance, falling back to the absolute path."""
+    normalised = str(path).replace("\\", "/")
+    root = str(REPO).replace("\\", "/")
+    return normalised[len(root) + 1 :] if normalised.startswith(root + "/") else normalised
+
+
+def _check_meta_matches(meta: dict[str, Any], rows: list[dict[str, Any]], chunks_path: Path) -> None:
+    """Refuse a load when meta.json does not describe the chunks being written.
+
+    `--load-only` and `--sync-meta` trust meta.json. If it was written for a
+    different chunk file, the table would be filled from one corpus and stamped
+    with another corpus's provenance. Runs before `db.connect()`, so a mismatch
+    writes nothing. Pure function: no database, no network.
+    """
+    problems = []
+    expected_source = _relative(chunks_path)
+    if meta.get("chunk_source") != expected_source:
+        problems.append(
+            f"chunk_source {meta.get('chunk_source')!r} != {expected_source!r} for {chunks_path}"
+        )
+    if meta.get("chunks") != len(rows):
+        problems.append(f"chunks {meta.get('chunks')!r} != {len(rows)} chunk rows to write")
+    if problems:
+        raise SystemExit(
+            "refusing to load: meta.json does not describe these chunks ("
+            + "; ".join(problems)
+            + "); re-run without --load-only, or pass the --out-dir written for this --chunks file"
+        )
 
 
 DocFilter = str | Sequence[str] | None

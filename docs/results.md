@@ -1177,3 +1177,52 @@ Reproduce (no API key, no quota; ~23 min):
 ```bash
 uv run python -m services.eval.run_api_latency
 ```
+
+## 2026-12-02 — First retrieval run on the six-type gold set
+
+Run file: `docs/runs/20261202T175117Z-sixtype-retrieval.json` (tag `sixtype-retrieval`).
+
+| field | value |
+|---|---|
+| date (UTC) | 2026-12-02T17:51:17Z |
+| retriever | hybrid (dense + BM25 via RRF), no rerank, no filters (D19) |
+| embed model | `BAAI/bge-small-en-v1.5` (384d, L2-normalised) |
+| corpus | CUAD, 4657 clause-level chunks (`chunks_clause`), 27 run files in `services/eval/runs` lineage |
+| gold set | `datasets/gold-extractive.jsonl`, 30 items (5 per clause × 6 clause types), sha256 `86197ff…89e586`, built 2026-12-02T17:25:02Z (D33) |
+| k | 40 |
+| generation | **none** — `--no-generate`; answer metrics unmeasured (0 answered) |
+| cost | $0.00 — no API calls |
+
+| metric | value |
+|---|---|
+| recall@1 | **0.0667** (2/30) |
+| recall@3 | **0.1333** (4/30) |
+| recall@8 | **0.2000** (6/30) |
+| recall@40 | **0.3667** (11/30) |
+| doc_recall@40 (right contract, any page) | **0.7667** (23/30) |
+| page_or_adjacent@40 | **0.4667** (14/30) |
+| identified@40 | 23 |
+| clause_recall_given_contract@40 | **0.4783** |
+| MRR@40 | **0.1198** |
+| page miss but doc hit | 12 |
+| wall clock | 76.5 s |
+
+### Per-clause breakdown (n = 5 each)
+
+| clause | recall@1 | recall@3 | recall@8 | recall@40 | doc_recall@40 | page_or_adj@40 | identified@40 | clause_recall_given_contract@40 | MRR@40 |
+|---|---|---|---|---|---|---|---|---|---|
+| governing_law | 0.2000 | 0.2000 | 0.4000 | 0.6000 | 0.8000 | 0.6000 | 4 | 0.7500 | 0.2315 |
+| termination_for_convenience | 0.2000 | 0.2000 | 0.2000 | 0.2000 | 0.8000 | 0.2000 | 4 | 0.2500 | 0.2000 |
+| cap_on_liability | 0.0000 | 0.0000 | 0.0000 | 0.4000 | 0.8000 | 0.4000 | 4 | 0.5000 | 0.0186 |
+| change_of_control | 0.0000 | 0.0000 | 0.2000 | 0.6000 | 0.8000 | 0.8000 | 4 | 0.7500 | 0.0685 |
+| ip_ownership_assignment | 0.0000 | 0.2000 | 0.2000 | 0.2000 | 0.8000 | 0.6000 | 4 | 0.2500 | 0.1000 |
+| non_compete | 0.0000 | 0.2000 | 0.2000 | 0.2000 | 0.6000 | 0.2000 | 3 | 0.3333 | 0.1000 |
+
+### Notes
+
+- This is the first retrieval measurement on the rebuilt six-type gold set (D33); it is not comparable to the prior two-type runs (different gold set, different corpus chunking).
+- Retrieval is unscoped (`--scope unscoped`): the whole clause corpus is searched, no contract filter.
+- doc_recall@40 is strong (0.77) but page-level recall@40 is 0.37: the retriever finds the right contract in 23/30 cases but lands on the right page in only 11/30. This matches the doc-vs-page gap pattern noted in the 2026-11-28 baseline.
+- Per-clause spread is wide: `governing_law` leads (0.60 recall@40) while `termination_for_convenience`, `ip_ownership_assignment` and `non_compete` trail (0.20). All clause types show doc_recall@40 >= 0.60, so the gap is mostly page selection, not contract identification.
+- Answer metrics are unmeasured (retrieval only, no generation); no API calls, no quota consumed.
+

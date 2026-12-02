@@ -1197,6 +1197,34 @@ and 503 bodies, with `time.sleep` recorded rather than performed.
    at both k=40 (33,744–35,250 chars) and k=60; k=8 prompts (~5.1k chars) are unchanged, and no
    retrieval or answer number moves because none was produced at either cap.
 
+**Third attempt, 2026-12-02 (allowance had reset; still no answer).** The pre-registered command
+ran once at 13:37 UTC (`services/eval/runs/20261202T133707Z-clause40-answers.json`, copied to
+`docs/runs/`). Every item made one generation call (`max_attempts = 1`; cache 0 hits, 20 misses),
+and no item returned an answer: **19 × `503 UNAVAILABLE`** ("This model is currently experiencing
+high demand") and **1 × `429 RESOURCE_EXHAUSTED`**, the free tier's **5/minute** cap (`limit: 5`,
+"Please retry in 58.5s"), not the daily wall. The run took 214.2 s. `answer_coverage = 0.0`
+again, so **no answer metric exists at K=40**.
+
+The retrieval block on this subset is real: `recall@40` 0.4 (8/20), `doc_recall@40` 0.7 (14/20),
+`page_or_adjacent@40` 0.5, `identified@40` 14, `clause_recall_given_contract@40` 0.5714,
+`MRR@40` 0.1253, `page_miss_but_doc_hit` 6, median `retrieval_ms` 4,217. It reproduces attempt
+1's 8/20 and does not revise D27's 30-item 16/30.
+
+**Restriction.** The 20 failed calls are the day's allowance (failed calls count, as attempt 2
+showed), and 19 of them were provider 503s on a single attempt. A usable run needs a day when the
+model is available and the allowance is unspent, or a paid key. This attempt is provider evidence
+and must not be quoted as answer quality.
+
+**Fourth attempt, 2026-12-02 (later the same day).** A one-item probe of the pre-registered
+command (`--limit 1`) was run to re-check whether the daily allowance had reset. It did not:
+the single generation call returned **`429 RESOURCE_EXHAUSTED`** ("You exceeded your current
+quota, please check your plan and billing details"). The key authenticates (the call reached
+the quota check rather than failing on the key), but the allowance is spent for the day.
+Retrieval on that item succeeded (`recall@40` 1.0), so the probe consumed one retrieval's
+worth of DB work and one failed generation call. No run file was retained (the one-item
+probe is not a measured run). **Restriction stands:** generation at k=40 needs an unspent
+daily allowance or a paid key; the allowance resets on the provider's daily cycle.
+
 ## D29 — Retrieval latency under concurrency at the clause k=40 default: pre-registered
 **2026-11-30, written before the measurement ran.** Every retrieval number in this project is
 single-threaded, so `docs/results.md` has carried "latency percentiles under concurrency: `TODO`"
@@ -1496,3 +1524,34 @@ is honest but not a retrieval verdict. With the gold page, 8/13 answers are full
 answers still contain an unsupported sentence (`g012`'s "do not specify" and several two-sentence
 answers). The clause k=40 runs answered 0 items, so their rate is undefined (0/0). Published
 report: `docs/runs/20261201T161929Z-citation-faithfulness.json`.
+
+## D33 — Gold set expanded beyond two clause types
+
+**2026-12-02, deliberate rebuild (D8).** The gold set was frozen at two clause types
+(`governing_law`, `termination_for_convenience`), 30 items, 15 per type. Every published
+retrieval and answer number is therefore a statement about those two clauses only. This entry
+records the deliberate rebuild that adds four clause types so the benchmark covers liability,
+change-of-control, intellectual property and non-compete clauses as well.
+
+**Clause types (6, round-robin, 5 items each, 30 total).**
+- `governing_law` (48 located candidates)
+- `termination_for_convenience` (18)
+- `cap_on_liability` (65)
+- `change_of_control` (26)
+- `ip_ownership_assignment` (28)
+- `non_compete` (16)
+
+Selection: `datasets/build_gold.py` `CLAUSES` extended; `order` extended to all six slugs;
+round-robin unchanged, so each type gets 5 of 30. Two spans were unlocated
+(`fusemedicalinc` non-compete, `kitovpharmaltd` change_of_control, both `answer_too_short`)
+and are counted, not dropped.
+
+**Result.** New gold file: `datasets/gold-extractive.jsonl`, 30 items,
+sha256 `86197ff16ecb7148c2198ef97c3bf3753356e7efddf299dc29a0b7493689e586`,
+manifest updated. `services.eval.check_gold` passes.
+
+**Consequence.** The gold hash changed, so the eval runner now refuses the old gold file and
+accepts only this one. All prior run files remain as historical evidence against the two-type
+gold set, but their metrics are not directly comparable to runs on this gold set: a retrieval or
+answer number must state which gold version it was measured on. No retrieval, generation or
+answer code changed; only the evaluation set and its manifest entry.

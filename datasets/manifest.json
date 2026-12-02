@@ -417,22 +417,36 @@
   "gold": {
     "path": "datasets/gold-extractive.jsonl",
     "count": 30,
-    "sha256": "78995446d50c7e3a1043eb805857ee4b7f8e3f89eebd001445f9537c788693f2",
-    "built_at_utc": "2026-11-28T19:25:57+00:00",
+    "sha256": "86197ff16ecb7148c2198ef97c3bf3753356e7efddf299dc29a0b7493689e586",
+    "built_at_utc": "2026-12-02T17:25:02+00:00",
     "clauses": [
+      "cap_on_liability",
+      "change_of_control",
       "governing_law",
+      "ip_ownership_assignment",
+      "non_compete",
       "termination_for_convenience"
     ],
-    "selection_rule": "round-robin over the two clause types in datasets/manifest.json document order, first N located annotation spans; an item is located only when a normalised prefix of the CUAD answer span occurs on exactly one page of that document",
+    "selection_rule": "round-robin over the six measured clause types in datasets/manifest.json document order, first N located annotation spans; an item is located only when a normalised prefix of the CUAD answer span occurs on exactly one page of that document",
     "candidates_per_clause": {
       "governing_law": 48,
-      "termination_for_convenience": 18
+      "termination_for_convenience": 18,
+      "cap_on_liability": 65,
+      "change_of_control": 26,
+      "ip_ownership_assignment": 28,
+      "non_compete": 16
     },
     "selected_per_clause": {
-      "governing_law": 15,
-      "termination_for_convenience": 15
+      "governing_law": 5,
+      "termination_for_convenience": 5,
+      "cap_on_liability": 5,
+      "change_of_control": 5,
+      "ip_ownership_assignment": 5,
+      "non_compete": 5
     },
-    "spans_unlocated": 0,
-    "unlocated_reasons": {}
+    "spans_unlocated": 2,
+    "unlocated_reasons": {
+      "answer_too_short": 2
+    }
   }
 }

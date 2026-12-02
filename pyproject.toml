@@ -20,6 +20,9 @@ dependencies = [
 embed = ["sentence-transformers>=3.3"]
 llm = ["google-genai>=1.0"]
 api = ["fastapi>=0.115", "uvicorn[standard]>=0.32", "psycopg-pool>=3.2"]
+test = [
+    "httpx>=0.29.0",
+]
 
 [tool.uv]
 # This is an application, not a distributable package: nothing to build.

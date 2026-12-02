@@ -1,8 +1,9 @@
 # ClauseLens
 
 Cited question answering over commercial contracts, with a published evaluation harness.
-**Week 1 status: deliberately naive end-to-end baseline.** No verification, no reranking,
-no hybrid retrieval, no dashboard. Citations are returned but **unverified**.
+**Week 1 status: deliberately naive end-to-end baseline.** No answer verification, no
+reranking, no dashboard. Hybrid retrieval (D19) and the clause index (D27) are adopted, but
+only after each was measured. Citations are returned but **unverified**.
 
 Progress (field-by-field status and what remains: `docs/progress.md`): Step 1 (corpus),
 Step 2a (extraction + chunking) and Step 2b (schema, offline
@@ -132,6 +133,16 @@ cd apps/web && bun install && bun run dev      # http://127.0.0.1:3000
 #   cd apps/web && API_BASE_URL=http://127.0.0.1:8001 bun run dev
 ```
 
+```bash
+# 6. Offline checks (no database, no API key, no network)
+uv run python -m unittest discover -s tests -t .   # or: make test
+
+# 7. Milestone B integration checks. `httpx` is in the `test` group:
+#    uv sync --group test. The data and UI checks need DATABASE_URL and Bun;
+#    the checks that need neither run now.
+uv run python -m unittest discover -s tests_integration -t .   # or: make verify-b
+```
+
 Startup loads bge-small-en-v1.5 (~10 s on CPU) before the port opens, so `retrieval_ms` measures
 the query rather than a one-off model load (observed warm: 305–352 ms including the Neon round
 trip). The model adapter is cached per process, so **restart the API after editing
@@ -163,7 +174,7 @@ target is a one-line wrapper, so run the `uv run python -m ...` command directly
 | `make retrieve q="..."` | top-40 clause chunks (the D27 default) for one question, with doc/page/score | **works** — smoke test only, not a metric |
 | `make gold` | freeze the 30-item gold set from CUAD span annotations, record its hash | **done 2026-11-28** |
 | `make eval` | full 30-item pass (retrieval + answers), writes `services/eval/runs/<stamp>-full.json` | **done 2026-11-28** — retrieval baseline in `docs/results.md`; answer run partial (quota) |
-| `make eval-oracle` | generation only: the gold page is handed to the model, retrieval bypassed (D16) | **works** — no number yet (free tier 20 req/day) |
+| `make eval-oracle` | generation only: the gold page is handed to the model, retrieval bypassed (D16) | **done 2026-11-29** — 13/20 answered, `answer_span_f1` 0.7049, `answer_citation_correct` 13/20 (1.0 among answered); committed run `docs/runs/20261129T134037Z-oracle20.json` |
 | `make eval-fast` | 10-item subset; fits the free tier's 20 generate requests/day | **works** — a subset, not a second measurement |
 | `make api` / `make web` | FastAPI on :8000 / Next.js on :3000 | **works** — the UI shows the answer, its cited pages and every retrieved passage, and falls back to citations + `answer_error` when generation is unavailable |
 | `make dev` | both, API killed when the web server exits | Step 3 |

@@ -1,0 +1,40 @@
+ClauseLens
+
+Answers over 50 CUAD commercial contracts, with the page each claim comes from. Retrieval and generation run in one Python service; this page is a proxy and a view.
+
+QUESTION
+top 3
+top 5
+top 8
+Ask
+What law governs this agreement?
+Can either party terminate this agreement for convenience?
+How much notice is required to terminate this agreement?
+No answer generated. stub: generation disabled for questions containing "error" The retrieved passages below are still what the service would answer from.
+CITED PAGES
+
+No answer, so no pages were cited.
+
+RETRIEVED PASSAGES TOP 8
+[1]
+Neurobopharmaceuticalsinc
+page 6
+score 0.7597 · 402 tokens
+
+6.GOVERNING LAW The laws of the State of New York (without giving effect to its conflicts of law principles) govern all matters arising out of or relating to this Agreement and all of the transactions it contemplates, including without limitation, its validity, interpretation, construction, performance, and enforcement.
+
+[2]
+Ferroglobeplc
+page 15
+score 0.7554 · 311 tokens
+
+17. GOVERNING LAW 17.1. This Agreement shall be governed by, and construed in accordance with the laws of Spain. 18. IN WITNESS WHEREOF, the parties acknowledge that each has fully read and understood this Agreement.
+
+[3]
+Conformisinc
+page 23
+score 0.7501 · 288 tokens
+
+10.7 Governing Law. This Agreement shall be governed and construed in accordance with the laws of New York State (without regard to the conflict of laws provisions thereof) and the federal laws of the United States applicable therein.
+
+retrieval 287 ms · generation 1.2 s

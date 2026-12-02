@@ -16,7 +16,7 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | Step 2a — extraction and chunking | **DONE** | page-window corpus 1,659 chunks; clause corpus 4,657 chunks (D9, D27) |
 | Step 2b — schema, offline embeddings, dense retrieval | **DONE** | pgvector 0.8.7, `embedding vector(384)`, HNSW cosine |
 | Step 3 — `POST /ask` with grounded generation | **DONE** | `services/api/app.py`, `packages/core/generate.py` (D15) |
-| Step 4 — eval harness over a frozen 30-item gold set | **DONE** | `services/eval/`, 23 committed run files |
+| Step 4 — eval harness over a frozen 30-item gold set | **DONE** | `services/eval/`, 27 committed run files (2026-12-02) |
 | Web UI — answer, cited pages, retrieved passages, error card | **DONE** | `apps/web`, proxy only (D4) |
 | Default retriever = clause index at k=40 | **DONE** | `DEFAULT_CHUNK_TABLE="chunks_clause"`, `DEFAULT_K=40` (D27) |
 | Prompt budget covers the API ceiling (`MAX_K=60`) | **DONE** | `MAX_CONTEXT_CHARS=56,000`, offline probe 60/60 delivered |
@@ -90,7 +90,7 @@ Sizes are planning estimates, not measurements.
 
 | # | item | size | needs | blocked by |
 |---|---|---|---|---|
-| 1 | D28 run: clause k=40, first 20 items, publish coverage + F1 + citations + latency | **S** — 1 command, 20 requests, then 5 doc edits | free-tier reset | **quota: 2026-12-01 ≈08:00 UTC** |
+| 1 | D28 run: clause k=40, first 20 items, publish coverage + F1 + citations + latency | **S** — 1 command, 20 requests, then 5 doc edits | an available model and an unspent daily allowance, or a paid key | **attempt 3 (2026-12-02): 0/20, 19×503 + 1×429 per-minute; attempt 4 (later same day): 1-item probe, 429 daily quota; see D28** |
 | 2 | Pair the k=40 answers against `20261129T134037Z-oracle20.json` | **S** — 1 command | #1 | #1 |
 | 3 | 30-item retrieval-mode answer run (the whole gold set) | **M** — 30 requests | billing **or** 2 more free-tier days | quota |
 | 4 | 30-item oracle run (23 items still unmeasured) | **M** — 30 requests | billing **or** 2 days | quota |
@@ -98,7 +98,7 @@ Sizes are planning estimates, not measurements.
 | 6 | Generation latency under concurrency (retrieval latency is measured: D30/D31) | **M** — a run | generation burns requests | quota |
 | 7 | Cost per question in currency | **S** — one paid call, record the price source | billing enabled | billing decision |
 | 8 | Citation verification: does the cited page support the answer? | **DONE (partial)** — verifier + offline re-grade on the two answered runs; no k=40 answers | — | — |
-| 9 | Broaden the gold set: 2 of CUAD's 41 clause types are covered | **L** — selection + annotation + a new freeze (invalidates comparability) | — | design choice |
+| 9 | Broaden the gold set: 2 of CUAD's 41 clause types are covered | **DONE (partial)** — expanded to 6 types, 5 items each (D33); 35 types remain | — | design choice |
 | 10 | Prompt v2 (only if #1 shows the answer step is the cap) | **M** — pre-register, then measure against prompt v1 | #1's number | #1 |
 | 11 | Other chunk windows (e.g. 100/20, 220/40) | **M** — ingest + embed + a pre-registered sweep | — | discretionary |
 | 12 | UI-level verification (the page renders and cites what the API returns) | **S** — manual pass, no numbers | running API | discretionary |
@@ -108,15 +108,16 @@ faithfulness only on the 12 + 13 answered items), and 3 are `TODO` (other chunk 
 generation latency at the clause default, currency cost). Two runs are the near-term critical
 path (#1, #2), and both are `S`. The remaining honest work is **one answer number at the adopted
 default**, **the still-missing k=40 faithfulness number** (it needs an answer first), and
-**coverage beyond two clause types** — everything else is either a rejected hypothesis or polish.
+**coverage beyond six clause types** — everything else is either a rejected hypothesis or polish.
 
 ## 7. Known defects carried forward
 
 - `grounded` is weaker than its name: it validates citation *ranks*, never whether the cited page
   answers the question. The D32 verifier now scores the stored answers, but it is a cross-encoder
   support proxy, not entailment, and there are no k=40 answers to score.
-- The gold set is 30 items over 2 of 41 CUAD clause types, so every published "page recall" is a
-  statement about governing law and termination for convenience only.
+- The gold set is 30 items over 6 of 41 CUAD clause types (D33: governing law, termination for
+  convenience, cap on liability, change of control, IP ownership assignment, non-compete), 5 items
+  each. Prior two-type numbers are historical and not directly comparable to runs on this gold set.
 - `answer_coverage` at k=40 is 0/20 in two committed attempts. Those files are evidence about the
   provider, not about the model; they must never be quoted as answer quality.
 - Generation latency has been measured at two context sizes (k=8, oracle page) and never at the

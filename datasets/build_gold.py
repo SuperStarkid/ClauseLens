@@ -11,7 +11,7 @@ page break or wrapped differently by the two extractors. An item is kept only wh
 prefix matches **exactly one** page; ambiguous and unlocated items are counted in the
 report and in `datasets/manifest.json`, never silently dropped.
 
-Selection (D8): the gold set is frozen at build time, limited to two clause types, and
+Selection (D8): the gold set is frozen at build time, limited to a small set of clause types, and
 hashed in the manifest. The eval runner refuses to run if the file's hash changed, so
 a "tuned" gold set cannot be measured by accident.
 
@@ -56,6 +56,22 @@ CLAUSES: dict[str, dict[str, str]] = {
     "Termination For Convenience": {
         "clause": "termination_for_convenience",
         "question": "Can either party terminate this agreement for convenience?",
+    },
+    "Cap On Liability": {
+        "clause": "cap_on_liability",
+        "question": "Is either party's liability capped, and if so to what amount?",
+    },
+    "Change Of Control": {
+        "clause": "change_of_control",
+        "question": "What happens to this agreement on a change of control?",
+    },
+    "Ip Ownership Assignment": {
+        "clause": "ip_ownership_assignment",
+        "question": "Who owns the intellectual property created under this agreement?",
+    },
+    "Non-Compete": {
+        "clause": "non_compete",
+        "question": "Is there a non-compete obligation, and what are its terms?",
     },
 }
 TARGET_ITEMS = 30
@@ -203,9 +219,10 @@ def build(limit: int = TARGET_ITEMS) -> tuple[list[dict[str, Any]], dict[str, An
         for candidate in found:
             per_clause[candidate["clause"]].append(candidate)
 
-    # Round-robin so both clause types appear, falling back to whichever pool still has
-    # items. Documents stay in manifest order, which is the corpus selection order.
-    order = ["governing_law", "termination_for_convenience"]
+    # Round-robin so every clause type appears, falling back to whichever pool still has
+    # items. Derived from CLAUSES so the two cannot drift. Documents stay in manifest order,
+    # which is the corpus selection order.
+    order = [spec["clause"] for spec in CLAUSES.values()]
     queues = {clause: list(items) for clause, items in per_clause.items()}
     selected: list[dict[str, Any]] = []
     while len(selected) < limit and any(queues.values()):
@@ -260,8 +277,8 @@ def write(selected: list[dict[str, Any]], report: dict[str, Any]) -> dict[str, A
         "built_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "clauses": sorted({item["clause"] for item in selected}),
         "selection_rule": (
-            "round-robin over the two clause types in datasets/manifest.json document order, "
-            "first N located annotation spans; an item is located only when a normalised "
+            "round-robin over the six measured clause types in datasets/manifest.json document "
+            "order, first N located annotation spans; an item is located only when a normalised "
             "prefix of the CUAD answer span occurs on exactly one page of that document"
         ),
         "candidates_per_clause": report["candidates_per_clause"],

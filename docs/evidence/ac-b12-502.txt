@@ -1,0 +1,13 @@
+ClauseLens
+
+Answers over 50 CUAD commercial contracts, with the page each claim comes from. Retrieval and generation run in one Python service; this page is a proxy and a view.
+
+QUESTION
+top 3
+top 5
+top 8
+Ask
+What law governs this agreement?
+Can either party terminate this agreement for convenience?
+How much notice is required to terminate this agreement?
+Request failed. API unreachable at http://127.0.0.1:8011 (fetch failed). Start it with: uv run python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000

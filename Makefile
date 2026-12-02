@@ -4,7 +4,7 @@
 PY := uv run python
 RUN ?= docs/runs/20261128T192629Z-full.json
 
-.PHONY: setup setup-all fetch ingest embed db-init retrieve gold eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade regrade-citations eval-drill eval-rerank compare-arms eval-depth eval-clause latency api-latency
+.PHONY: setup setup-all fetch ingest embed db-init retrieve gold test verify-b eval eval-oracle eval-fast report audit dev api web clean check-gold compare compare-answers eval-two-stage regrade regrade-citations eval-drill eval-rerank compare-arms eval-depth eval-clause latency api-latency
 
 setup:            ## base deps only (fetch + ingest + retrieval); no torch yet
 	uv sync
@@ -31,6 +31,12 @@ retrieve:         ## top-k chunks for one question: make retrieve q="..."
 
 gold:             ## freeze datasets/gold-extractive.jsonl from CUAD span annotations (hashes it)
 	$(PY) -m datasets.build_gold
+
+test:             ## offline unittest suite: no database, no key, no network
+	$(PY) -m unittest discover -s tests -t .
+
+verify-b:         ## Milestone B integration checks (data checks need DATABASE_URL)
+	$(PY) -m unittest discover -s tests_integration -t .
 
 eval:             ## full 30-item pass: retrieval + answers (the product number)
 	$(PY) -m services.eval.run_eval --tag full
