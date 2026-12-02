@@ -277,7 +277,7 @@ def write(selected: list[dict[str, Any]], report: dict[str, Any]) -> dict[str, A
         "built_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "clauses": sorted({item["clause"] for item in selected}),
         "selection_rule": (
-            "round-robin over the six measured clause types in datasets/manifest.json document "
+            f"round-robin over the {len(CLAUSES)} measured clause types in datasets/manifest.json document "
             "order, first N located annotation spans; an item is located only when a normalised "
             "prefix of the CUAD answer span occurs on exactly one page of that document"
         ),

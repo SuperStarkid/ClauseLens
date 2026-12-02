@@ -171,7 +171,6 @@ def set_corpus_meta(
     _set_meta(conn, keys)
 
 
-
 def _relative(path: Path) -> str:
     """Repo-relative POSIX path for run provenance, falling back to the absolute path."""
     normalised = str(path).replace("\\", "/")
