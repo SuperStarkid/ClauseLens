@@ -1226,3 +1226,55 @@ Run file: `docs/runs/20261202T175117Z-sixtype-retrieval.json` (tag `sixtype-retr
 - Per-clause spread is wide: `governing_law` leads (0.60 recall@40) while `termination_for_convenience`, `ip_ownership_assignment` and `non_compete` trail (0.20). All clause types show doc_recall@40 >= 0.60, so the gap is mostly page selection, not contract identification.
 - Answer metrics are unmeasured (retrieval only, no generation); no API calls, no quota consumed.
 
+
+## 2026-12-02 — Audit of the 12 page-miss/doc-hit items + scoped-retrieval ablation
+
+### Audit of the 12 page-miss / doc-hit items
+
+Run file audited: `docs/runs/20261202T175117Z-sixtype-retrieval.json` (the six-type unscoped run).
+
+Tool: `services/eval/audit_pages.py`. For each of the 12 items where the retriever found the right
+contract (doc_rank <= 40) but never the expected page, it checks whether the `expected_page` is
+wrongly derived, and whether any retrieved hit is a continuation page of the same clause.
+
+| item | clause | doc_rank | expected_page | derivation correct? | retrieved hit pages | verdict |
+|---|---|---|---|---|---|---|
+| g002 | termination_for_convenience | 40 | 7 | yes | 12 (other) | neither |
+| g003 | cap_on_liability | 40 | 7 | yes | 12 (other) | neither |
+| g004 | change_of_control | 23 | 15 | yes | 16, 9 (other) | neither |
+| g007 | governing_law | 1 | 11 | yes | 9, 9 (other) | neither |
+| g008 | termination_for_convenience | 37 | 14 | yes | 21 (other) | neither |
+| g009 | cap_on_liability | 40 | 9 | yes | 12 (other) | neither |
+| g014 | termination_for_convenience | 33 | 16 | yes | 24 (other) | neither |
+| g017 | ip_ownership_assignment | 2 | 12 | yes | 13 (other) | neither |
+| g023 | ip_ownership_assignment | 2 | 14 | yes | 13 (other) | neither |
+| g024 | non_compete | 3 | 19 | yes | 22 (other) | neither |
+| g029 | ip_ownership_assignment | 8 | 12 | yes | 5, 18, 7, 2 (other) | neither |
+| g030 | non_compete | 3 | 20 | yes | 22 (other) | neither |
+
+Result: **0 of 12 had a wrongly derived page**; **0 continuation hits**; all 12 are genuine
+retrieval misses on a different page of the same contract. Fixing `expected_page` derivation
+does **not** lift recall@40. Continuation-aware hits for the run stay at 11 exact + 0 continuation
+= 11/30 = 0.3667.
+
+### Scoped-retrieval ablation
+
+Run file: `docs/runs/20261202T180110Z-sixtype-scoped.json` (tag `sixtype-scoped`), `--scope scoped`
+(contract is known to the retriever), same gold set and k=40.
+
+| metric | unscoped (0.3667) | scoped | delta |
+|---|---|---|---|
+| recall@1 | 0.0667 | **0.4000** | +0.3333 |
+| recall@3 | 0.1333 | **0.6667** | +0.5333 |
+| recall@8 | 0.2000 | **0.8333** | +0.6333 |
+| recall@40 | 0.3667 | **1.0000** | +0.6333 |
+| doc_recall@40 | 0.7667 | 1.0000 | +0.2333 |
+| page_or_adjacent@40 | 0.4667 | 1.0000 | +0.5333 |
+| identified@40 | 23 | 30 | +7 |
+| MRR@40 | 0.1198 | **0.5465** | +0.4267 |
+| page miss but doc hit | 12 | 0 | -12 |
+
+Conclusion: with the contract known, page-level recall@40 is perfect (1.0). The bottleneck in the
+unscoped run is **contract identification**, not page selection. A two-stage retriever (rank
+contracts first, then chunks inside the top-N, D21) is the highest-value next retrieval change:
+it can in principle lift recall@40 from 0.37 toward 1.0, and MRR@40 from 0.12 toward 0.55.
