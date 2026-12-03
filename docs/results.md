@@ -1278,3 +1278,32 @@ Conclusion: with the contract known, page-level recall@40 is perfect (1.0). The 
 unscoped run is **contract identification**, not page selection. A two-stage retriever (rank
 contracts first, then chunks inside the top-N, D21) is the highest-value next retrieval change:
 it can in principle lift recall@40 from 0.37 toward 1.0, and MRR@40 from 0.12 toward 0.55.
+
+## 2026-12-03 — Two-stage retriever (rank contracts, then chunks) measurement
+
+The two-stage path is implemented in `packages/core/retrieve.py` (`identify_contracts` +
+`retrieve(candidate_docs=N)`) and exposed in the eval runner as `--candidate-docs N`. Stage 1
+ranks contracts by RRF of (mean cosine of each contract's best 5 chunks) and (ts_rank over
+the whole document text); stage 2 retrieves chunks only inside the top-N contracts.
+
+Measured on the six-type gold set (30 items), `chunks_clause`, hybrid, k=40, ks 40 (and 1/3/8
+for N=20), no API calls. Unscoped baseline and scoped ceiling from prior runs.
+
+| configuration | candidate docs | recall@40 | doc_recall@40 | page_or_adj@40 | identified@40 | MRR@40 | page_miss_doc_hit |
+|---|---|---|---|---|---|---|---|
+| unscoped (baseline) | — | 0.3667 | 0.7667 | 0.4667 | 23 | 0.1198 | 12 |
+| two-stage N=10 | 10 | 0.2667 | 0.4333 | — | 13 | 0.1004 | 5 |
+| two-stage N=15 | 15 | 0.3000 | 0.5000 | — | 15 | 0.0995 | 6 |
+| two-stage N=20 | 20 | **0.4000** | 0.6333 | 0.4667 | 19 | 0.1038 | 7 |
+| two-stage N=30 | 30 | 0.3333 | 0.7000 | 0.4333 | 21 | 0.1193 | 11 |
+| scoped (ceiling) | contract known | 1.0000 | 1.0000 | 1.0000 | 30 | 0.5465 | 0 |
+
+For N=20 the full depth curve: recall@1 0.0333, @3 0.1333, @8 0.2333, @40 0.4000.
+
+Conclusion: the two-stage path does **not** lift MRR@40 (best 0.1038 vs unscoped 0.1198) and lifts
+recall@40 only marginally (+0.0333 at N=20). It remains far from the scoped ceiling
+(1.0000 / 0.5465). Root cause is stage 1: contract identification ranks the gold contract
+between 1st and 48th (median ~20) for these generic clause questions, so narrowing to the
+top-20 candidate set still drops 11 of 30 gold contracts and dilutes page ranking. Improving
+stage 1 (e.g. a learned or clause-aware contract ranker, or query expansion from the clause
+type) is the prerequisite; the chunk-level two-stage cannot reach the scoped ceiling on its own.
