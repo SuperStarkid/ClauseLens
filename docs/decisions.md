@@ -1704,3 +1704,55 @@ capped the seam at 600 characters, below the ~660 characters of overlap, so it l
 at each seam and reported g024 as `gold_span_absent`. `SPAN_OVERLAP_CHARS` is now 1200 (a 160-token
 window is at most ~1,040 characters). After the change the clause-corpus taxonomy reproduces its
 committed items and summary exactly, so no earlier number moves.
+
+**Scoped confirmation (same day).** With the contract known, the 160/120 corpus retrieves 23/30
+spans (0.7667) against 24/30 (0.8000) for 160/40, with `span_mrr@40` 0.4388 against 0.3092 and page
+recall 0.9667 against 1.0000. Five spans exist in the corpus but rank beyond the contract's own top
+40 chunks. The extra ceiling is therefore not reachable by chunk ranking, which closes the chunking
+question: the wider overlap is rejected on scoped evidence, not only on the unscoped trade.
+
+## D37 — Stage one is dense-dominant and at its signal ceiling; re-weighting is not the lever
+
+**2026-12-03.** With chunking closed (D36), the remaining misses are stage-one misses: 18 of 30 on
+the adopted corpus (D34), 19 of 30 on the 160/120 corpus, where `wrong_contract` 10 and
+`contract_crowding` 9. This entry asks whether a different fusion of the two stage-one signals
+places the gold contract in the candidate list more often.
+
+**Method.** `services/eval/diagnose_stage1.py` scores every contract with both signals over the
+whole 50-contract corpus (`DOC_POOL` is 50, so no contract is excluded before ranking), then
+records the gold contract's rank under the adopted RRF and five variants. It reads no chunk
+results, so it measures ranking only. Corpus: `chunks_clause` (the adopted index).
+
+| variant | @5 | @10 | @20 | @30 | @40 |
+|---|---|---|---|---|---|
+| RRF 1:1 (adopted, D21) | 9 | 13 | **19** | 25 | 26 |
+| dense only | 3 | 8 | 19 | 25 | 26 |
+| lexical only | 6 | 6 | 7 | 8 | 8 |
+| RRF 2:1 dense | 9 | 13 | 19 | 24 | 26 |
+| RRF 3:1 dense | 7 | 13 | 19 | 25 | 26 |
+| RRF 1:2 dense | 8 | 13 | 19 | 25 | 25 |
+| best of dense or lexical (oracle) | 9 | 13 | 19 | 26 | 26 |
+
+**Findings.**
+
+1. **No variant changes the top-20 count.** Every fusion gives 19/30; the oracle best-of also gives
+   19/30. Re-weighting the two signals is not a lever.
+2. **The lexical signal is mostly absent.** A whole-document `tsquery` returns a match for 9 of 30
+   questions, so RRF is dense-only for 21/30 items by construction. Its value is confined to the
+   top of the list (lexical-only ranks six items in the top 5).
+3. **The ranking is mid-table, not random.** 19 items are in the top 20, 6 more in 21-30, 1 in
+   31-40, and 4 at 41-50. The median dense rank is 17. The candidate cutoff at N=20, not the
+   fusion formula, is what excludes the 11 items that stage one already places in the top 50.
+4. **Stage-one evidence does not match the chunk evidence.** Stage one knows the contract for 26/30
+   within 40 contracts, while unscoped chunk retrieval finds the gold page for 11/30. The loss is in
+   stage two's allocation of the fixed 40-chunk budget across contracts, not in identification.
+
+**Decision.** Do not change the stage-one fusion. It is dense-dominant, and every variant ties at
+the cutoff that matters. The next stage-one work must add a signal the current pipeline does not
+have (contract metadata such as party or defined terms, or a document-level text embedding), and the
+next stage-two work should allocate the chunk budget per candidate contract rather than ranking all
+candidates' chunks in one pool — which is the D23 drill-down question, now with stage-one ranks
+showing why it matters.
+
+**Count note.** The 19 stage-one misses quoted above come from the 160/120 taxonomy; the adopted
+corpus has 18 (D34). Both diagnostics here read `chunks_clause`.

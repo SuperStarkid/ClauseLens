@@ -47,7 +47,7 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | `identified@k`, `clause_recall_given_contract@k` | **MEASURED** | split identity holds in every run |
 | `MRR@k` | **MEASURED** | 0.0222 dense k=8; 0.0656 hybrid k=8; 0.1167 clause k=60 |
 | `page_or_adjacent@k` | **MEASURED** | 0.1333 dense, 0.2333 hybrid at k=8 |
-| `stage1_doc_recall` | **MEASURED** | 16/30 at N=20 (D21) |
+| `stage1_doc_recall` | **MEASURED** | 16/30 at N=20 on `chunks` (D21); 19/30 at top-20 on `chunks_clause` (D37), 26/30 at top-40 |
 | `drill_page_recall@N×c`, `drill_page_rank`, `drill_contract_recall` | **MEASURED** | 7/10/15 of 30 at 20/40/60 slots (D23) |
 | `unscoped_page_recall@B` | **MEASURED** | 10/16 of 30 at 20/60 slots |
 | median context tokens | **MEASURED** | 3,657 page k=8; 6,164 clause k=40; 9,169 clause k=60 |
@@ -87,7 +87,8 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | generation at clause k=40 | D28 pre-registered | **no answer yet** — two attempts, 0/20 | **BLOCKED** |
 | span metric + miss taxonomy (D34) | diagnostic, no lever changed | stage 1 18/30, chunking 6/30, gold set 0/30; all 18 stage-one items are span hits when scoped | **DONE** |
 | page-crossing windows (160/40, D35) | D35 not adopted, code removed | chunking ceiling 24/30 → 21/30, `span_recall@40` 6/30 → 7/30; 1 item gained at a page break, 4 lost at the new seams; 64 of 1,025 pages lose their own chunk start | **REJECTED** |
-| wider overlap (160/120, D36) | D36 not adopted | ceiling 24/30 → 28/30; `span_recall@40` 6/30 → 9/30 (+3, exact McNemar p=0.375); page recall 11/30 → 9/30, contract 23/30 → 19/30; index 2.6× | **REJECTED on cost** |
+| wider overlap (160/120, D36) | D36 not adopted | ceiling 24/30 → 28/30; `span_recall@40` 6/30 → 9/30 (+3, exact McNemar p=0.375); page recall 11/30 → 9/30, contract 23/30 → 19/30; index 2.6×; scoped 23/30 vs 24/30 | **REJECTED on cost** |
+| stage-one fusion variants (D37) | D37 not adopted | RRF 1:1, dense-only, 2:1, 3:1, 1:2 and the best-of oracle all give 19/30 at N=20; lexical matches 9/30 questions | **REJECTED** |
 | prompt v2 / query rewrite / multi-clause gold | — | never defined | **NOT BUILT** |
 
 ## 6. What is left, in dependency order

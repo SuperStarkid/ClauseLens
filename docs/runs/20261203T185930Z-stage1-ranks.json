@@ -1,0 +1,502 @@
+{
+  "tool": "services/eval/diagnose_stage1.py",
+  "ran_at_utc": "2026-12-03T19:00:43+00:00",
+  "chunk_table": "chunks_clause",
+  "doc_pool": 50,
+  "doc_chunks": 5,
+  "rrf_k": 60,
+  "gold_file_sha256": "86197ff16ecb7148c2198ef97c3bf3753356e7efddf299dc29a0b7493689e586",
+  "summary": {
+    "items": 30,
+    "cutoffs": [
+      5,
+      10,
+      20,
+      30,
+      40
+    ],
+    "variants": {
+      "rrf 1:1 (adopted, D21)": {
+        "hit@5": 9,
+        "hit@10": 13,
+        "hit@20": 19,
+        "hit@30": 25,
+        "hit@40": 26,
+        "median_rank": 16
+      },
+      "dense only": {
+        "hit@5": 3,
+        "hit@10": 8,
+        "hit@20": 19,
+        "hit@30": 25,
+        "hit@40": 26,
+        "median_rank": 17
+      },
+      "lexical only": {
+        "hit@5": 6,
+        "hit@10": 6,
+        "hit@20": 7,
+        "hit@30": 8,
+        "hit@40": 8,
+        "median_rank": 3
+      },
+      "rrf 2:1 dense": {
+        "hit@5": 9,
+        "hit@10": 13,
+        "hit@20": 19,
+        "hit@30": 24,
+        "hit@40": 26,
+        "median_rank": 16
+      },
+      "rrf 3:1 dense": {
+        "hit@5": 7,
+        "hit@10": 13,
+        "hit@20": 19,
+        "hit@30": 25,
+        "hit@40": 26,
+        "median_rank": 16
+      },
+      "rrf 1:2 dense": {
+        "hit@5": 8,
+        "hit@10": 13,
+        "hit@20": 19,
+        "hit@30": 25,
+        "hit@40": 25,
+        "median_rank": 16
+      }
+    },
+    "best_signal": {
+      "hit@5": 9,
+      "hit@10": 13,
+      "hit@20": 19,
+      "hit@30": 26,
+      "hit@40": 26
+    },
+    "median_rank": {
+      "dense": 17,
+      "lexical": 3
+    }
+  },
+  "items": [
+    {
+      "item_id": "g001",
+      "clause": "governing_law",
+      "ranks": {
+        "dense": 26,
+        "lexical": 44,
+        "rrf 1:1 (adopted, D21)": 39,
+        "dense only": 26,
+        "lexical only": 44,
+        "rrf 2:1 dense": 33,
+        "rrf 3:1 dense": 30,
+        "rrf 1:2 dense": 42
+      }
+    },
+    {
+      "item_id": "g002",
+      "clause": "termination_for_convenience",
+      "ranks": {
+        "dense": 42,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 42,
+        "dense only": 42,
+        "lexical only": null,
+        "rrf 2:1 dense": 42,
+        "rrf 3:1 dense": 42,
+        "rrf 1:2 dense": 42
+      }
+    },
+    {
+      "item_id": "g003",
+      "clause": "cap_on_liability",
+      "ranks": {
+        "dense": 27,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 27,
+        "dense only": 27,
+        "lexical only": null,
+        "rrf 2:1 dense": 27,
+        "rrf 3:1 dense": 27,
+        "rrf 1:2 dense": 27
+      }
+    },
+    {
+      "item_id": "g004",
+      "clause": "change_of_control",
+      "ranks": {
+        "dense": 11,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 11,
+        "dense only": 11,
+        "lexical only": null,
+        "rrf 2:1 dense": 11,
+        "rrf 3:1 dense": 11,
+        "rrf 1:2 dense": 11
+      }
+    },
+    {
+      "item_id": "g005",
+      "clause": "ip_ownership_assignment",
+      "ranks": {
+        "dense": 28,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 28,
+        "dense only": 28,
+        "lexical only": null,
+        "rrf 2:1 dense": 28,
+        "rrf 3:1 dense": 28,
+        "rrf 1:2 dense": 28
+      }
+    },
+    {
+      "item_id": "g006",
+      "clause": "non_compete",
+      "ranks": {
+        "dense": 27,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 27,
+        "dense only": 27,
+        "lexical only": null,
+        "rrf 2:1 dense": 27,
+        "rrf 3:1 dense": 27,
+        "rrf 1:2 dense": 27
+      }
+    },
+    {
+      "item_id": "g007",
+      "clause": "governing_law",
+      "ranks": {
+        "dense": 14,
+        "lexical": 3,
+        "rrf 1:1 (adopted, D21)": 5,
+        "dense only": 14,
+        "lexical only": 3,
+        "rrf 2:1 dense": 5,
+        "rrf 3:1 dense": 9,
+        "rrf 1:2 dense": 3
+      }
+    },
+    {
+      "item_id": "g008",
+      "clause": "termination_for_convenience",
+      "ranks": {
+        "dense": 12,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 13,
+        "dense only": 12,
+        "lexical only": null,
+        "rrf 2:1 dense": 13,
+        "rrf 3:1 dense": 13,
+        "rrf 1:2 dense": 13
+      }
+    },
+    {
+      "item_id": "g009",
+      "clause": "cap_on_liability",
+      "ranks": {
+        "dense": 27,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 27,
+        "dense only": 27,
+        "lexical only": null,
+        "rrf 2:1 dense": 27,
+        "rrf 3:1 dense": 27,
+        "rrf 1:2 dense": 27
+      }
+    },
+    {
+      "item_id": "g010",
+      "clause": "change_of_control",
+      "ranks": {
+        "dense": 44,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 44,
+        "dense only": 44,
+        "lexical only": null,
+        "rrf 2:1 dense": 44,
+        "rrf 3:1 dense": 44,
+        "rrf 1:2 dense": 44
+      }
+    },
+    {
+      "item_id": "g011",
+      "clause": "ip_ownership_assignment",
+      "ranks": {
+        "dense": 17,
+        "lexical": 1,
+        "rrf 1:1 (adopted, D21)": 1,
+        "dense only": 17,
+        "lexical only": 1,
+        "rrf 2:1 dense": 1,
+        "rrf 3:1 dense": 1,
+        "rrf 1:2 dense": 1
+      }
+    },
+    {
+      "item_id": "g012",
+      "clause": "non_compete",
+      "ranks": {
+        "dense": 27,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 27,
+        "dense only": 27,
+        "lexical only": null,
+        "rrf 2:1 dense": 27,
+        "rrf 3:1 dense": 27,
+        "rrf 1:2 dense": 27
+      }
+    },
+    {
+      "item_id": "g013",
+      "clause": "governing_law",
+      "ranks": {
+        "dense": 14,
+        "lexical": 3,
+        "rrf 1:1 (adopted, D21)": 5,
+        "dense only": 14,
+        "lexical only": 3,
+        "rrf 2:1 dense": 5,
+        "rrf 3:1 dense": 9,
+        "rrf 1:2 dense": 3
+      }
+    },
+    {
+      "item_id": "g014",
+      "clause": "termination_for_convenience",
+      "ranks": {
+        "dense": 17,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 18,
+        "dense only": 17,
+        "lexical only": null,
+        "rrf 2:1 dense": 18,
+        "rrf 3:1 dense": 18,
+        "rrf 1:2 dense": 18
+      }
+    },
+    {
+      "item_id": "g015",
+      "clause": "cap_on_liability",
+      "ranks": {
+        "dense": 42,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 42,
+        "dense only": 42,
+        "lexical only": null,
+        "rrf 2:1 dense": 42,
+        "rrf 3:1 dense": 42,
+        "rrf 1:2 dense": 42
+      }
+    },
+    {
+      "item_id": "g016",
+      "clause": "change_of_control",
+      "ranks": {
+        "dense": 7,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 7,
+        "dense only": 7,
+        "lexical only": null,
+        "rrf 2:1 dense": 7,
+        "rrf 3:1 dense": 7,
+        "rrf 1:2 dense": 7
+      }
+    },
+    {
+      "item_id": "g017",
+      "clause": "ip_ownership_assignment",
+      "ranks": {
+        "dense": 17,
+        "lexical": 1,
+        "rrf 1:1 (adopted, D21)": 1,
+        "dense only": 17,
+        "lexical only": 1,
+        "rrf 2:1 dense": 1,
+        "rrf 3:1 dense": 1,
+        "rrf 1:2 dense": 1
+      }
+    },
+    {
+      "item_id": "g018",
+      "clause": "non_compete",
+      "ranks": {
+        "dense": 3,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 3,
+        "dense only": 3,
+        "lexical only": null,
+        "rrf 2:1 dense": 3,
+        "rrf 3:1 dense": 3,
+        "rrf 1:2 dense": 3
+      }
+    },
+    {
+      "item_id": "g019",
+      "clause": "governing_law",
+      "ranks": {
+        "dense": 36,
+        "lexical": 21,
+        "rrf 1:1 (adopted, D21)": 30,
+        "dense only": 36,
+        "lexical only": 21,
+        "rrf 2:1 dense": 32,
+        "rrf 3:1 dense": 34,
+        "rrf 1:2 dense": 25
+      }
+    },
+    {
+      "item_id": "g020",
+      "clause": "termination_for_convenience",
+      "ranks": {
+        "dense": 10,
+        "lexical": 1,
+        "rrf 1:1 (adopted, D21)": 2,
+        "dense only": 10,
+        "lexical only": 1,
+        "rrf 2:1 dense": 2,
+        "rrf 3:1 dense": 2,
+        "rrf 1:2 dense": 2
+      }
+    },
+    {
+      "item_id": "g021",
+      "clause": "cap_on_liability",
+      "ranks": {
+        "dense": 19,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 19,
+        "dense only": 19,
+        "lexical only": null,
+        "rrf 2:1 dense": 19,
+        "rrf 3:1 dense": 19,
+        "rrf 1:2 dense": 19
+      }
+    },
+    {
+      "item_id": "g022",
+      "clause": "change_of_control",
+      "ranks": {
+        "dense": 6,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 6,
+        "dense only": 6,
+        "lexical only": null,
+        "rrf 2:1 dense": 6,
+        "rrf 3:1 dense": 6,
+        "rrf 1:2 dense": 6
+      }
+    },
+    {
+      "item_id": "g023",
+      "clause": "ip_ownership_assignment",
+      "ranks": {
+        "dense": 17,
+        "lexical": 1,
+        "rrf 1:1 (adopted, D21)": 1,
+        "dense only": 17,
+        "lexical only": 1,
+        "rrf 2:1 dense": 1,
+        "rrf 3:1 dense": 1,
+        "rrf 1:2 dense": 1
+      }
+    },
+    {
+      "item_id": "g024",
+      "clause": "non_compete",
+      "ranks": {
+        "dense": 9,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 9,
+        "dense only": 9,
+        "lexical only": null,
+        "rrf 2:1 dense": 9,
+        "rrf 3:1 dense": 9,
+        "rrf 1:2 dense": 9
+      }
+    },
+    {
+      "item_id": "g025",
+      "clause": "governing_law",
+      "ranks": {
+        "dense": 3,
+        "lexical": 11,
+        "rrf 1:1 (adopted, D21)": 3,
+        "dense only": 3,
+        "lexical only": 11,
+        "rrf 2:1 dense": 3,
+        "rrf 3:1 dense": 3,
+        "rrf 1:2 dense": 6
+      }
+    },
+    {
+      "item_id": "g026",
+      "clause": "termination_for_convenience",
+      "ranks": {
+        "dense": 48,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 48,
+        "dense only": 48,
+        "lexical only": null,
+        "rrf 2:1 dense": 48,
+        "rrf 3:1 dense": 48,
+        "rrf 1:2 dense": 48
+      }
+    },
+    {
+      "item_id": "g027",
+      "clause": "cap_on_liability",
+      "ranks": {
+        "dense": 19,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 19,
+        "dense only": 19,
+        "lexical only": null,
+        "rrf 2:1 dense": 19,
+        "rrf 3:1 dense": 19,
+        "rrf 1:2 dense": 19
+      }
+    },
+    {
+      "item_id": "g028",
+      "clause": "change_of_control",
+      "ranks": {
+        "dense": 16,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 16,
+        "dense only": 16,
+        "lexical only": null,
+        "rrf 2:1 dense": 16,
+        "rrf 3:1 dense": 16,
+        "rrf 1:2 dense": 16
+      }
+    },
+    {
+      "item_id": "g029",
+      "clause": "ip_ownership_assignment",
+      "ranks": {
+        "dense": 3,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 4,
+        "dense only": 3,
+        "lexical only": null,
+        "rrf 2:1 dense": 4,
+        "rrf 3:1 dense": 4,
+        "rrf 1:2 dense": 4
+      }
+    },
+    {
+      "item_id": "g030",
+      "clause": "non_compete",
+      "ranks": {
+        "dense": 9,
+        "lexical": null,
+        "rrf 1:1 (adopted, D21)": 9,
+        "dense only": 9,
+        "lexical only": null,
+        "rrf 2:1 dense": 9,
+        "rrf 3:1 dense": 9,
+        "rrf 1:2 dense": 9
+      }
+    }
+  ]
+}

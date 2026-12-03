@@ -1577,9 +1577,77 @@ changed.
 
 **Unmeasured.**
 
-- No scoped run on this corpus, so chunk-level retrieval with the contract known is untested here.
 - One overlap value (120) and one window size (160).
 - No generation: answer metrics unchanged and still blocked (D28).
+
+## 2026-12-03 — Scoped run on the 120-token corpus: chunking closed at 23/30
+
+Run file: `docs/runs/20261203T185349Z-overlap120-scoped-span40.json`. Taxonomy:
+`docs/runs/20261203T185349Z-overlap120-scoped-taxonomy.json`. Same corpus, retriever and k, with
+`--scope scoped` so only the gold contract's chunks are searched. This removes stage one from the
+measurement and asks one question: does the wider overlap retrieve more clauses when the contract
+is known?
+
+| metric (k=40, scoped) | 160/40 | 160/120 |
+|---|---|---|
+| `span_recall@40` | 24/30 = 0.8000 | 23/30 = 0.7667 |
+| `span_mrr@40` | 0.3092 | 0.4388 |
+| `span_coverage@40` | 0.9554 | 0.8853 |
+| page `recall@40` | 30/30 = 1.0000 | 29/30 = 0.9667 |
+| `doc_recall@40` | 1.0000 | 1.0000 |
+
+**Answer: no.** The wider overlap raises the corpus ceiling to 28/30 but retrieves one span fewer
+when the contract is known, and the spans it does find rank higher (`span_mrr@40` 0.4388 against
+0.3092) while carrying less of the clause on average (coverage 0.9554 to 0.8853). Five spans that
+fit one chunk are not in the contract's own top 40 chunks; g023 and g024 remain impossible because
+they are longer than a window.
+
+The taxonomy calls those five `contract_crowding`, which is the bucket name written for an
+unscoped pool. In a scoped run the condition means the span chunk lost to other chunks of the same
+contract, so it is a chunk-ranking result, not a stage-one one.
+
+**Consequence.** The chunking question is settled: the extra ceiling of the 120-token overlap is
+not reachable by chunk ranking, so the adopted 160/40 corpus stays. Stage one is now the only open
+retrieval lever.
+
+## 2026-12-03 — Stage one: re-weighting the two signals changes nothing
+
+Evidence: `docs/runs/20261203T185930Z-stage1-ranks.json`. Tool:
+`services/eval/diagnose_stage1.py`. Stage one ranks all 50 contracts with two signals (mean cosine
+of a contract's best 5 chunks, and whole-document `ts_rank`) and fuses them by RRF (D21). The
+taxonomy attributes 18 of 30 misses to stage one on the adopted corpus, and 19 of 30 on the
+120-token corpus.
+
+| variant | @5 | @10 | @20 | @30 | @40 |
+|---|---|---|---|---|---|
+| RRF 1:1 (adopted) | 9 | 13 | **19** | 25 | 26 |
+| dense only | 3 | 8 | 19 | 25 | 26 |
+| lexical only | 6 | 6 | 7 | 8 | 8 |
+| RRF 2:1 dense | 9 | 13 | 19 | 24 | 26 |
+| RRF 3:1 dense | 7 | 13 | 19 | 25 | 26 |
+| RRF 1:2 dense | 8 | 13 | 19 | 25 | 25 |
+| best of dense or lexical (oracle) | 9 | 13 | 19 | 26 | 26 |
+
+**Findings.**
+
+1. Every fusion gives 19/30 at a cutoff of 20, and so does the oracle that takes the better of the
+   two signals per item. The weights are not the constraint.
+2. The lexical signal returns a matching document for only 9 of 30 questions, so RRF is dense-only
+   for 21 items by construction. Where it does match, it is decisive near the top: lexical-only puts
+   six items in the top 5.
+3. The gold contract sits mid-table rather than missing: 19 items in the top 20, 6 in 21 to 30, 1 in
+   31 to 40, and 4 at 41 to 50. Median dense rank is 17.
+4. Stage one places 26/30 contracts in the top 40 while unscoped chunk retrieval finds 11/30 gold
+   pages. Identification is not the last limiter; the fixed 40-chunk budget spread over candidate
+   contracts is.
+
+**Decision (D37).** Keep RRF. A new signal, not a new weight, is what stage one needs (contract
+metadata such as party names or defined terms, or a document-level text embedding). The stage-two
+follow-up is to allocate the chunk budget per candidate contract, which is the D23 drill-down
+question with the stage-one ranks now showing why it matters.
+
+**Unmeasured.** No new two-stage `run_eval` run in D37; this entry measures ranking only. Counts
+differ by corpus: 18 stage-one misses on the adopted 160/40 corpus, 19 on the 160/120 one.
 
 **Verification.**
 
