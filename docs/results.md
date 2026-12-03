@@ -1451,3 +1451,89 @@ four are cut at a window seam.
   configuration only.
 - Whether a different chunking would lift the six is a hypothesis, not a measurement; no window or
   page-crossing variant was built or run.
+
+## 2026-12-03 — Page-crossing windows: ceiling 24/30 → 21/30, span recall 6/30 → 7/30
+
+Run file: `docs/runs/20261203T175913Z-pagecross-span40.json`. Taxonomy:
+`docs/runs/20261203T175913Z-pagecross-taxonomy.json`. Retrieval only, no generation, no quota.
+D34 set the acceptance rule before this run: adopt page-crossing windows only if the chunking
+ceiling and `span_recall@40` both rise (D35).
+
+**Corpus.** Same 50 contracts, same 1,025 pages, same 160-token window and 40-token overlap. The
+only change is that windows are cut from the whole document instead of one page, so a window can
+carry text from two pages: 1,170 of 4,716 windows (24.8%) do. The 50-word-piece floor is applied per
+document. No window exceeds 160 tokens. The corpus is `chunks_pagecross`; the other corpus stays
+loaded as `chunks_clause`.
+
+| metric (k=40, unscoped, hybrid, pool 50) | `chunks_clause` (D34) | `chunks_pagecross` | 95% CI (pagecross) |
+|---|---|---|---|
+| chunking ceiling (`span_in_one_chunk`) | 24/30 = 0.8000 | **21/30 = 0.7000** | — |
+| `span_recall@40` | 6/30 = 0.2000 | **7/30 = 0.2333** | [0.1179, 0.4093] |
+| `span_mrr@40` | 0.0722 | 0.0843 | — |
+| `span_coverage@40` | 0.5229 | 0.5396 | — |
+| `span_recall_given_doc@40` | 0.2609 | 0.3889 | [0.2030, 0.6138] |
+| `span_recall_given_page@40` | 0.5455 | 0.7778 | [0.4526, 0.9368] |
+| page `recall@40` | 0.3667 | 0.3000 | [0.1666, 0.4788] |
+| `doc_recall@40` | 0.7667 | 0.6000 | [0.4232, 0.7541] |
+
+**Item-level containment.** Presence of the span in a chunk of the gold contract was recomputed
+directly in both tables. Five items change, and the ceiling difference is exactly those five:
+
+| item | span words | `chunks_clause` chunks | `chunks_pagecross` chunks | change |
+|---|---|---|---|---|
+| g022 | 62 | 0 | 1 | gained |
+| g006 | 35 | 1 | 0 | lost |
+| g007 | 48 | 1 | 0 | lost |
+| g029 | 82 | 1 | 0 | lost |
+| g030 | 50 | 1 | 0 | lost |
+
+The four lost spans are longer than the 40-token overlap (about 30 words), so a seam can split
+them. The page corpus avoided that split by restarting a window at each page's first word. g017, the
+`page_boundary` item, now has its span in the merged document text (`span_in_doc_text` true) but
+still not in one window: 74 words, coverage 0.9054. Its page break was not the only cause.
+
+**Taxonomy of the misses (30 items, k=40).** `span_hit` 7, `chunk_boundary` 9, `wrong_contract` 9,
+`contract_crowding` 5, `gold_span_absent` 0, `page_boundary` 0 by construction. Stage 1 therefore
+accounts for 14 items and window alignment for 9. The seven hits match the runner's own
+`span_recall@40` of 7/30.
+
+**Page attribution.** `page` is the page of a window's first word, so a page that starts inside a
+window has no hit that can cite it: 64 of 1,025 pages (6.2%), against 1 in the clause corpus. The
+count comes from the distinct `(doc_id, page)` pairs in each table (961 of 1,025 for this corpus,
+1,024 for the clause corpus), and the corpus file agrees with the table. Page-based `recall@40` on
+this corpus undercounts and is not comparable with the clause figure; the drop from 0.3667 to
+0.3000 is not evidence about retrieval.
+
+**Ingest stat, corrected.** The first ingest printed 17 pages as unretrievable. That field counted
+only pages named by a dropped window, which is not the page-attribution loss. The ingest now
+reports `pages_without_chunk_start` (64) and leaves the page-loss fields empty in crossing mode;
+the corpus bytes are unchanged (sha256 `4f5eeef7…` before and after the fix), so this run measured
+the same chunks.
+
+**Verification.**
+
+- Offline suite: `uv run python -m unittest discover -s tests -t .` — 80 tests OK, including nine
+  new tests in `tests/test_chunk_pages.py` for window spanning, page assignment, substring text,
+  unique ids and the per-document floor.
+- No chunk in `chunks_pagecross` exceeds 160 tokens; 1,170 chunks contain a newline; every chunk
+  text is a substring of the joined page text (test) and all hit chunk ids resolve in the table
+  (`diagnose_spans` printed no missing-chunk warning).
+- Both corpora were scored on the same gold set (sha256 `86197ff16ecb7148…`) with the same
+  retriever settings; the containment table above is a direct query, not a re-derivation.
+- The ceiling arithmetic closes: 24 − 4 + 1 = 21.
+
+**What this says about the next fix.**
+
+1. **Page breaks were not the main chunking cause.** Removing them fixed one item and broke four.
+   The variant is a negative control, not a candidate.
+2. **Window alignment dominates.** Nine items fail on a seam, and the four losses are spans longer
+   than the overlap. Overlap or window size is the lever; page boundaries are not.
+3. **Stage one is still the binding constraint.** 14 of 30 misses are stage-one items, and span
+   recall (7/30) sits well below the corpus ceiling (21/30), so most retrievable spans are not in
+   the top 40.
+
+**Unmeasured.**
+
+- One window size and one overlap. A larger overlap or a clause-aligned start is untested.
+- Unscoped only at k=40; no generation, so answer metrics are unchanged and still blocked (D28).
+- Page `recall@k` on the crossing corpus, for the attribution reason above.
