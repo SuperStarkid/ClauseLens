@@ -171,6 +171,55 @@ def retrieve_quota(
     ]
 
 
+def retrieve_floor_then_pool(
+    question: str,
+    candidates: Sequence[str],
+    k: int = DEFAULT_K,
+    conn=None,
+    retriever: str = "hybrid",
+    table: str = DEFAULT_CHUNK_TABLE,
+    pool: int | None = None,
+) -> list[dict[str, Any]]:
+    """Stage two with a per-contract floor and a pooled fill (D39).
+
+    One chunk from every candidate comes first, in stage-one order, so contract coverage matches
+    stage one; the remaining k - len(candidates) slots are filled from the pooled ranking across
+    all candidates, in its own order and without repeating a floor chunk. The floor keeps the D38
+    guarantee; the fill keeps the pooled rule's deeper spending on the contracts it ranks well.
+    `pool` is the fusion depth for both the floor and the fill.
+    """
+    own_connection = conn is None
+    conn = conn or db.connect()
+    try:
+        per_doc = drill_candidates(question, conn, candidates, 1, retriever, table, pool=pool)
+        floor = [per_doc[doc][0] for doc in candidates if per_doc.get(doc)][:k]
+        texts = db.chunk_texts_with_counts(conn, [hit["chunk_id"] for hit in floor], table=table)
+        hits: list[dict[str, Any]] = [
+            {**hit, **texts.get(hit["chunk_id"], {"text": "", "token_count": 0})}
+            for hit in floor
+        ]
+        taken = {hit["chunk_id"] for hit in hits}
+        if len(hits) < k:
+            pooled = retrieve(
+                question,
+                k=k,
+                conn=conn,
+                retriever=retriever,
+                doc_id=list(candidates),
+                pool=pool,
+                table=table,
+            )
+            for row in pooled:
+                if row["chunk_id"] not in taken:
+                    hits.append(row)
+                    if len(hits) >= k:
+                        break
+    finally:
+        if own_connection:
+            conn.close()
+    return hits
+
+
 def rerank_hits(
     question: str, hits: list[dict[str, Any]], k: int | None = None
 ) -> list[dict[str, Any]]:

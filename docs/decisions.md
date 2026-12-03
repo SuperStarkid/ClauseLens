@@ -1812,3 +1812,53 @@ a span-level signal inside each contract. A flat Q is rejected.
 **Count note.** These runs are the first two-stage runs that carry span fields; the pre-D34 N=20
 runs (`20261203T151*Z`) report the same 0.40 page recall without span columns, which reproduces the
 baseline in the table.
+
+## D39 — A per-contract floor plus a pooled fill: no gain at N=20, no fill room at N=40
+
+**2026-12-03.** D38 showed that a uniform quota reaches stage-one contract coverage (26/30) but
+spends too little on the contracts that matter. This entry tests a hybrid: guarantee one chunk per
+candidate contract, then fill the remaining slots from the pooled ranking across candidates.
+
+**Method.** `retrieve_floor_then_pool` (`packages/core/retrieve.py`) takes each candidate's top
+fused chunk (`drill_candidates(..., 1)`), places them first in stage-one order, then appends the
+pooled ordering from `retrieve(doc_id=candidates)` without repeating a floored chunk until k is
+reached. `run_eval --candidate-floor` selects the path; it requires `--candidate-docs` and is
+refused with `--rerank` or `--candidate-quota`. Arms: `chunks_clause`, k=40, hybrid, `--no-generate`,
+30 items. The N=20 arm uses the default fusion depth 50; the N=40 arm uses depth 25, because
+40 × 50 exceeds pgvector's `hnsw.ef_search` cap (D38).
+
+| arm | recall@40 | identified | MRR@40 | span_recall@40 | span_MRR@40 | span_coverage@40 |
+|---|---|---|---|---|---|---|
+| pooled N=20 | **0.4000** | 19 | **0.1038** | **0.2333** | **0.0511** | **0.5421** |
+| floor + fill N=20 | 0.3667 | 19 | 0.0948 | **0.2333** | 0.0290 | 0.5420 |
+| pooled N=40, depth 25 | 0.3667 | 21 | **0.1198** | **0.2000** | **0.0722** | **0.5229** |
+| floor + fill N=40, depth 25 | 0.3667 | **26** | 0.0950 | 0.1333 | 0.0259 | 0.4935 |
+
+**Findings.**
+
+1. **N=20: the floor changes no span.** `span_recall@40` is 7/30 in both arms, and the paired test
+   finds zero discordant span items (p=1.0000). The 20 guaranteed chunks are already the pooled
+   ordering's own top chunks for those contracts, so the floor adds no span the pooled rule misses.
+2. **N=20: the floor costs a page and rank position.** `recall@40` falls 0.4000 → 0.3667 (one item
+   that pooled finds, floor misses, exact McNemar p=1.0000), MRR falls 0.1038 → 0.0948 and span MRR
+   falls 0.0511 → 0.0290. The floor displaces deeper chunks of the contracts the pooled ordering
+   ranks well, and the interleave pushes the same spans later in the list.
+3. **N=40: the arm is the Q=1 quota by construction.** 40 candidates × one guaranteed chunk fills
+   all 40 slots, so no fill runs. The arm matches D38's quota N=40 Q=1 on every field, with zero
+   discordant items (p=1.0000). Its contract count (26/30) is stage-one coverage; its span count
+   (4/30) is the D38 result.
+4. **The floor does reach stage-one coverage where there is room for it to matter.** At N=40 the
+   guarantee raises `identified@40` 21 → 26 as in D38. At N=20 it cannot: stage one's top 20 holds
+   19 gold contracts, and the pooled run already returns all 19.
+5. **The rule's own regime is N between k/2 and k.** With N ≥ k the floor consumes the budget (row
+   3); with N well below k the pooled ordering already covers the candidates (row 1). Only N=30 with
+   k=40 (30 floored, 10 filled) tests the rule as specified, and it is not measured here.
+
+**Decision.** Do not adopt the floor-then-fill rule. It is dominated by the pooled rule at N=20 and
+is not a distinct rule at N≥k. The result also closes the D38 branch opened by stage-one coverage:
+both allocation rules that guarantee a contract a chunk reach 26/30 contracts and lose spans,
+because the span is not the contract's best chunk for most items. Stage two needs a span-level
+signal, not a contract-level budget rule.
+
+**Count note.** `span_coverage@40` differs between the N=20 arms by 0.0001 (0.5421 vs 0.5420): the
+same seven spans are found, at slightly different ranks.

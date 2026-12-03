@@ -1742,3 +1742,56 @@ contract's share or by ranking chunks with a span-level signal inside each contr
   paired tests say the difference is not established in either direction.
 - No quota between 1 and 2 at N=40, and no score-weighted or chunk-count-weighted share.
 - No generation, so answer metrics are unchanged and still blocked (D28).
+
+## 2026-12-03 — Per-contract floor plus pooled fill: same spans at N=20, no fill room at N=40
+
+**Question.** D38's uniform quota reached stage-one contract coverage but spent only one chunk per
+contract. Does a hybrid — one guaranteed chunk per candidate contract, then the remaining slots from
+the pooled ranking — keep the coverage and recover the spans?
+
+**Method.** `retrieve_floor_then_pool` drills each candidate for its top fused chunk, places those
+first in stage-one order, then appends the pooled ordering over the same candidates, skipping
+already-taken chunks, until k=40. `run_eval --candidate-floor` selects it. Same corpus and settings
+as D38: `chunks_clause`, k=40, hybrid, `--no-generate`, 30 items, depth 50 at N=20 and depth 25 at
+N=40 (the pgvector cap, D38).
+
+| arm | recall@40 | identified | MRR@40 | span_recall@40 | span_MRR@40 | span_coverage@40 |
+|---|---|---|---|---|---|---|
+| pooled N=20 | **0.4000** | 19 | **0.1038** | **0.2333** | **0.0511** | **0.5421** |
+| floor + fill N=20 | 0.3667 | 19 | 0.0948 | **0.2333** | 0.0290 | 0.5420 |
+| pooled N=40, depth 25 | 0.3667 | 21 | **0.1198** | **0.2000** | **0.0722** | **0.5229** |
+| floor + fill N=40, depth 25 | 0.3667 | **26** | 0.0950 | 0.1333 | 0.0259 | 0.4935 |
+
+**Answer.** No. At N=20 the hybrid finds exactly the same seven spans as the pooled arm (zero
+discordant items, exact McNemar p=1.0000), loses one page hit (0.4000 → 0.3667, p=1.0000) and drops
+both MRR figures (0.1038 → 0.0948; 0.0511 → 0.0290). At N=40 the hybrid cannot exist: 40 candidates
+times one guaranteed chunk is the whole 40-slot budget, so the arm is D38's Q=1 quota with zero
+discordant items and the same 4/30 spans.
+
+**Why.** The floor is not free and not new information. The guaranteed chunk of each candidate is
+already that contract's best chunk under the same fusion, so at N=20 it reorders the pooled result
+and spends 20 of the 40 slots on second-tier contracts without adding a span. At N=40 the guarantee
+is the entire budget. The rule only has its own shape when the candidate count is between half of k
+and k (30 candidates at k=40 is the untested case); outside that band it collapses to the pooled rule
+or to the quota.
+
+**Decision (D39).** Do not adopt. Two contract-level budget rules (uniform quota, floor plus fill)
+both reach 26/30 contracts at N=40 and both lose spans against the pooled rule, which is evidence
+that the span is not a contract's best chunk for most items. The next stage-two change needs a
+span-level signal inside a contract, not another contract-level allocation.
+
+**Verification.**
+
+- Offline suite: `uv run python -m unittest discover -s tests -t .` — 88 tests OK, including four new
+  tests in `tests/test_quota.py` for floor-first order, no repeated floor chunk, skipping the pooled
+  query when the floor fills k, and truncating the floor when k is below the candidate count.
+- Run files: `docs/runs/20261203T193012Z-twostage20-floor.json` and
+  `…193257Z-twostage40-floor-d25.json`; both record `candidate_floor: true`, `candidate_docs` and
+  `retrieval_pool`.
+- The N=40 equality with D38's Q=1 arm is checked item by item (0 discordant page or span items),
+  not inferred from the aggregate metric.
+
+**Unmeasured.**
+
+- The rule's own regime (30 candidates at k=40) and any N between 20 and 40.
+- No generation, so answer metrics are unchanged and still blocked (D28).
