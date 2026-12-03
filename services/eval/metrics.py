@@ -241,17 +241,26 @@ def span_rank(hits: Sequence[dict[str, Any]], expected_text: str) -> int | None:
 def span_coverage(hits: Sequence[dict[str, Any]], expected_text: str) -> float:
     """Best share of the gold span's tokens, in order, carried by one hit (0..1).
 
-    LCS over normalised tokens, divided by the span's token count. 1.0 means a single chunk
-    contains the span; a value just under 1.0 is the signature of a span cut by a chunk
-    boundary, which `span_rank` scores as a miss. Diagnostic only (D34).
+    1.0 means a single chunk contains the span; a value just under 1.0 is the signature of a
+    span cut by a chunk boundary, which `span_rank` scores as a miss. Diagnostic only (D34).
+    """
+    return coverage_of([hit.get("text") or "" for hit in hits], expected_text)
+
+
+def coverage_of(texts: Sequence[str], expected_text: str) -> float:
+    """Best share of `expected_text`'s tokens, in order, carried by one text (D34).
+
+    LCS over normalised tokens, divided by the span's token count. The per-run metric
+    (`span_coverage`) and the taxonomy's chunking-ceiling check both grade coverage here, so they
+    cannot drift apart.
     """
     gold = normalise(expected_text).split()
     if not gold:
         return 0.0
     best = 0.0
-    for hit in hits:
-        tokens = normalise(hit.get("text") or "").split()
-        if not tokens or len(tokens) < len(gold) * best:
+    for text in texts:
+        tokens = normalise(text).split()
+        if not tokens:
             continue
         best = max(best, _lcs_length(tokens, gold) / len(gold))
         if best >= 1.0:
@@ -351,56 +360,29 @@ def summarise_spans(
     rows = list(rows)
     if not rows or "span_rank" not in rows[0]:
         return {}
+
+    def at(row: dict[str, Any], field: str, k: int) -> bool:
+        """Is this item's rank in `field` within the top k?"""
+        rank = row.get(field)
+        return rank is not None and rank <= k
+
+    def conditional(k: int, field: str) -> float | None:
+        """Share of the items at `field`<=k that also carried the span, or None if none did."""
+        selected = [row for row in rows if at(row, field, k)]
+        if not selected:
+            return None
+        return round(sum(1 for row in selected if at(row, "span_rank", k)) / len(selected), 4)
+
     top_k = max(ks)
     metrics: dict[str, Any] = {}
     for k in ks:
-        span_hit = [
-            row
-            for row in rows
-            if row.get("span_rank") is not None and row["span_rank"] <= k
-        ]
-        identified = [
-            row
-            for row in rows
-            if row.get("doc_rank") is not None and row["doc_rank"] <= k
-        ]
-        on_page = [
-            row
-            for row in rows
-            if row.get("page_rank") is not None and row["page_rank"] <= k
-        ]
-        metrics[f"span_recall@{k}"] = round(len(span_hit) / len(rows), 4)
-        metrics[f"span_recall_given_doc@{k}"] = (
-            round(
-                sum(
-                    1
-                    for row in identified
-                    if row.get("span_rank") is not None and row["span_rank"] <= k
-                )
-                / len(identified),
-                4,
-            )
-            if identified
-            else None
-        )
-        metrics[f"span_recall_given_page@{k}"] = (
-            round(
-                sum(
-                    1
-                    for row in on_page
-                    if row.get("span_rank") is not None and row["span_rank"] <= k
-                )
-                / len(on_page),
-                4,
-            )
-            if on_page
-            else None
-        )
+        span_hits = sum(1 for row in rows if at(row, "span_rank", k))
+        metrics[f"span_recall@{k}"] = round(span_hits / len(rows), 4)
+        metrics[f"span_recall_given_doc@{k}"] = conditional(k, "doc_rank")
+        metrics[f"span_recall_given_page@{k}"] = conditional(k, "page_rank")
     metrics[f"span_mrr@{top_k}"] = round(
         sum(
-            1.0 / row["span_rank"]
-            for row in rows
-            if row.get("span_rank") is not None and row["span_rank"] <= top_k
+            1.0 / row["span_rank"] for row in rows if at(row, "span_rank", top_k)
         )
         / len(rows),
         4,

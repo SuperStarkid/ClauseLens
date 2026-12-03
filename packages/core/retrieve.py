@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import textwrap
 import time
 from collections.abc import Sequence
@@ -348,6 +349,10 @@ def main(argv: list[str] | None = None) -> int:
     hits = retrieve(
         args.question, k=args.k, retriever=args.retriever, candidate_docs=args.candidate_docs
     )
+    # A redirected stdout on Windows defaults to the console code page, which cannot encode every
+    # character in the extracted contract text and raises part-way through the output.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     if args.json:
         print(json.dumps(hits, indent=2, ensure_ascii=False))
     else:

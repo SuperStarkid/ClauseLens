@@ -56,11 +56,10 @@ from typing import Any
 
 from packages.core import db
 from packages.core.text import normalise
-from services.eval.metrics import _lcs_length
+from services.eval.metrics import coverage_of
 
 REPO = Path(__file__).resolve().parents[2]
 GOLD_PATH = REPO / "datasets" / "gold-extractive.jsonl"
-RUNS_DIR = REPO / "services" / "eval" / "runs"
 MIN_PAGE_FRAGMENT = 40  # normalised characters of a span that must sit on each side of a break
 SPAN_OVERLAP_CHARS = 600  # longer than any window's 50-token overlap, so the merge is exact
 
@@ -107,24 +106,13 @@ def merge_windows(texts: Sequence[str]) -> str:
     return merged
 
 
-def _char_prefix(needle: str, haystack: str) -> int:
-    """Length of the longest prefix of `needle` that occurs in `haystack`."""
+def _longest_fragment(needle: str, haystack: str, from_end: bool = False) -> int:
+    """Longest prefix (or, with `from_end`, suffix) of `needle` that occurs in `haystack`."""
     low, high = 0, len(needle)
     while low < high:
         mid = (low + high + 1) // 2
-        if needle[:mid] in haystack:
-            low = mid
-        else:
-            high = mid - 1
-    return low
-
-
-def _char_suffix(needle: str, haystack: str) -> int:
-    """Length of the longest suffix of `needle` that occurs in `haystack`."""
-    low, high = 0, len(needle)
-    while low < high:
-        mid = (low + high + 1) // 2
-        if needle[len(needle) - mid :] in haystack:
+        fragment = needle[-mid:] if from_end else needle[:mid]
+        if fragment in haystack:
             low = mid
         else:
             high = mid - 1
@@ -149,22 +137,6 @@ def classify(
     if not span_in_one_chunk:
         return "chunk_boundary"
     return "contract_crowding" if doc_in_topk else "wrong_contract"
-
-
-def best_coverage(texts: Sequence[str], needle: str) -> float:
-    """Largest share of the span's tokens, in order, carried by one chunk text (D34)."""
-    gold = needle.split()
-    if not gold:
-        return 0.0
-    best = 0.0
-    for text in texts:
-        tokens = normalise(text).split()
-        if not tokens or len(tokens) < len(gold) * best:
-            continue
-        best = max(best, _lcs_length(tokens, gold) / len(gold))
-        if best >= 1.0:
-            return 1.0
-    return round(best, 4)
 
 
 def diagnose(
@@ -202,8 +174,9 @@ def diagnose(
         this_page = page_text.get(expected_page, "")
         next_page = page_text.get(expected_page + 1, "")
         span_in_one_chunk = any(needle in normalise(text) for _page, _index, text in chunks)
-        prefix = _char_prefix(needle, this_page) if needle else 0
-        suffix = _char_suffix(needle, next_page) if needle else 0
+        span_in_page_text = bool(needle) and needle in this_page
+        prefix = _longest_fragment(needle, this_page) if needle else 0
+        suffix = _longest_fragment(needle, next_page, from_end=True) if needle else 0
         span_splits_pages = (
             not span_in_one_chunk
             and prefix >= MIN_PAGE_FRAGMENT
@@ -220,7 +193,7 @@ def diagnose(
         bucket = classify(
             span_hit=span_hit,
             span_in_one_chunk=span_in_one_chunk,
-            span_in_page_text=bool(needle) and needle in this_page,
+            span_in_page_text=span_in_page_text,
             span_splits_pages=span_splits_pages,
             doc_in_topk=doc_in_topk,
         )
@@ -234,12 +207,12 @@ def diagnose(
                 "page_rank": row.get("page_rank"),
                 "span_rank": row.get("span_rank", span_hits[0] if span_hits else None),
                 "span_in_one_chunk": span_in_one_chunk,
-                "span_in_page_text": bool(needle) and needle in this_page,
+                "span_in_page_text": span_in_page_text,
                 "span_splits_pages": span_splits_pages,
                 "span_page_prefix_chars": prefix,
                 "span_next_page_suffix_chars": suffix,
-                "best_coverage": best_coverage(
-                    [text for _page, _index, text in chunks], needle
+                "best_coverage": coverage_of(
+                    [text for _page, _index, text in chunks], item["expected_text"]
                 ),
                 "bucket": bucket,
                 "next_fix": NEXT_FIX[bucket],

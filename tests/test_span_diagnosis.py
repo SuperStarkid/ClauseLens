@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from services.eval.diagnose_spans import best_coverage, classify, merge_windows
-from services.eval.metrics import span_coverage, span_rank, summarise_spans
+from services.eval.diagnose_spans import classify, merge_windows
+from services.eval.metrics import coverage_of, span_coverage, span_rank, summarise_spans
 
 CLAUSE = "the laws of the state of delaware govern this agreement"
 
@@ -166,12 +166,18 @@ class ClassifyTests(unittest.TestCase):
         )
 
 
-class BestCoverageTests(unittest.TestCase):
+class CoverageOfTests(unittest.TestCase):
+    """The taxonomy's ceiling check and the per-run metric share this grader (D34)."""
+
     def test_split_span_is_partial(self):
-        self.assertLess(best_coverage(["the laws of the state", "delaware govern this agreement"], CLAUSE), 1.0)
+        self.assertLess(coverage_of(["the laws of the state", "delaware govern this agreement"], CLAUSE), 1.0)
 
     def test_single_chunk_span_is_full(self):
-        self.assertEqual(best_coverage([CLAUSE], CLAUSE), 1.0)
+        self.assertEqual(coverage_of([CLAUSE], CLAUSE), 1.0)
+
+    def test_matches_the_hit_level_metric(self):
+        texts = ["nothing here", CLAUSE, "the laws of delaware"]
+        self.assertEqual(coverage_of(texts, CLAUSE), span_coverage(hits(*texts), CLAUSE))
 
 
 if __name__ == "__main__":
