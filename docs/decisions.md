@@ -1862,3 +1862,45 @@ signal, not a contract-level budget rule.
 
 **Count note.** `span_coverage@40` differs between the N=20 arms by 0.0001 (0.5421 vs 0.5420): the
 same seven spans are found, at slightly different ranks.
+
+## D40 — Floor-then-fill at N=30: the only size where the rule acts as specified, still no gain
+
+**2026-12-03.** D39 found the hybrid rule degenerate at N=40 (no fill room) and inert at N=20 (the
+floor reorders the pooled result without adding a span). N=30 with k=40 is the regime the rule was
+written for: 30 guaranteed chunks plus 10 filled slots.
+
+**Method.** Pooled and floor-then-fill runs at `--candidate-docs 30`, k=40, `chunks_clause`, hybrid,
+`--no-generate`, 30 items. Both arms use `--pool-depth 30`: 30 candidates × 30 rows is 900, under
+pgvector's `hnsw.ef_search` cap of 1000, so the drill arm can run at the same fusion depth as the
+pooled arm.
+
+| arm | recall@40 | identified | MRR@40 | span_recall@40 | span_MRR@40 | span_coverage@40 |
+|---|---|---|---|---|---|---|
+| pooled N=30 | **0.3333** | 21 | **0.1193** | **0.1667** | **0.0711** | **0.5083** |
+| floor + fill N=30 | **0.3333** | **25** | 0.0942 | 0.1333 | 0.0260 | 0.5029 |
+
+**Findings.**
+
+1. **Page recall is identical.** Both arms return 10/30 gold pages (`0.3333`); the paired test has
+   one page item for each arm (exact McNemar p=1.0000).
+2. **Span recall is one item worse, not better.** 5/30 pooled vs 4/30 floor, one discordant item in
+   the pooled arm's favour (p=1.0000). No span appears in the floor arm that the pooled arm misses.
+3. **Ranking degrades measurably.** MRR falls 0.1193 → 0.0942 and span MRR 0.0711 → 0.0260. The
+   floor puts 30 guaranteed chunks ahead of the pooled order, so a correct chunk sits at returned
+   rank 3 to 30 even when the pooled rule would place it first.
+4. **The guarantee transmits stage-one coverage exactly at every size tested.** `identified@40` equals
+   stage one's own count in each arm: 19 at N=20 (D37 19/30), 25 at N=30 (D37 25/30), 26 at N=40
+   (D37 26/30). The pooled rule converts 19, 21 and 21 of those. Guaranteeing chunks does what it
+   says; it is the span that does not follow.
+5. **Even its own regime does not beat the current run.** Against pooled N=20 (D21), the floor N=30
+   arm has page hits 3 pooled-only vs 1 floor-only (p=0.6250) and span hits 3 vs 0 (p=0.2500).
+
+**Decision.** D39 stands: the floor-then-fill rule is not adopted. Span loss is at most one item at
+any candidate count and no paired test is significant, so the honest reading is that the rule is
+neutral at best on recall and worse on rank. Close the contract-level budget branch: uniform quota
+(D38) and floor plus fill (D39, D40) all reach stage-one coverage and none beats the pooled rule on
+spans. The next stage-two change must score chunks by a span-level signal inside each contract.
+
+**Count note.** Pooled N=30 gives 10/30 pages and 5/30 spans, below pooled N=20 (12/30, 7/30). The
+candidate count itself costs precision here, so a wider candidate set is not free even with the same
+40-slot budget.

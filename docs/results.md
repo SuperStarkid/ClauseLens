@@ -1795,3 +1795,52 @@ span-level signal inside a contract, not another contract-level allocation.
 
 - The rule's own regime (30 candidates at k=40) and any N between 20 and 40.
 - No generation, so answer metrics are unchanged and still blocked (D28).
+
+## 2026-12-03 — Floor-then-fill in its own regime (N=30, k=40): one span fewer, no page change
+
+**Question.** D39's hybrid was degenerate at N=40 (no fill room) and inert at N=20 (the floor merely
+reordered the pooled result). N=30 with k=40 is the only size where 30 guaranteed chunks leave fill
+slots. Does the rule win there?
+
+**Method.** `--candidate-docs 30`, k=40, `chunks_clause`, hybrid, `--no-generate`, 30 items, both
+arms at `--pool-depth 30` (30 × 30 = 900, inside pgvector's 1000-row `hnsw.ef_search` cap). Pooled
+arm via `retrieve(doc_id=candidates)`, floor arm via `retrieve_floor_then_pool`.
+
+| arm | recall@40 | identified | MRR@40 | span_recall@40 | span_MRR@40 | span_coverage@40 |
+|---|---|---|---|---|---|---|
+| pooled N=30 | **0.3333** | 21 | **0.1193** | **0.1667** | **0.0711** | **0.5083** |
+| floor + fill N=30 | **0.3333** | **25** | 0.0942 | 0.1333 | 0.0260 | 0.5029 |
+
+**Answer.** No. Page recall is identical at 10/30 (one discordant page item each way, exact McNemar
+p=1.0000). Span recall is one item lower for the floor arm, 5/30 → 4/30, with one discordant item in
+pooled's favour (p=1.0000). MRR and span MRR fall (0.1193 → 0.0942; 0.0711 → 0.0260), because 30
+guaranteed chunks sit in front of the pooled order.
+
+**What the guarantee does buy, and why it does not help.** `identified@40` rises 21 → 25, which is
+exactly stage one's count at 30 candidates (D37: 25/30). Across the three sizes the floor arm matches
+stage-one coverage item for item — 19 at N=20, 25 at N=30, 26 at N=40 — while the pooled rule converts
+19, 21 and 21 of them. The guarantee is real and complete at the contract level; the gold span is
+simply not the contract's best chunk for most items, so a contract-level guarantee cannot recover it,
+and it costs rank position on the items the pooled rule already orders well.
+
+Against the current N=20 run the floor N=30 arm is behind on both metrics: page hits 3 pooled-only vs
+1 floor-only (p=0.6250), span hits 3 vs 0 (p=0.2500).
+
+**Decision (D40).** Not adopted; D39 stands. The contract-level budget branch is closed: quota (D38)
+and floor plus fill (D39, D40) all reach stage-one coverage at N=40 and none improves span recall over
+the pooled rule. Stage two needs a span-level score inside a contract.
+
+**Verification.**
+
+- Offline suite: `uv run python -m unittest discover -s tests -t .` — 88 tests OK; no code changed
+  this round, so the suite was not re-run after the runs.
+- Run files: `docs/runs/20261203T194120Z-twostage30-pooled-d30.json` and
+  `…194408Z-twostage30-floor-d30.json`.
+- Paired tests read both files' `items` arrays by `item_id` and run an exact two-sided binomial on the
+  discordant pairs.
+
+**Unmeasured.**
+
+- One gold set (30 items), so one-item differences are inside noise and the paired tests cannot
+  resolve them; the direction of every point estimate still favours pooled.
+- No generation, so answer metrics are unchanged and still blocked (D28).
