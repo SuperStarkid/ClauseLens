@@ -31,10 +31,10 @@ DIM = 384  # bge-small-en-v1.5 hidden size; also the vector(384) column
 REPO = Path(__file__).resolve().parents[2]
 
 # Retrievable chunk tables. The page-window corpus is the product index; `chunks_clause` is the
-# finer-grained index measured in D27; `chunks_pagecross` is the same window size cut across page
-# breaks (D35). An allowlist, not an f-string of user input: table names cannot be bound as
-# parameters, so they are validated against exactly these.
-TABLES = ("chunks", "chunks_clause", "chunks_pagecross")
+# finer-grained index measured in D27; `chunks_clause_ov120` is that window with a wider overlap
+# (D36). An allowlist, not an f-string of user input: table names cannot be bound as parameters, so
+# they are validated against exactly these.
+TABLES = ("chunks", "chunks_clause", "chunks_clause_ov120")
 
 
 def _table(name: str) -> str:

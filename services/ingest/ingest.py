@@ -30,7 +30,6 @@ from services.ingest.chunk import (
     DEFAULT_OVERLAP,
     apply_min_size,
     chunk_document,
-    chunk_pages_across_breaks,
 )
 from services.ingest.extract import read_pages
 
@@ -46,12 +45,6 @@ def main() -> int:
     parser.add_argument("--min", type=int, default=DEFAULT_MIN, help="drop multi-chunk-page windows below this")
     parser.add_argument("--embed-model", default=tokens.DEFAULT_MODEL, help="tokenizer source")
     parser.add_argument("--limit", type=int, default=0, help="process only first N docs (debug)")
-    parser.add_argument(
-        "--cross-pages",
-        action="store_true",
-        help="cut each document as one stream so a window may span a page break (D35); the page "
-        "column then names the page of the window's first word",
-    )
     parser.add_argument(
         "--out",
         default="chunks.jsonl",
@@ -76,7 +69,6 @@ def main() -> int:
     total_pages = 0
     empty_pages = 0
     pages_lost = 0
-    pages_without_start = 0
     raw_chunks = 0
     word_sizes: list[int] = []
     token_sizes: list[int] = []
@@ -88,39 +80,20 @@ def main() -> int:
             total_pages += len(pages)
             empty_pages += sum(1 for page in pages if not page.text)
 
-            page_texts = [(page.number, page.text) for page in pages]
-            all_chunks = (
-                chunk_pages_across_breaks(
-                    doc["doc_id"],
-                    page_texts,
-                    max_tokens=args.max_tokens,
-                    overlap=args.overlap,
-                    model=args.embed_model,
-                )
-                if args.cross_pages
-                else chunk_document(
-                    doc["doc_id"],
-                    page_texts,
-                    max_tokens=args.max_tokens,
-                    overlap=args.overlap,
-                    model=args.embed_model,
-                )
+            all_chunks = chunk_document(
+                doc["doc_id"],
+                [(page.number, page.text) for page in pages],
+                max_tokens=args.max_tokens,
+                overlap=args.overlap,
+                model=args.embed_model,
             )
-            kept, dropped = apply_min_size(all_chunks, args.min, by_page=not args.cross_pages)
+            kept, dropped = apply_min_size(all_chunks, args.min)
             raw_chunks += len(all_chunks)
             per_doc[doc["doc_id"]] = len(kept)
 
-            if args.cross_pages:
-                # `page` is the window's first page, so a page that begins inside a window has no
-                # chunk filed under it although its text is in the index. Count those separately
-                # instead of calling them lost.
-                pages_without_start += len(
-                    {page.number for page in pages} - {chunk.page for chunk in kept}
-                )
-            else:
-                # Should stay 0 now that single-chunk pages are exempt; kept as a guard.
-                kept_pages = {chunk.page for chunk in kept}
-                pages_lost += len({chunk.page for chunk in dropped} - kept_pages)
+            # Should stay 0 now that single-chunk pages are exempt; kept as a guard.
+            kept_pages = {chunk.page for chunk in kept}
+            pages_lost += len({chunk.page for chunk in dropped} - kept_pages)
 
             for chunk in kept:
                 handle.write(json.dumps(asdict(chunk), ensure_ascii=False) + "\n")
@@ -139,13 +112,11 @@ def main() -> int:
         "empty_pages": empty_pages,
         "window_max_tokens": args.max_tokens,
         "window_overlap_tokens": args.overlap,
-        "windows_cross_pages": args.cross_pages,
         "min_word_pieces": args.min,
         "min_size_exempts_single_chunk_pages": True,
         "chunks_before_min_size": raw_chunks,
         "chunks_dropped_below_min": raw_chunks - len(word_sizes),
         "chunks_kept": len(word_sizes),
-        "min_size_group": "page",
         "pages_lost_to_min_size": pages_lost,
         "pages_with_chunks": total_pages - pages_lost - empty_pages,
         "tokens_total": sum(token_sizes),
@@ -166,23 +137,6 @@ def main() -> int:
         "chunks_per_doc_min": min(per_doc.values()) if per_doc else 0,
         "chunks_per_doc_max": max(per_doc.values()) if per_doc else 0,
     }
-    if args.cross_pages:
-        # A page that begins inside a window keeps its text in the index but cannot be cited as a
-        # start, and a floor applied per document cannot remove a single page. Page-loss counts
-        # have no meaning here, so this mode reports page starts and leaves those fields empty.
-        stats.update(
-            {
-                "min_size_group": "document",
-                "pages_lost_to_min_size": None,
-                "pages_with_chunks": None,
-                "pages_without_chunk_start": pages_without_start,
-                "pages_without_chunk_start_note": (
-                    "pages whose text begins inside a window that started on an earlier page: the "
-                    "text is indexed under that earlier page, so no hit cites them as a start"
-                ),
-            }
-        )
-
     stats_path.write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
 
     print(f"\nwrote {out_path.relative_to(REPO)}")

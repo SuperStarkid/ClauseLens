@@ -416,10 +416,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--chunk-table",
         default=DEFAULT_CHUNK_TABLE,
-        choices=("chunks", "chunks_clause", "chunks_pagecross"),
+        choices=("chunks", "chunks_clause", "chunks_clause_ov120"),
         help="chunk corpus to retrieve from (default chunks_clause, the adopted clause-level index, "
         "D27; pass chunks for the page-window corpus every pre-D27 number was measured on, or "
-        "chunks_pagecross for the clause windows cut across page breaks, D35)",
+        "chunks_clause_ov120 for the 120-token-overlap sweep, D36)",
     )
     parser.add_argument(
         "--pool-depth",

@@ -1625,13 +1625,14 @@ replaces the assumption behind the previous two-stage work with a measurement.
 24/30 (0.8000). This entry records the page-crossing variant, the run, and why the variant is not
 adopted.
 
-**What was built.** `chunk_pages_across_breaks` (`services/ingest/chunk.py`) joins the pages of one
-document with a newline and cuts windows from the whole stream. Window size and overlap are
-unchanged (160 tokens, 40 tokens). The minimum-size floor is applied per document, not per page, so
-it removes only a document's trailing window. 1,170 of the 4,716 windows (24.8%) carry text from
-two pages. The corpus is `chunks_pagecross`; `--windows-cross-pages` makes
-`services/eval/diagnose_spans.py` check the span against the merged document text, because page
-text cannot be rebuilt from a window that carries two pages.
+**What was built.** `chunk_pages_across_breaks` joined the pages of one document with a newline and
+cut windows from the whole stream. Window size and overlap were unchanged (160 tokens, 40 tokens).
+The minimum-size floor was applied per document, not per page, so it removed only a document's
+trailing window. 1,170 of the 4,716 windows (24.8%) carried text from two pages. The corpus was
+`chunks_pagecross`, and `--windows-cross-pages` made `services/eval/diagnose_spans.py` check the
+span against the merged document text, because page text cannot be rebuilt from a window that
+carries two pages. **The variant was removed from the tree after this measurement**; it is
+reproducible from commit `b4510d8`, and only the run files and this entry remain.
 
 **Acceptance rule, fixed before the run.** The gold set, retriever, pool depth (50) and k (40) stay
 the same. Adopt the variant only if the chunking ceiling and `span_recall@40` both rise.
@@ -1653,18 +1654,53 @@ page corpus placed those windows well because every page restarts a window at it
 the one page-boundary item, now has its span in the merged document text but still not in one window
 (74 words, coverage 0.9054), so the page break was not its only cause.
 
-**Second cost: page attribution.** `page` is the page of a window's first word. 64 pages (6.2% of
-1,025) hold no window start, so no hit can cite them; the clause corpus leaves 1 page without a
-start. Page-based `recall@40` on this corpus therefore undercounts. The drop from 0.3667 to 0.3000
-mixes that undercount with a changed chunk set and must not be read as a retrieval regression.
-
-**Ingest stat, corrected.** The first ingest of this corpus printed 17 pages as unretrievable.
-That field counted only pages named by a dropped window, which is wrong in crossing mode: a page
-whose text begins inside a window that started earlier has no chunk filed under it although the
-text is indexed. The ingest now reports `pages_without_chunk_start` (64) and leaves
-`pages_lost_to_min_size` empty for this mode. The corpus bytes did not change
-(sha256 `4f5eeef7…` before and after the fix).
+**Second cost: page attribution.** `page` is the page of a window's first word, so 64 of the 1,025
+pages (6.2%) hold no window start and no hit can cite them; the clause corpus leaves 1 such page.
+The count is the distinct `(doc_id, page)` pairs in the corpus. Page-based `recall@40` on this
+corpus therefore undercounts. The drop from 0.3667 to 0.3000 mixes that undercount with a changed
+chunk set and must not be read as a retrieval regression.
 
 **Decision.** Keep `chunks_clause` as the index. Do not adopt page-crossing windows. The remaining
 six ceiling items are window-alignment items, so the next chunking lever is window size or overlap,
 not page boundaries.
+
+## D36 — Wider window overlap: the ceiling clears 24/30, the page metrics do not
+
+**2026-12-03.** D35 left window size or overlap as the next chunking lever. This entry tests
+overlap with every other setting fixed.
+
+**What was built.** The same page-window chunker, the same 160-token window, overlap 120 tokens
+instead of 40. Value rule, fixed before the run: a span fits inside one window whenever its token
+length is at most the overlap, and the four spans the 40-token overlap cuts are 62 to 86 words
+(about 83 to 116 tokens), so 120 is the smallest round overlap above all four. The corpus is
+`overlap120-chunks.jsonl`, the table `chunks_clause_ov120`: 12,214 windows (2.6× the clause corpus),
+1,921,284 indexed tokens (2.7×), 0 windows over the token ceiling, 1 page lost to the size floor
+(the same page as the adopted corpus).
+
+| metric (k=40, unscoped, hybrid, pool 50) | 160/40 (D34) | **160/120** |
+|---|---|---|
+| chunking ceiling (`span_in_one_chunk`) | 24/30 = 0.8000 | **28/30 = 0.9333** |
+| `span_recall@40` | 6/30 = 0.2000 | 9/30 = 0.3000 |
+| `span_mrr@40` | 0.0722 | 0.0996 |
+| `span_coverage@40` | 0.5229 | 0.5543 |
+| page `recall@40` | 0.3667 | 0.3000 |
+| `doc_recall@40` | 0.7667 | 0.6333 |
+
+**Paired test.** Span hits gained g011, g016, g022 and g025; lost g021; exact McNemar p = 0.375.
+Page-level, the overlap corpus is worse on both measures: contract hit 23/30 to 19/30 (McNemar
+p = 0.2888) and clause page 11/30 to 9/30 (p = 0.4795). No paired difference is significant, and
+the two page measures move down together.
+
+**Why the ceiling stops at 28.** g023 (133 words) and g024 (217 words) are longer than a 160-token
+window, so no window of this size can carry them. 28/30 is the maximum for this window size, not a
+limit of the overlap.
+
+**Decision.** Do not adopt the 120-token overlap. The ceiling requirement is met, but a 2.6× index
+buys no supported recall gain and the page-level numbers fall. Next chunking test: a larger window
+(the only way to reach g023) or a cut at clause boundaries, scored on page and span metrics together.
+
+**Measurement defect found and fixed.** With a 120-token overlap the taxonomy's page-text merge
+capped the seam at 600 characters, below the ~660 characters of overlap, so it left duplicate text
+at each seam and reported g024 as `gold_span_absent`. `SPAN_OVERLAP_CHARS` is now 1200 (a 160-token
+window is at most ~1,040 characters). After the change the clause-corpus taxonomy reproduces its
+committed items and summary exactly, so no earlier number moves.

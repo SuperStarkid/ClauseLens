@@ -1504,11 +1504,82 @@ count comes from the distinct `(doc_id, page)` pairs in each table (961 of 1,025
 this corpus undercounts and is not comparable with the clause figure; the drop from 0.3667 to
 0.3000 is not evidence about retrieval.
 
-**Ingest stat, corrected.** The first ingest printed 17 pages as unretrievable. That field counted
-only pages named by a dropped window, which is not the page-attribution loss. The ingest now
-reports `pages_without_chunk_start` (64) and leaves the page-loss fields empty in crossing mode;
-the corpus bytes are unchanged (sha256 `4f5eeef7…` before and after the fix), so this run measured
-the same chunks.
+The page-attribution count is the distinct `(doc_id, page)` pairs in the corpus (961 of 1,025), not
+a page-loss statistic. The crossing variant was removed from the tree after this measurement (it is
+recoverable from commit `b4510d8`); the run files above are the evidence.
+
+## 2026-12-03 — Wider overlap: the chunking ceiling reaches 28/30, page recall does not
+
+Run file: `docs/runs/20261203T184617Z-overlap120-span40.json`. Taxonomy:
+`docs/runs/20261203T184617Z-overlap120-taxonomy.json`. Retrieval only, no generation, no quota.
+D36 fixed the value rule before the run: a span fits one window when its token length is at most
+the overlap, and the four spans cut at 40 tokens are 62 to 86 words, so overlap 120 is the smallest
+round value above all four. Window size, floor, retriever, pool and k are unchanged.
+
+**Corpus.** `chunks_clause_ov120`: 12,214 windows (2.6× the 4,657 of `chunks_clause`), 1,921,284
+indexed tokens (2.7× 706,120), 0 over the 160-token ceiling, 1 page lost to the 50-word floor. A
+query still returns 40 chunks of at most 160 tokens, so the **answer context cost is unchanged**;
+only index size, embedding time and index storage grow.
+
+| metric (k=40, unscoped, hybrid, pool 50) | 160/40 | **160/120** | 95% CI (120) |
+|---|---|---|---|
+| chunking ceiling (`span_in_one_chunk`) | 24/30 = 0.8000 | **28/30 = 0.9333** | — |
+| `span_recall@40` | 6/30 = 0.2000 | 9/30 = 0.3000 | [0.1666, 0.4788] |
+| `span_mrr@40` | 0.0722 | 0.0996 | — |
+| `span_coverage@40` | 0.5229 | 0.5543 | — |
+| page `recall@40` | 11/30 = 0.3667 | 9/30 = 0.3000 | [0.1666, 0.4788] |
+| `doc_recall@40` | 23/30 = 0.7667 | 19/30 = 0.6333 | [0.4551, 0.7813] |
+
+**Paired comparison against the 160/40 run** (30 paired items, k=40):
+
+| outcome | change | gained | lost | exact McNemar p |
+|---|---|---|---|---|
+| span hit | 6/30 → 9/30 | g011, g016, g022, g025 | g021 | 0.3750 |
+| contract hit | 23/30 → 19/30 | — | — | 0.2888 |
+| clause page | 11/30 → 9/30 | — | — | 0.4795 |
+
+No paired difference is significant. Span hits rise by three; both page-level measures fall by
+four and two. The ceiling rise is the only result with a mechanical cause rather than a ranking
+change.
+
+**Why 28 and not 30.** g023 (133 words) and g024 (217 words) are longer than a 160-token window, so
+no window of this size can contain them. The ceiling computed directly from the corpus file before
+embedding and again by the taxonomy after the run agree at 28/30.
+
+**Taxonomy (30 items, k=40).** `span_hit` 9, `wrong_contract` 10, `contract_crowding` 9,
+`chunk_boundary` 2, `gold_span_absent` 0, `page_boundary` 0. The two chunking items are g023 and
+g024, both longer than a window. Stage 1 therefore accounts for 19 of 30 misses: the ceiling moved,
+the ranking did not.
+
+**Measurement defect found and fixed.** On the first taxonomy pass g024 read as
+`gold_span_absent`. The cause was the page-text merge: `SPAN_OVERLAP_CHARS` was 600, below the
+~660-character overlap of a 120-token seam, so the merge left duplicate text and the span could not
+be found across the seam. The cap is now 1200 characters. Re-running the clause-corpus taxonomy
+after the change reproduces its committed items and summary exactly, so only this run's taxonomy
+changed.
+
+**Verification.**
+
+- Offline suite: 71 tests OK after the rejected crossing variant was removed (the nine crossing
+  tests went with it).
+- Ceiling 28/30 measured twice, before embedding and by the taxonomy.
+- Runner and taxonomy agree on the hit count: 9 of 30 in both.
+- Both runs are unscoped, hybrid, pool 50, k=40, on gold sha256 `86197ff16ecb7148…`.
+
+**What this says about the next fix.**
+
+1. **Overlap alone does reach 28/30**, so the ceiling was an alignment limit, not a hard cap of the
+   window size for the four medium spans.
+2. **It does not buy recall.** Three span hits for 2.6× the index and lower page metrics is not a
+   trade to adopt without a scoped confirmation.
+3. **The next chunking lever is window size** (to reach g023's 133 words) or a cut at clause
+   boundaries, judged on page and span metrics together.
+
+**Unmeasured.**
+
+- No scoped run on this corpus, so chunk-level retrieval with the contract known is untested here.
+- One overlap value (120) and one window size (160).
+- No generation: answer metrics unchanged and still blocked (D28).
 
 **Verification.**
 

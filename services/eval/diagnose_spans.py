@@ -40,12 +40,6 @@ contract entered the list too late, which is a stage-one outcome (D34).
 than a guess; joining window texts naively would insert a backwards jump at every window seam
 and report a false split.
 
-Pass `--windows-cross-pages` for a corpus cut across page breaks (D35). Page text cannot be
-rebuilt from a window that carries two pages, so the text check becomes document-level
-(`span_in_doc_text`) and `page_boundary` cannot occur: a span is either in one chunk, cut by a
-window edge, or absent from the extracted text. The `page` columns in the report name the page
-of a chunk's first word in that corpus and are not comparable with page-exact corpora.
-
 Usage:
     uv run python -m services.eval.diagnose_spans --run docs/runs/20261202T175117Z-sixtype-retrieval.json
     uv run python -m services.eval.diagnose_spans --run docs/runs/... --json docs/runs/<stamp>-span-taxonomy.json
@@ -67,7 +61,10 @@ from services.eval.metrics import coverage_of
 REPO = Path(__file__).resolve().parents[2]
 GOLD_PATH = REPO / "datasets" / "gold-extractive.jsonl"
 MIN_PAGE_FRAGMENT = 40  # normalised characters of a span that must sit on each side of a break
-SPAN_OVERLAP_CHARS = 600  # longer than any window's 50-token overlap, so the merge is exact
+# Must exceed the corpus's window overlap in characters, or `merge_windows` leaves part of the
+# overlap in place and a span crossing that seam reads as absent. A 160-token window is at most
+# ~160 x 6.5 = 1,040 characters, so any overlap within one window stays under this cap (D36).
+SPAN_OVERLAP_CHARS = 1200
 
 BUCKETS = (
     "span_hit",
@@ -150,7 +147,6 @@ def diagnose(
     gold: dict[str, dict[str, Any]],
     conn: Any,
     hit_texts: dict[str, str],
-    cross_pages: bool = False,
 ) -> list[dict[str, Any]]:
     """One row of facts and a bucket per gold item in the run."""
     table = run["chunk_table"]
@@ -171,35 +167,25 @@ def diagnose(
                 ).fetchall()
             ]
         chunks = doc_cache[doc_id]
+        by_page: dict[int, list[str]] = {}
+        for page, _index, text in chunks:
+            by_page.setdefault(page, []).append(text)
+        page_text = {
+            page: normalise(merge_windows(texts)) for page, texts in by_page.items()
+        }
         expected_page = item["expected_page"]
+        this_page = page_text.get(expected_page, "")
+        next_page = page_text.get(expected_page + 1, "")
         span_in_one_chunk = any(needle in normalise(text) for _page, _index, text in chunks)
-        prefix = suffix = 0
-        span_splits_pages = False
-        if cross_pages:
-            # A window can carry text from two pages, so page text cannot be rebuilt from the
-            # chunks; merge the whole document instead. "In the text" then means in the document,
-            # and a span that fails it is cut by a window edge, not by a page break.
-            document_text = normalise(merge_windows([text for _page, _index, text in chunks]))
-            span_in_text = bool(needle) and needle in document_text
-        else:
-            by_page: dict[int, list[str]] = {}
-            for page, _index, text in chunks:
-                by_page.setdefault(page, []).append(text)
-            page_text = {page: normalise(merge_windows(texts)) for page, texts in by_page.items()}
-            this_page = page_text.get(expected_page, "")
-            span_in_text = bool(needle) and needle in this_page
-            prefix = _longest_fragment(needle, this_page) if needle else 0
-            suffix = (
-                _longest_fragment(needle, page_text.get(expected_page + 1, ""), from_end=True)
-                if needle
-                else 0
-            )
-            span_splits_pages = (
-                not span_in_one_chunk
-                and prefix >= MIN_PAGE_FRAGMENT
-                and suffix >= MIN_PAGE_FRAGMENT
-                and prefix + suffix >= len(needle) * 0.5
-            )
+        span_in_page_text = bool(needle) and needle in this_page
+        prefix = _longest_fragment(needle, this_page) if needle else 0
+        suffix = _longest_fragment(needle, next_page, from_end=True) if needle else 0
+        span_splits_pages = (
+            not span_in_one_chunk
+            and prefix >= MIN_PAGE_FRAGMENT
+            and suffix >= MIN_PAGE_FRAGMENT
+            and prefix + suffix >= len(needle) * 0.5
+        )
         span_hits = [
             hit["rank"]
             for hit in row.get("hits") or []
@@ -210,33 +196,31 @@ def diagnose(
         bucket = classify(
             span_hit=span_hit,
             span_in_one_chunk=span_in_one_chunk,
-            span_in_page_text=span_in_text,
+            span_in_page_text=span_in_page_text,
             span_splits_pages=span_splits_pages,
             doc_in_topk=doc_in_topk,
         )
-        facts = {
-            "item_id": row["item_id"],
-            "clause": item["clause"],
-            "expected_page": expected_page,
-            "span_tokens": len(needle.split()),
-            "doc_rank": row.get("doc_rank"),
-            "page_rank": row.get("page_rank"),
-            "span_rank": row.get("span_rank", span_hits[0] if span_hits else None),
-            "span_in_one_chunk": span_in_one_chunk,
-            "span_in_page_text": span_in_text,
-            "span_splits_pages": span_splits_pages,
-            "span_page_prefix_chars": prefix,
-            "span_next_page_suffix_chars": suffix,
-            "best_coverage": coverage_of(
-                [text for _page, _index, text in chunks], item["expected_text"]
-            ),
-            "bucket": bucket,
-            "next_fix": NEXT_FIX[bucket],
-        }
-        if cross_pages:
-            # The check was document-level, so name the field for what it measured.
-            facts["span_in_doc_text"] = facts.pop("span_in_page_text")
-        rows.append(facts)
+        rows.append(
+            {
+                "item_id": row["item_id"],
+                "clause": item["clause"],
+                "expected_page": expected_page,
+                "span_tokens": len(needle.split()),
+                "doc_rank": row.get("doc_rank"),
+                "page_rank": row.get("page_rank"),
+                "span_rank": row.get("span_rank", span_hits[0] if span_hits else None),
+                "span_in_one_chunk": span_in_one_chunk,
+                "span_in_page_text": span_in_page_text,
+                "span_splits_pages": span_splits_pages,
+                "span_page_prefix_chars": prefix,
+                "span_next_page_suffix_chars": suffix,
+                "best_coverage": coverage_of(
+                    [text for _page, _index, text in chunks], item["expected_text"]
+                ),
+                "bucket": bucket,
+                "next_fix": NEXT_FIX[bucket],
+            }
+        )
     return rows
 
 
@@ -306,12 +290,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--json", metavar="PATH", help="write the per-item facts and summary to this file"
     )
-    parser.add_argument(
-        "--windows-cross-pages",
-        action="store_true",
-        help="the run's corpus was cut across page breaks (D35): check the span against the merged "
-        "document text, since page text cannot be rebuilt from a window that carries two pages",
-    )
     args = parser.parse_args(argv)
 
     run = json.loads(Path(args.run).read_text(encoding="utf-8"))
@@ -352,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
                     ).fetchall()
                 }
             )
-        rows = diagnose(run, gold, conn, hit_texts, cross_pages=args.windows_cross_pages)
+        rows = diagnose(run, gold, conn, hit_texts)
     finally:
         conn.close()
 

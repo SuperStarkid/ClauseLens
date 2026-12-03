@@ -34,9 +34,9 @@ CREATE INDEX IF NOT EXISTS chunks_embedding_idx
 -- separately, so the page-chunk corpus and every published number built on it stay reproducible.
 CREATE TABLE IF NOT EXISTS chunks_clause (LIKE chunks INCLUDING ALL);
 
--- Page-crossing index (D35): clause-sized windows cut from the whole document, so a window can
--- carry a clause over a page break. `page` is the page of the window's first word.
-CREATE TABLE IF NOT EXISTS chunks_pagecross (LIKE chunks INCLUDING ALL);
+-- Overlap sweep (D36): the clause window with 120 shared tokens instead of 40, loaded separately
+-- so the adopted index and every number measured on it stay reproducible.
+CREATE TABLE IF NOT EXISTS chunks_clause_ov120 (LIKE chunks INCLUDING ALL);
 
 CREATE TABLE IF NOT EXISTS corpus_meta (
     key   text PRIMARY KEY,

@@ -51,11 +51,11 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | `drill_page_recall@N×c`, `drill_page_rank`, `drill_contract_recall` | **MEASURED** | 7/10/15 of 30 at 20/40/60 slots (D23) |
 | `unscoped_page_recall@B` | **MEASURED** | 10/16 of 30 at 20/60 slots |
 | median context tokens | **MEASURED** | 3,657 page k=8; 6,164 clause k=40; 9,169 clause k=60 |
-| `span_rank`, `span_recall@k`, `span_mrr@k`, `span_coverage@k` | **MEASURED** | 6/30 (0.2000) unscoped, 24/30 (0.8000) scoped at k=40 (D34) |
-| chunking ceiling on `span_recall@k` | **MEASURED** | 24/30 (0.8000): 5 window seams + 1 page break, 0 spans absent from the extracted text |
+| `span_rank`, `span_recall@k`, `span_mrr@k`, `span_coverage@k` | **MEASURED** | 6/30 (0.2000) unscoped, 24/30 (0.8000) scoped at k=40 (D34); 9/30 (0.3000) at 160/120 (D36) |
+| chunking ceiling on `span_recall@k` | **MEASURED** | 24/30 (0.8000) at 160/40: 5 window seams + 1 page break, 0 spans absent from the extracted text; 28/30 (0.9333) at 160/120, the other two spans are longer than the window (D36) |
 | miss taxonomy (`services/eval/diagnose_spans.py`) | **MEASURED** | stage 1 18 (6 wrong contract, 12 crowded out of k), chunking 6, gold set 0 (D34) |
 | retrieval latency under concurrency | **MEASURED** | in-process clause k=40 (D30): 2,461.4 ms p50 at W=1 `reused`, 2,613.5 ms at W=4; API `/ask` over HTTP (D31): pool 1,962.8 ms p50 at W=1 and 1,868.7 ms at W=4 vs no-pool 4,194.0 / 3,297.4; 720/720 sets equal |
-| other chunk windows than 160/40 | **TODO** | one window measured; a page-crossing variant of it was measured and rejected (D35, ceiling 0.7000); any other size is a new pre-registration |
+| other chunk windows than 160/40 | **TODO** | one window size measured; page-crossing (D35, ceiling 0.7000) and 120-token overlap (D36, ceiling 0.9333, page recall down) were measured and rejected; any other size is a new pre-registration |
 
 ## 4. Answer metric fields
 
@@ -86,7 +86,8 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | clause-level chunks (160/40) | **D27 adopted** | 16/30 at k=40 for 6,164 tokens; k=8 parity at 1,273 | **DONE** |
 | generation at clause k=40 | D28 pre-registered | **no answer yet** — two attempts, 0/20 | **BLOCKED** |
 | span metric + miss taxonomy (D34) | diagnostic, no lever changed | stage 1 18/30, chunking 6/30, gold set 0/30; all 18 stage-one items are span hits when scoped | **DONE** |
-| page-crossing windows (160/40, D35) | D35 not adopted | chunking ceiling 24/30 → 21/30, `span_recall@40` 6/30 → 7/30; 1 item gained at a page break, 4 lost at the new seams; 64 of 1,025 pages lose their own chunk start | **REJECTED** |
+| page-crossing windows (160/40, D35) | D35 not adopted, code removed | chunking ceiling 24/30 → 21/30, `span_recall@40` 6/30 → 7/30; 1 item gained at a page break, 4 lost at the new seams; 64 of 1,025 pages lose their own chunk start | **REJECTED** |
+| wider overlap (160/120, D36) | D36 not adopted | ceiling 24/30 → 28/30; `span_recall@40` 6/30 → 9/30 (+3, exact McNemar p=0.375); page recall 11/30 → 9/30, contract 23/30 → 19/30; index 2.6× | **REJECTED on cost** |
 | prompt v2 / query rewrite / multi-clause gold | — | never defined | **NOT BUILT** |
 
 ## 6. What is left, in dependency order
@@ -131,8 +132,10 @@ default**, **the still-missing k=40 faithfulness number** (it needs an answer fi
   160-token chunk: g024's span is 217 tokens, g017 continues over a page break that windows never
   cross, and four are cut at a window seam. Page-level `recall@k` is unaffected, but `span_recall@k`
   cannot exceed the ceiling, and at 40 slots the context often carries only half a clause
-  (`span_coverage@40` 0.5229 unscoped). Crossing page breaks was measured and lowered the ceiling
-  to 21/30 (D35), so the remaining six are window-alignment items, not page-break items.
+  (`span_coverage@40` 0.5229 unscoped). Crossing page breaks lowered the ceiling to 21/30 (D35), so
+  those six were window-alignment items, not page-break items; a 120-token overlap lifts the ceiling
+  to 28/30 (D36) but leaves the recall gain unsupported and lowers page recall, so the adopted
+  corpus stays at 160/40. The two remaining spans (133 and 217 words) are longer than the window.
 - **`hnsw.ef_search` defect: fixed 2026-12-01 (D30).** `ensure_ef_search` is now a context manager
   that sets the GUC transaction-local (`set_config(..., true)`) in the same transaction as the
   scan (`packages/core/db.py`); the three callers run their SELECT inside it. The D30 re-measurement
