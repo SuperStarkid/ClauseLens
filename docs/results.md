@@ -1336,3 +1336,118 @@ the scoped ceiling (recall@40 1.0 / MRR@40 0.5465) needs a stronger contract ran
 learned ranker trained on clause-labelled contracts, or query expansion driven by a clause
 classifier) rather than tweaks to the current aggregation. No code change retained; the
 baseline `identify_contracts` is unchanged.
+
+## 2026-12-03 — Span-level retrieval metric and miss taxonomy: the misses are stage 1 (18) and chunking (6), not the gold set
+
+`recall@k` only asks whether a retrieved chunk cites the gold page, which any chunk from that page
+satisfies. The span metric (D34) asks the stricter question the product needs: is a retrieved chunk
+carrying the **annotated clause itself**? Chunks are exact substrings of the page, so containment
+is the right test, not a paraphrase score. `services/eval/diagnose_spans.py` then classifies every
+miss by checking the gold span against the run's own chunk table.
+
+### Span metrics
+
+Run files: `docs/runs/20261203T171217Z-sixtype-span40.json` (unscoped, tag `sixtype-span40`) and
+`docs/runs/20261203T171042Z-sixtype-scoped-span.json` (scoped, `--scope scoped`). Six-type gold
+set, `chunks_clause`, hybrid, k=40, no generation, no API calls.
+
+```
+uv run python -m services.eval.run_eval --mode retrieval --no-generate --ks 40 --tag sixtype-span40
+uv run python -m services.eval.run_eval --mode retrieval --no-generate --scope scoped --ks 40 \
+    --tag sixtype-scoped-span
+```
+
+| metric | unscoped | scoped (contract known) |
+|---|---|---|
+| `recall@40` (page) | 0.3667 (11/30) | 1.0000 (30/30) |
+| `doc_recall@40` (contract) | 0.7667 (23/30) | 1.0000 (30/30) |
+| **`span_recall@40`** | **0.2000 (6/30)** | **0.8000 (24/30)** |
+| `span_recall_given_doc@40` | 0.2609 (6/23) | 0.8000 (24/30) |
+| `span_recall_given_page@40` | 0.5455 (6/11) | 0.8000 (24/30) |
+| `span_mrr@40` | 0.0722 | 0.3092 |
+| `span_coverage@40` | 0.5229 | 0.9554 |
+| chunking ceiling on `span_recall` | 0.8000 (24/30) | 0.8000 (24/30) |
+
+Three things follow directly.
+
+- **Only 6 of 11 page hits carry the clause.** Even when the page is found, the retrieved chunk is
+  usually a different window of it; `span_recall_given_page@40` is 0.5455 and mean single-chunk
+  coverage is about half the span.
+- **Scoped span recall stops at exactly the chunking ceiling.** With the contract known, page
+  recall is 1.0000 but span recall is 0.8000 — the same 24/30. The remaining six cannot be
+  retrieved at any k with this chunking, so scoping cannot fix them.
+- **`span_mrr@40` 0.3092 scoped vs 0.0722 unscoped** shows the ordering loss is contract
+  competition, not a weak chunk score: given a contract, the span chunk lands at a median rank
+  much shallower than 40.
+
+### Failure taxonomy
+
+Tool: `uv run python -m services.eval.diagnose_spans --run <run> --json <path>`.
+Evidence: `docs/runs/20261202T175117Z-span-taxonomy.json` (unscoped) and
+`docs/runs/20261203T171042Z-scoped-span-taxonomy.json` (scoped).
+
+| bucket | items | doc_rank of the gold contract | page hit @40 | span hit once scoped |
+|---|---|---|---|---|
+| `span_hit` | 6 | 1, 1, 2, 15, 15, 31 | 6 | 6/6 |
+| `wrong_contract` | 6 | not in top 40 at all | 0 | **6/6** |
+| `contract_crowding` | 12 | 1, 2, 3, 8, 8, 23, 32, 33, 37, 40, 40, 40 | 3 | **12/12** |
+| `chunk_boundary` | 5 | 2, 3, 5, 9, not in top 40 | 2 | **0/5** |
+| `page_boundary` | 1 | 2 | 0 | **0/1** |
+| `gold_span_absent` | **0** | — | — | — |
+
+The 18 stage-one items all recover when the contract is supplied; the 6 chunking items never do.
+That is the whole finding: the taxonomy is not inferred from the bucket counts alone, the scoped
+run tests each bucket's prediction.
+
+The six chunking items, with the best single-chunk coverage of their span:
+
+| item | clause | page | span tokens | best coverage | bucket |
+|---|---|---|---|---|---|
+| g010 | change_of_control | 1 | 86 | 0.872 | chunk_boundary |
+| g016 | change_of_control | 8 | 85 | 0.882 | chunk_boundary |
+| g017 | ip_ownership_assignment | 12 | 74 | 0.905 | page_boundary |
+| g022 | change_of_control | 21 | 62 | 0.806 | chunk_boundary |
+| g023 | ip_ownership_assignment | 14 | 133 | 0.880 | chunk_boundary |
+| g024 | non_compete | 19 | 217 | 0.599 | chunk_boundary |
+
+g024's span is 217 tokens, longer than the 160-token window, so no window of this size can ever
+contain it; g017 continues over a page break, and windows never cross pages by design. The other
+four are cut at a window seam.
+
+### Verification
+
+- Offline suite: `uv run python -m unittest discover -s tests -t .` — 70 tests OK, including the
+  new `tests/test_span_diagnosis.py`.
+- **The metric and the taxonomy agree item for item.** On the scoped run the runner's own
+  `span_rank` field and the taxonomy's recomputation from chunk text give the same 24 hit items
+  and the same rank for every item.
+- **The window merge is not inventing text.** For all six chunking items the merged page text is a
+  substring of the pdfplumber page text, and the full span is present in both — which is what makes
+  them chunking failures rather than gold-set failures. The first version of this check joined the
+  windows naively, inserted a backwards jump at each seam, and reported all six as absent from the
+  document; that wrong result is why `merge_windows` exists.
+- **The new unscoped run reproduces the committed baseline exactly** (1/3/40 recall 0.0667 /
+  0.1333 / 0.3667, doc_recall@40 0.7667, MRR@40 0.1198), and its `span_recall@40` of 0.2000 equals
+  the taxonomy's 6/30. Two independent implementations, one number.
+
+### What this says about the next fix
+
+1. **Stage one, for 18/30 misses.** Six contracts never enter the top 40 and twelve enter so late
+   (median rank 32.5 of 40) that no slot is left for the clause. Every one of these 18 is a span
+   hit with the contract known, so no chunk-side change can reach them. This is the same
+   conclusion the scoped page ablation reached, now shown at span level and with the stage-two
+   alternative measured away: chunk ranking inside a contract is not the defect.
+2. **Chunking, for 6/30, and it caps the ceiling at 0.8000.** This work is independent of stage one
+   and stacks on top of it: a window that crosses page breaks, or a larger window, is the only way
+   those six can ever be retrieved. It also matters for answering even when the page is found,
+   because `span_coverage@40` 0.5229 unscoped means the context often holds half a clause.
+3. **Gold set: no action on this evidence.** Zero `gold_span_absent`. Six spans are longer than a
+   window, which is a chunking fact, not a mis-annotated item.
+
+### Unmeasured
+
+- No generation: answer metrics are unchanged and still blocked (D28).
+- One k (40), one chunk table (`chunks_clause`, 160/50), one gold set — the taxonomy describes that
+  configuration only.
+- Whether a different chunking would lift the six is a hypothesis, not a measurement; no window or
+  page-crossing variant was built or run.

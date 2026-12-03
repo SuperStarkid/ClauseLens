@@ -1555,3 +1555,66 @@ accepts only this one. All prior run files remain as historical evidence against
 gold set, but their metrics are not directly comparable to runs on this gold set: a retrieval or
 answer number must state which gold version it was measured on. No retrieval, generation or
 answer code changed; only the evaluation set and its manifest entry.
+
+## D34 — Span-level retrieval metric and a failure taxonomy for the misses
+
+**2026-12-03, diagnostic definitions fixed before any span number was measured.** `recall@k` asks
+whether a retrieved chunk cites the gold *page*. That is satisfiable by any chunk from the page,
+including boilerplate, so at 11/30 it cannot say which fix the remaining 19 items need: a better
+contract ranker, a different chunk window, or a gold set whose annotations do not match the
+extracted text. Two additions answer that without spending provider quota.
+
+**Span metric.** A gold item's `expected_text` is the annotated clause. Chunks are exact
+substrings of the page text (`services/ingest/chunk.py`), so a chunk either carries the clause or
+it does not; there is no paraphrase to grade. The comparison uses the same `normalise` the gold
+locator used.
+
+- `span_rank` — 1-based rank of the first retrieved chunk whose normalised text contains the whole
+  normalised span; `None` when no returned chunk does.
+- `span_recall@k` — share of items whose `span_rank` is `<= k`.
+- `span_mrr@k` — mean `1/span_rank`, absent or beyond `k` counting 0.
+- `span_coverage@k` — mean over items of the largest share of the span's tokens, in order (LCS),
+  carried by one retrieved chunk. Graded diagnostic, never a hit.
+- `span_recall_given_doc@k`, `span_recall_given_page@k` — span recall among items whose contract,
+  or whose page, was in the top k. These separate "wrong agreement" from "right page, wrong text
+  on it".
+
+`span_recall@k` is bounded by a **chunking ceiling**: a span that no single chunk of the gold
+contract contains cannot be retrieved at any k. The ceiling is measured, not assumed, and must be
+reported beside every span number.
+
+**Taxonomy.** `services/eval/diagnose_spans.py` checks each gold span against the run's chunk
+table and assigns one bucket per item, first match wins, ordered by which fix would help:
+
+| bucket | condition | next fix |
+|---|---|---|
+| `span_hit` | a span-bearing chunk is in the top k | none |
+| `gold_span_absent` | span in no chunk and in no page text | gold set / extraction |
+| `page_boundary` | a long prefix on the expected page and a long suffix on the next | chunking: windows never cross pages |
+| `chunk_boundary` | span on one page, split between windows | chunking: window size / overlap |
+| `wrong_contract` | span is in one chunk, contract not in the top k | stage 1: identification |
+| `contract_crowding` | contract in the top k, its span chunk is not | stage 1: the contract ranked too late |
+
+Page text is reconstructed by merging each page's overlapping windows (`merge_windows`); a naive
+concatenation inserts a backwards jump at every window seam and falsely reports an absent span.
+`contract_crowding` is deliberately not called a chunk-ranking defect: the pool is exactly k, so
+reordering those k slots trades one contract's chunk for another's. A scoped run is the probe —
+an item that is a span hit with the contract known entered the list too late.
+
+**Validity and limits.** Both are lexical checks on the extracted text: a gold span that differs
+from the PDF wording scores as absent even when a reader would call it the same clause, and a span
+longer than one window is unretrievable by construction. `span_coverage` uses LCS, which counts
+out-of-order token matches, so it is a diagnostic only. The taxonomy reads the run's own chunk
+table and top-k, so it describes that run rather than re-running retrieval.
+
+**Result (k=40, six-type gold set).** Unscoped: `span_recall@40` 0.2000 (6/30), `span_mrr@40`
+0.0722, `span_coverage@40` 0.5229. Chunking ceiling 24/30 = 0.8000. Scoped: `span_recall@40`
+0.8000, `span_mrr@40` 0.3092, `span_coverage@40` 0.9554 — the ceiling exactly, with page recall
+1.0000. Taxonomy of the unscoped misses: 18 stage 1 (6 `wrong_contract`, 12
+`contract_crowding`), 6 chunking (5 `chunk_boundary`, 1 `page_boundary`), **0 `gold_span_absent`**.
+All 18 stage-one items are span hits when the contract is known; none of the 6 chunking items are.
+
+**Consequence.** The gold set is not the blocker. Chunking is a hard 6/30 cap on span recall and
+is independent of retrieval; it is the only reason scoped span recall stops at 0.8. The other
+18/30 need stage one. No retrieval, chunking or gold-set change follows from this entry: it
+replaces the assumption behind the previous two-stage work with a measurement.

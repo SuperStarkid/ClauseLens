@@ -72,9 +72,12 @@ from services.eval.metrics import (
     doc_rank,
     page_rank,
     run_wilson_intervals,
+    span_coverage,
+    span_rank,
     summarise,
     summarise_answers,
     summarise_baseline,
+    summarise_spans,
 )
 
 REPO = Path(__file__).resolve().parents[2]
@@ -165,7 +168,7 @@ def _context(
         # Stage one ranks contracts; record where the gold contract landed so the run file can
         # separate "stage one dropped the contract" from "stage two ranked its page badly" (D21).
         candidates = identify_contracts(
-            question, conn=conn, limit=candidate_docs, table=chunk_table
+            question, conn=conn, limit=candidate_docs, table=chunk_table,
         )
         stage1_rank = next(
             (rank for rank, candidate in enumerate(candidates, start=1) if candidate == item["doc_id"]),
@@ -176,6 +179,8 @@ def _context(
             return [], {
                 "page_rank": None,
                 "doc_rank": None,
+                "span_rank": None,
+                "span_coverage": 0.0,
                 "retrieval_ms": round((time.perf_counter() - started) * 1000),
                 "question_asked": question,
                 "scope": scope,
@@ -190,6 +195,8 @@ def _context(
         return reranked, {
             "page_rank": page_rank(reranked, item["doc_id"], item["expected_page"]),
             "doc_rank": doc_rank(reranked, item["doc_id"]),
+            "span_rank": span_rank(reranked, item["expected_text"]),
+            "span_coverage": span_coverage(reranked, item["expected_text"]),
             "baseline_page_rank": page_rank(pool, item["doc_id"], item["expected_page"]),
             "baseline_doc_rank": doc_rank(pool, item["doc_id"]),
             "pool_size": len(pool),
@@ -205,6 +212,8 @@ def _context(
     return hits, {
         "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
         "doc_rank": doc_rank(hits, item["doc_id"]),
+        "span_rank": span_rank(hits, item["expected_text"]),
+        "span_coverage": span_coverage(hits, item["expected_text"]),
         "retrieval_ms": round((time.perf_counter() - started) * 1000),
         "question_asked": question,
         "scope": "candidates" if candidate_docs is not None and scope == "unscoped" else scope,
@@ -512,6 +521,7 @@ def main(argv: list[str] | None = None) -> int:
         ks = (1, 3, args.k) if args.k not in DEFAULT_KS else DEFAULT_KS
     if args.mode == "retrieval":
         metrics = summarise(rows, ks=ks)
+        metrics.update(summarise_spans(rows, ks=ks))
         answer_note = (
             "answer rates are capped by retrieval recall; --mode oracle isolates generation"
         )

@@ -63,6 +63,32 @@ METRIC_DEFINITIONS = {
     ),
     "recall@k": "share of gold items whose page_rank is <= k (an item is either in the top k or not)",
     "mrr@k": "mean of 1/page_rank over all items, counting items not found in the top k as 0",
+    "span_rank": (
+        "1-based rank of the first retrieved chunk whose normalised `text` contains the gold "
+        "item's normalised `expected_text` verbatim; None when no returned chunk does (D34)"
+    ),
+    "span_recall@k": (
+        "share of gold items whose span_rank is <= k: a chunk that carries the annotated clause "
+        "itself, not merely its page. Bounded above by the chunking ceiling, because a span that "
+        "is split by a window boundary or absent from the extracted text cannot be contained in "
+        "any chunk (`services/eval/diagnose_spans.py` measures that ceiling, D34)"
+    ),
+    "span_mrr@k": "mean of 1/span_rank over all items, counting items whose span is not in the top k as 0",
+    "span_coverage@k": (
+        "mean over items of the largest share of the gold span's tokens, in order, found in one "
+        "retrieved chunk (LCS / span tokens). Graded view of span_recall@k: a chunk that carries "
+        "most of the clause scores near 1.0 without containing it verbatim; a chunk with no "
+        "shared wording scores 0. A diagnostic, never a hit"
+    ),
+    "span_recall_given_doc@k": (
+        "among the gold items whose contract was identified in the top k, the share whose span was "
+        "also in it: separates 'wrong agreement' from 'right agreement, no chunk carries the clause'"
+    ),
+    "span_recall_given_page@k": (
+        "among the gold items whose page was in the top k, the share whose chunk actually carried the "
+        "span: the page-level hit rate minus this is the share of page hits that cite the right page "
+        "with the wrong text on it"
+    ),
     "doc_recall@k": (
         "share of gold items with a chunk from the right document anywhere in the top k, "
         "ignoring page -- the contract-hit rate, since the gold questions name no contract"
@@ -196,6 +222,43 @@ def doc_rank(hits: Sequence[dict[str, Any]], doc_id: str) -> int | None:
     return None
 
 
+def span_rank(hits: Sequence[dict[str, Any]], expected_text: str) -> int | None:
+    """Rank of the first hit whose text contains the whole gold span, verbatim (D34).
+
+    Chunks are exact substrings of the page text, so a chunk either carries the annotated clause
+    or it does not; there is no paraphrase to grade here. Normalisation is the same one the gold
+    set was located with, so the comparison is made on the text the locator matched.
+    """
+    needle = normalise(expected_text)
+    if not needle:
+        return None
+    for rank, hit in enumerate(hits, start=1):
+        if needle in normalise(hit.get("text") or ""):
+            return rank
+    return None
+
+
+def span_coverage(hits: Sequence[dict[str, Any]], expected_text: str) -> float:
+    """Best share of the gold span's tokens, in order, carried by one hit (0..1).
+
+    LCS over normalised tokens, divided by the span's token count. 1.0 means a single chunk
+    contains the span; a value just under 1.0 is the signature of a span cut by a chunk
+    boundary, which `span_rank` scores as a miss. Diagnostic only (D34).
+    """
+    gold = normalise(expected_text).split()
+    if not gold:
+        return 0.0
+    best = 0.0
+    for hit in hits:
+        tokens = normalise(hit.get("text") or "").split()
+        if not tokens or len(tokens) < len(gold) * best:
+            continue
+        best = max(best, _lcs_length(tokens, gold) / len(gold))
+        if best >= 1.0:
+            return 1.0
+    return round(best, 4)
+
+
 def page_or_adjacent(row: dict[str, Any], k: int) -> bool:
     """Is the expected page, or a page next to it, among this item's top-k hits of that document?
 
@@ -273,6 +336,78 @@ def summarise(
         metrics["stage1_doc_recall"] = round(
             sum(1 for row in rows if row.get("stage1_rank") is not None) / len(rows), 4
         )
+    return metrics
+
+
+def summarise_spans(
+    rows: Iterable[dict[str, Any]], ks: Sequence[int] = DEFAULT_KS
+) -> dict[str, Any]:
+    """Aggregate the per-item span fields into the D34 metrics.
+
+    Reads only fields `run_eval` records per item (`span_rank`, `span_coverage`, `doc_rank`,
+    `page_rank`); a run made before D34 has none of them and yields nothing, which is why this
+    is called only for retrieval runs and never back-filled into an old run file.
+    """
+    rows = list(rows)
+    if not rows or "span_rank" not in rows[0]:
+        return {}
+    top_k = max(ks)
+    metrics: dict[str, Any] = {}
+    for k in ks:
+        span_hit = [
+            row
+            for row in rows
+            if row.get("span_rank") is not None and row["span_rank"] <= k
+        ]
+        identified = [
+            row
+            for row in rows
+            if row.get("doc_rank") is not None and row["doc_rank"] <= k
+        ]
+        on_page = [
+            row
+            for row in rows
+            if row.get("page_rank") is not None and row["page_rank"] <= k
+        ]
+        metrics[f"span_recall@{k}"] = round(len(span_hit) / len(rows), 4)
+        metrics[f"span_recall_given_doc@{k}"] = (
+            round(
+                sum(
+                    1
+                    for row in identified
+                    if row.get("span_rank") is not None and row["span_rank"] <= k
+                )
+                / len(identified),
+                4,
+            )
+            if identified
+            else None
+        )
+        metrics[f"span_recall_given_page@{k}"] = (
+            round(
+                sum(
+                    1
+                    for row in on_page
+                    if row.get("span_rank") is not None and row["span_rank"] <= k
+                )
+                / len(on_page),
+                4,
+            )
+            if on_page
+            else None
+        )
+    metrics[f"span_mrr@{top_k}"] = round(
+        sum(
+            1.0 / row["span_rank"]
+            for row in rows
+            if row.get("span_rank") is not None and row["span_rank"] <= top_k
+        )
+        / len(rows),
+        4,
+    )
+    metrics[f"span_coverage@{top_k}"] = round(
+        sum(row.get("span_coverage") or 0.0 for row in rows) / len(rows), 4
+    )
     return metrics
 
 
@@ -474,7 +609,12 @@ def run_wilson_intervals(
             "cited_retrieved_passage",
         ):
             denom = n_answered
-        elif key.startswith(("recall@", "doc_recall@", "page_or_adjacent@")) or key in (
+        elif key.startswith("span_recall_given_doc@"):
+            denom = metrics.get(f"identified@{key.rsplit('@', 1)[-1]}", 0)
+        elif key.startswith("span_recall_given_page@"):
+            k = key.rsplit("@", 1)[-1]
+            denom = round(float(metrics.get(f"recall@{k}", 0.0)) * n_items)
+        elif key.startswith(("recall@", "doc_recall@", "page_or_adjacent@", "span_recall@")) or key in (
             "answer_coverage",
             "answer_containment",
             "answer_citation_correct",

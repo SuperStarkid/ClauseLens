@@ -51,6 +51,9 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | `drill_page_recall@N×c`, `drill_page_rank`, `drill_contract_recall` | **MEASURED** | 7/10/15 of 30 at 20/40/60 slots (D23) |
 | `unscoped_page_recall@B` | **MEASURED** | 10/16 of 30 at 20/60 slots |
 | median context tokens | **MEASURED** | 3,657 page k=8; 6,164 clause k=40; 9,169 clause k=60 |
+| `span_rank`, `span_recall@k`, `span_mrr@k`, `span_coverage@k` | **MEASURED** | 6/30 (0.2000) unscoped, 24/30 (0.8000) scoped at k=40 (D34) |
+| chunking ceiling on `span_recall@k` | **MEASURED** | 24/30 (0.8000): 5 window seams + 1 page break, 0 spans absent from the extracted text |
+| miss taxonomy (`services/eval/diagnose_spans.py`) | **MEASURED** | stage 1 18 (6 wrong contract, 12 crowded out of k), chunking 6, gold set 0 (D34) |
 | retrieval latency under concurrency | **MEASURED** | in-process clause k=40 (D30): 2,461.4 ms p50 at W=1 `reused`, 2,613.5 ms at W=4; API `/ask` over HTTP (D31): pool 1,962.8 ms p50 at W=1 and 1,868.7 ms at W=4 vs no-pool 4,194.0 / 3,297.4; 720/720 sets equal |
 | other chunk windows than 160/40 | **TODO** | one window measured; any other is a new pre-registration |
 
@@ -82,6 +85,7 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | deeper context (page chunks, up to 60) | D26 not adopted | 16/30 at k=60, 7× the k=8 tokens | **REJECTED on price** |
 | clause-level chunks (160/40) | **D27 adopted** | 16/30 at k=40 for 6,164 tokens; k=8 parity at 1,273 | **DONE** |
 | generation at clause k=40 | D28 pre-registered | **no answer yet** — two attempts, 0/20 | **BLOCKED** |
+| span metric + miss taxonomy (D34) | diagnostic, no lever changed | stage 1 18/30, chunking 6/30, gold set 0/30; all 18 stage-one items are span hits when scoped | **DONE** |
 | prompt v2 / query rewrite / multi-clause gold | — | never defined | **NOT BUILT** |
 
 ## 6. What is left, in dependency order
@@ -103,7 +107,7 @@ Sizes are planning estimates, not measurements.
 | 11 | Other chunk windows (e.g. 100/20, 220/40) | **M** — ingest + embed + a pre-registered sweep | — | discretionary |
 | 12 | UI-level verification (the page renders and cites what the API returns) | **S** — manual pass, no numbers | running API | discretionary |
 
-**Counts.** Of the 23 metric rows in §3–§4, **20 carry a published number** (citation
+**Counts.** Of the 26 metric rows in §3–§4, **23 carry a published number** (citation
 faithfulness only on the 12 + 13 answered items), and 3 are `TODO` (other chunk windows,
 generation latency at the clause default, currency cost). Two runs are the near-term critical
 path (#1, #2), and both are `S`. The remaining honest work is **one answer number at the adopted
@@ -122,6 +126,11 @@ default**, **the still-missing k=40 faithfulness number** (it needs an answer fi
   provider, not about the model; they must never be quoted as answer quality.
 - Generation latency has been measured at two context sizes (k=8, oracle page) and never at the
   adopted 6.2k-token context.
+- **Span recall is capped by chunking at 24/30 (0.8000, D34).** Six gold spans cannot be one
+  160-token chunk: g024's span is 217 tokens, g017 continues over a page break that windows never
+  cross, and four are cut at a window seam. Page-level `recall@k` is unaffected, but `span_recall@k`
+  cannot exceed the ceiling, and at 40 slots the context often carries only half a clause
+  (`span_coverage@40` 0.5229 unscoped).
 - **`hnsw.ef_search` defect: fixed 2026-12-01 (D30).** `ensure_ef_search` is now a context manager
   that sets the GUC transaction-local (`set_config(..., true)`) in the same transaction as the
   scan (`packages/core/db.py`); the three callers run their SELECT inside it. The D30 re-measurement
