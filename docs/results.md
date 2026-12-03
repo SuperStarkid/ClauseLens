@@ -1307,3 +1307,32 @@ between 1st and 48th (median ~20) for these generic clause questions, so narrowi
 top-20 candidate set still drops 11 of 30 gold contracts and dilutes page ranking. Improving
 stage 1 (e.g. a learned or clause-aware contract ranker, or query expansion from the clause
 type) is the prerequisite; the chunk-level two-stage cannot reach the scoped ceiling on its own.
+
+## 2026-12-03 — Stage-1 improvement attempts (clause-aware / learned ranker)
+
+Tried to lift stage-1 contract identification above the baseline (18/30 gold contracts in the
+top-20) using the candidate approaches named in the request, measured as "gold contract in
+top-20 of stage 1" on the six-type gold set (30 items, 13 distinct contracts).
+
+| approach | top-20 identified | notes |
+|---|---|---|
+| baseline: RRF(mean of top-5 chunks dense, doc lexical) | 18/30 | current `identify_contracts` |
+| DOC_CHUNKS 3 / 10 / 20 | 17 / 17 / 15 | 5 is best |
+| max (top-1 chunk) instead of mean-5 | 16/30 | worse |
+| cross-encoder on best dense chunk | 2/6 unique q | poor |
+| cross-encoder on top-3 dense chunks | 3/6 unique q | poor |
+| chunk-frequency (count of chunks in top-50/200) | 18/30 | ties baseline |
+| clause-label as the query | 19/30 | requires knowing the clause |
+| question + clause label | 14/30 | worse |
+| clause-aware query expansion (added terms) | 12-14/30 | worse |
+| union (baseline + chunk-distinct top-20) | 19/30 | +1, but full run did not lift recall/MRR |
+| two-stage N=20 with clause-aware signal | recall@40 0.30, MRR 0.0984 | worse than without (0.40 / 0.1038) |
+
+Conclusion: none of the tried improvements lifts stage-1 identification meaningfully; the baseline
+(mean of top-5 chunks fused with whole-document lexical) remains the best at 18/30. Cross-encoder
+reranking is both slower and worse on this corpus. Clause-aware signals require knowing the clause
+type, which is not available at query time, and even with it the gain is marginal (+1). Reaching
+the scoped ceiling (recall@40 1.0 / MRR@40 0.5465) needs a stronger contract ranker (e.g. a
+learned ranker trained on clause-labelled contracts, or query expansion driven by a clause
+classifier) rather than tweaks to the current aggregation. No code change retained; the
+baseline `identify_contracts` is unchanged.
