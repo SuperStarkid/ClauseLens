@@ -1676,3 +1676,69 @@ differ by corpus: 18 stage-one misses on the adopted 160/40 corpus, 19 on the 16
 - One window size and one overlap. A larger overlap or a clause-aligned start is untested.
 - Unscoped only at k=40; no generation, so answer metrics are unchanged and still blocked (D28).
 - Page `recall@k` on the crossing corpus, for the attribution reason above.
+
+## 2026-12-03 — Per-contract chunk quota in stage two: contracts 21 → 26, spans 6 → 4
+
+**Question.** D37 showed that stage one ranks 26 of 30 gold contracts in its top 40, while the
+pooled stage two returns a span-bearing chunk for 6 of them. Does a fixed chunk quota per candidate
+contract turn that contract coverage into more span hits at the same 40-slot budget?
+
+**Method.** `retrieve_quota` drills every candidate and fills the k slots round-robin: rank 1 of
+each contract, then rank 2, and so on, with a cap of Q chunks per contract. `run_eval
+--candidate-quota Q` selects the path and needs `--candidate-docs`. Arms: `chunks_clause`, k=40,
+hybrid, `--no-generate`, 30 items. Each run took 140 to 160 s on the CPU embedder.
+
+| arm | recall@40 | doc_recall@40 | identified | MRR@40 | span_recall@40 | span_MRR@40 | span_coverage@40 |
+|---|---|---|---|---|---|---|---|
+| pooled N=20 (current) | **0.4000** | 0.6333 | 19 | 0.1038 | **0.2333** | **0.0511** | **0.5421** |
+| quota N=20, Q=2 | 0.3667 | 0.6333 | 19 | 0.0948 | 0.1667 | 0.0274 | 0.5063 |
+| pooled N=40, depth 50 | 0.3667 | 0.7000 | 21 | 0.1197 | 0.2000 | 0.0721 | 0.5229 |
+| pooled N=40, depth 25 | 0.3667 | 0.7000 | 21 | 0.1198 | 0.2000 | 0.0722 | 0.5229 |
+| quota N=40, Q=1, depth 25 | 0.3667 | **0.8667** | **26** | 0.0950 | 0.1333 | 0.0259 | 0.4935 |
+
+**Answer.** No. The quota loses on both requested metrics against the current two-stage run and
+against the same-budget pooled run:
+
+1. Against the current run (N=20): `recall@40` 0.4000 → 0.3667, `span_recall@40` 0.2333 → 0.1667.
+2. Against pooled N=40 at the same depth: `recall@40` is equal (0.3667) and `span_recall@40` falls
+   0.2000 → 0.1333 (6/30 → 4/30).
+3. Paired exact McNemar on the 30 shared items finds no significant change: page hits 1 quota-only
+   vs 1 pooled-only (p=1.0000), span hits 0 quota-only vs 2 pooled-only (p=0.5000) at N=40; the
+   N=20 pair gives page 1 vs 2 (p=1.0000) and span 0 vs 2 (p=0.5000).
+
+**Why contract coverage did not help.** The quota works as designed at the contract level: N=40 with
+Q=1 returns a chunk from the gold contract for 26 of 30 items, which is exactly the stage-one
+coverage D37 measured (26/30) and 5 more than the pooled rule (21/30). It converts only 4 of those
+26 into a span hit. One chunk per contract spends the whole budget on each contract's single best
+chunk, and the gold span is not that chunk for 22 of the 26. The pooled rule spends many slots on the
+few contracts it ranks highly, so it finds 6 spans from 21 contracts. MRR also falls in every quota
+arm (0.1038 → 0.0948; 0.1198 → 0.0950), because the round robin pushes a good chunk down by the
+number of contracts that contribute before it.
+
+**Fusion depth.** The N=40 pair uses depth 25, because 40 contracts × 50 rows is 2,000 and pgvector
+caps `hnsw.ef_search` at 1,000. Pooled N=40 at depth 50 and at depth 25 give the same 21/30 contracts
+and 6/30 spans (MRR 0.1197 vs 0.1198), so depth does not account for the gap. `candidate_dense_ranked`
+now raises a named error when the request exceeds the cap.
+
+**Decision (D38).** Do not adopt a uniform per-contract quota. Contract coverage is not the missing
+variable; the budget split must use evidence about where the span sits, either by sizing each
+contract's share or by ranking chunks with a span-level signal inside each contract.
+
+**Verification.**
+
+- Offline suite: `uv run python -m unittest discover -s tests -t .` — 84 tests OK, including five new
+  tests in `tests/test_quota.py` for round-robin order, the per-contract cap, the k stop, an empty
+  candidate, and text attachment.
+- Run files: `docs/runs/20261203T190959Z-twostage20-pooled.json`,
+  `…191415Z-twostage20-q2.json`, `…191619Z-twostage40-pooled.json`,
+  `…191911Z-twostage40-pooled-d25.json`, `…192144Z-twostage40-q1-d25.json`. Each records its
+  `candidate_quota`, `candidate_docs` and `retrieval_pool`.
+- The paired test reads the two run files' `items` arrays by `item_id`; it is an exact two-sided
+  binomial on the discordant pairs.
+
+**Unmeasured.**
+
+- One gold set (30 items) and one corpus (`chunks_clause`). A 2-item change is inside noise; the
+  paired tests say the difference is not established in either direction.
+- No quota between 1 and 2 at N=40, and no score-weighted or chunk-count-weighted share.
+- No generation, so answer metrics are unchanged and still blocked (D28).

@@ -321,6 +321,26 @@ def document_lexical_scores(
         return [(row[0], float(row[1])) for row in cur.fetchall()]
 
 
+def chunk_texts_with_counts(
+    conn: psycopg.Connection, chunk_ids: Sequence[str], table: str = "chunks"
+) -> dict[str, dict[str, Any]]:
+    """Text and token count per chunk id, for callers that ranked ids without their rows (D38).
+
+    `chunk_texts` returns text only, which is all the citation re-grade needs; a stage-two hit
+    also needs `token_count` to travel as a normal retrieval row does.
+    """
+    if not chunk_ids:
+        return {}
+    rows = conn.execute(
+        f"SELECT chunk_id, text, token_count FROM {_table(table)} WHERE chunk_id = ANY(%s)",
+        (list(chunk_ids),),
+    ).fetchall()
+    return {
+        chunk_id: {"text": text, "token_count": count}
+        for chunk_id, text, count in rows
+    }
+
+
 def candidate_dense_ranked(
     conn: psycopg.Connection,
     query_vector: Sequence[float],
@@ -342,7 +362,15 @@ def candidate_dense_ranked(
         " SELECT chunk_id, doc_id, page, chunk_index, score, rn FROM r WHERE rn <= %s"
         " ORDER BY doc_id, rn"
     )
-    with ensure_ef_search(conn, per_doc * len(doc_ids)):
+    depth = per_doc * len(doc_ids)
+    if depth > 1000:
+        # pgvector caps `hnsw.ef_search` at 1000. Asking for more rows per contract than that can
+        # never be satisfied in one scan, so name the setting instead of letting pgvector raise.
+        raise ValueError(
+            f"per_doc ({per_doc}) x {len(doc_ids)} candidates is {depth} rows, over pgvector's "
+            "hnsw.ef_search ceiling of 1000; lower the per-contract depth or the candidate count"
+        )
+    with ensure_ef_search(conn, depth):
         with conn.cursor() as cur:
             cur.execute(sql, (vector_literal(query_vector), list(doc_ids), per_doc))
             columns = [c.name for c in cur.description]

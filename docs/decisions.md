@@ -1756,3 +1756,59 @@ showing why it matters.
 
 **Count note.** The 19 stage-one misses quoted above come from the 160/120 taxonomy; the adopted
 corpus has 18 (D34). Both diagnostics here read `chunks_clause`.
+
+## D38 — A fixed chunk quota per candidate contract: contract coverage rises, span recall falls
+
+**2026-12-03.** D37 measured that stage one places 26 of 30 gold contracts in its top 40, while the
+pooled stage two converts this to 6/30 span hits. This entry asks whether a fixed chunk quota per
+candidate contract converts stage-one coverage into more span hits at the same 40-slot budget.
+
+**Method.** `retrieve_quota` (`packages/core/retrieve.py`) drills every stage-one candidate, then
+fills the k slots round-robin: rank 1 of every candidate first, then rank 2, and so on. No contract
+contributes more than Q chunks. `run_eval --candidate-quota Q` selects this path; it requires
+`--candidate-docs` and is refused with `--rerank`. All arms: `chunks_clause`, k=40, hybrid
+retrieval, `--no-generate`, 30 items. `identified` is the number of items whose gold document
+appears in the returned chunks (`doc_recall@40` × 30).
+
+| arm | candidates | stage-two rule | recall@40 | doc_recall@40 | identified | MRR@40 | span_recall@40 | span_MRR@40 | span_coverage@40 |
+|---|---|---|---|---|---|---|---|---|---|
+| pooled N=20 (D21, current) | 20 | pooled | **0.4000** | 0.6333 | 19 | 0.1038 | **0.2333** | **0.0511** | **0.5421** |
+| quota N=20, Q=2 | 20 | 2 per contract | 0.3667 | 0.6333 | 19 | 0.0948 | 0.1667 | 0.0274 | 0.5063 |
+| pooled N=40, depth 50 | 40 | pooled | 0.3667 | 0.7000 | 21 | 0.1197 | 0.2000 | 0.0721 | 0.5229 |
+| pooled N=40, depth 25 | 40 | pooled | 0.3667 | 0.7000 | 21 | 0.1198 | 0.2000 | 0.0722 | 0.5229 |
+| quota N=40, Q=1, depth 25 | 40 | 1 per contract | 0.3667 | **0.8667** | **26** | 0.0950 | 0.1333 | 0.0259 | 0.4935 |
+
+**Findings.**
+
+1. **The quota does not beat the current run.** At N=20, `recall@40` falls 0.4000 → 0.3667 and
+   `span_recall@40` falls 0.2333 → 0.1667. At N=40, `recall@40` is unchanged at 0.3667 and
+   `span_recall@40` falls 0.2000 → 0.1333. No arm improves on the pooled rule at the same budget.
+2. **No paired difference is significant.** Exact McNemar on the same 30 items: page hits
+   1 quota-only vs 1 pooled-only at N=40 (p=1.0000), span hits 0 quota-only vs 2 pooled-only
+   (p=0.5000). At N=20 the page test is 1 vs 2 (p=1.0000) and the span test 0 vs 2 (p=0.5000).
+3. **The quota does transmit stage-one coverage.** `identified@40` rises 21 → 26 at N=40 with Q=1,
+   which equals the 26/30 stage one reaches (D37). The pooled rule converts 21 of those 26
+   contracts; the quota converts all 26.
+4. **One chunk per contract is too little for a span.** Of the 26 identified contracts, only 4 put
+   a span-bearing chunk inside the budget (4/30 overall). At Q=2 (N=20) the count is 5/30, against
+   6/30 and 7/30 for pooled. The gold span competes with the same contract's other chunks, and a
+   uniform quota resolves that competition in the contract's favour, not the span's.
+5. **MRR falls in every quota arm** (0.1038 → 0.0948 at N=20; 0.1198 → 0.0950 at N=40). The round
+   robin interleaves contracts, so a span in a contract's best chunk is returned at a rank no
+   better than the number of candidates that also contribute.
+6. **Fusion depth does not explain the N=40 gap.** Pooled N=40 at depth 25 and at depth 50 give the
+   same 21/30 identified, 6/30 spans and a near-identical MRR (0.1197 vs 0.1198), so the depth-25
+   pair above is a fair comparison.
+7. **The 40 × 50 drill exceeds a pgvector limit.** `hnsw.ef_search` stops at 1000, so 40 candidates
+   at depth 50 request 2,000 rows. `candidate_dense_ranked` now raises a named error for that case
+   instead of a driver error, and the N=40 arms use depth 25 (40 × 25 = 1,000).
+
+**Decision.** Do not adopt a uniform per-contract quota. Stage-one coverage is not the missing
+variable: the quota reaches it exactly and still loses span hits, because a uniform share of the
+budget is not a span-aware share. A later stage-two change must either size each contract's share
+from evidence (its chunk count, or whether a chunk in it scores above the others) or rank chunks by
+a span-level signal inside each contract. A flat Q is rejected.
+
+**Count note.** These runs are the first two-stage runs that carry span fields; the pre-D34 N=20
+runs (`20261203T151*Z`) report the same 0.40 page recall without span columns, which reproduces the
+baseline in the table.

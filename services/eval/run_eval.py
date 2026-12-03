@@ -60,6 +60,7 @@ from packages.core.retrieve import (
     RERANK_POOL,
     identify_contracts,
     retrieve,
+    retrieve_quota,
     retrieve_reranked,
 )
 from services.eval import cache as answer_cache
@@ -148,6 +149,7 @@ def _context(
     name_contract: bool = False,
     doc_titles: dict[str, str] | None = None,
     candidate_docs: int | None = None,
+    candidate_quota: int | None = None,
     rerank: bool = False,
     pool: int | None = None,
     chunk_table: str = "chunks",
@@ -206,9 +208,23 @@ def _context(
             "scope": scope,
             **({"stage1_rank": stage1_rank} if candidate_docs is not None else {}),
         }
-    hits = retrieve(
-        question, k=k, conn=conn, retriever=retriever, doc_id=doc_id, pool=pool, table=chunk_table
-    )
+    if candidate_quota is not None and isinstance(doc_id, list):
+        # D38: stage two takes at most `candidate_quota` chunks from each candidate contract and
+        # fills the k slots round-robin, instead of ranking one pooled list across contracts.
+        hits = retrieve_quota(
+            question,
+            doc_id,
+            candidate_quota,
+            k=k,
+            conn=conn,
+            retriever=retriever,
+            table=chunk_table,
+            pool=pool,
+        )
+    else:
+        hits = retrieve(
+            question, k=k, conn=conn, retriever=retriever, doc_id=doc_id, pool=pool, table=chunk_table
+        )
     return hits, {
         "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
         "doc_rank": doc_rank(hits, item["doc_id"]),
@@ -263,6 +279,7 @@ def evaluate(
     name_contract: bool = False,
     doc_titles: dict[str, str] | None = None,
     candidate_docs: int | None = None,
+    candidate_quota: int | None = None,
     rerank: bool = False,
     pool: int | None = None,
     chunk_table: str = "chunks",
@@ -291,6 +308,7 @@ def evaluate(
                     name_contract=name_contract,
                     doc_titles=doc_titles,
                     candidate_docs=candidate_docs,
+                    candidate_quota=candidate_quota,
                     rerank=rerank,
                     pool=pool,
                     chunk_table=chunk_table,
@@ -313,6 +331,7 @@ def evaluate(
                         name_contract=name_contract,
                         doc_titles=doc_titles,
                         candidate_docs=candidate_docs,
+                        candidate_quota=candidate_quota,
                         rerank=rerank,
                         pool=pool,
                         chunk_table=chunk_table,
@@ -414,6 +433,14 @@ def main(argv: list[str] | None = None) -> int:
         help="two-stage retrieval: rank contracts first, then chunks inside the top N (D21)",
     )
     parser.add_argument(
+        "--candidate-quota",
+        type=int,
+        default=None,
+        metavar="Q",
+        help="two-stage only: take at most Q chunks from each candidate contract and fill k slots "
+        "round-robin instead of ranking one pooled list (D38); requires --candidate-docs",
+    )
+    parser.add_argument(
         "--chunk-table",
         default=DEFAULT_CHUNK_TABLE,
         choices=("chunks", "chunks_clause", "chunks_clause_ov120"),
@@ -460,6 +487,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="print metrics, write no run file")
     args = parser.parse_args(argv)
 
+    if args.candidate_quota is not None:
+        if args.candidate_docs is None:
+            parser.error("--candidate-quota needs --candidate-docs: it fills the stage-one candidates")
+        if args.rerank:
+            parser.error("--candidate-quota and --rerank are two stage-two orderings; pick one")
+        if args.candidate_quota <= 0:
+            parser.error("--candidate-quota must be positive")
+
     if args.mode == "oracle" and args.no_generate:
         raise SystemExit(
             "--mode oracle exists to measure generation, so it cannot be combined with "
@@ -503,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
         name_contract=args.name_contract,
         doc_titles=doc_titles,
         candidate_docs=args.candidate_docs,
+        candidate_quota=args.candidate_quota,
         rerank=args.rerank,
         pool=args.pool_depth,
         chunk_table=args.chunk_table,
@@ -592,6 +628,7 @@ def main(argv: list[str] | None = None) -> int:
         "scope": args.scope if args.mode == "retrieval" else None,
         "name_contract": args.name_contract if args.mode == "retrieval" else None,
         "candidate_docs": args.candidate_docs if args.mode == "retrieval" else None,
+        "candidate_quota": args.candidate_quota if args.mode == "retrieval" else None,
         "retrieval_pool": args.pool_depth if args.mode == "retrieval" else None,
         "chunk_table": args.chunk_table if args.mode == "retrieval" else None,
         "rerank": (

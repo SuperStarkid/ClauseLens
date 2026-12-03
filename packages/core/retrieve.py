@@ -131,6 +131,46 @@ def retrieve(
             conn.close()
 
 
+def retrieve_quota(
+    question: str,
+    candidates: Sequence[str],
+    per_contract: int,
+    k: int = DEFAULT_K,
+    conn=None,
+    retriever: str = "hybrid",
+    table: str = DEFAULT_CHUNK_TABLE,
+    pool: int | None = None,
+) -> list[dict[str, Any]]:
+    """Stage two with a fixed chunk quota per candidate contract (D38).
+
+    Round-robin, not pooled: every candidate contributes its best chunk before any candidate
+    contributes a second, so a contract that stage one ranked late still puts a chunk in the
+    budget. Takes at most `per_contract` chunks from each candidate and at most `k` rows.
+    `pool` is the per-contract fusion depth, matching the pooled path's `pool`.
+    """
+    own_connection = conn is None
+    conn = conn or db.connect()
+    try:
+        per_doc = drill_candidates(
+            question, conn, candidates, per_contract, retriever, table, pool=pool
+        )
+        hits: list[dict[str, Any]] = []
+        for rank in range(per_contract):
+            for doc in candidates:
+                rows = per_doc.get(doc) or []
+                if rank < len(rows) and len(hits) < k:
+                    hits.append(rows[rank])
+            if len(hits) >= k:
+                break
+        texts = db.chunk_texts_with_counts(conn, [hit["chunk_id"] for hit in hits], table=table)
+    finally:
+        if own_connection:
+            conn.close()
+    return [
+        {**hit, **texts.get(hit["chunk_id"], {"text": "", "token_count": 0})} for hit in hits
+    ]
+
+
 def rerank_hits(
     question: str, hits: list[dict[str, Any]], k: int | None = None
 ) -> list[dict[str, Any]]:
@@ -239,6 +279,7 @@ def drill_candidates(
     per_contract: int,
     retriever: str = "hybrid",
     table: str = DEFAULT_CHUNK_TABLE,
+    pool: int | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Per-contract top chunks for the D23 drill-down, keyed by contract.
 
@@ -256,10 +297,11 @@ def drill_candidates(
     if retriever == "lexical":
         rows = db.candidate_lexical_ranked(conn, question, candidates, per_contract, table=table)
         return _group_by_doc(rows, per_contract)
-    dense = db.candidate_dense_ranked(conn, embed_query(question), candidates, POOL, table=table)
-    lexical = db.candidate_lexical_ranked(conn, question, candidates, POOL, table=table)
-    by_doc_dense = _group_by_doc(dense, POOL)
-    by_doc_lexical = _group_by_doc(lexical, POOL)
+    depth = POOL if pool is None else max(per_contract, pool)
+    dense = db.candidate_dense_ranked(conn, embed_query(question), candidates, depth, table=table)
+    lexical = db.candidate_lexical_ranked(conn, question, candidates, depth, table=table)
+    by_doc_dense = _group_by_doc(dense, depth)
+    by_doc_lexical = _group_by_doc(lexical, depth)
     return {
         doc: _rrf_fuse(by_doc_dense.get(doc, []), by_doc_lexical.get(doc, []), per_contract)
         for doc in candidates
