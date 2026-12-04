@@ -1913,3 +1913,46 @@ these picks) left `packages/core/db.py`. `tests/test_quota.py` is removed with i
 run files under `docs/runs/` still record `candidate_quota` and `candidate_floor` in their metadata,
 so every D38-D40 number stays reproducible by reading its file; only re-running the arms needs the
 code again, from commit `9af6e4c`.
+
+## D41 — Lexical magnitude as the span-level stage-two signal: worse overall, better given a page
+
+**2026-12-04.** D38-D40 closed contract-level budget rules and left one hypothesis: stage two fuses
+by RRF *rank*, and rank is not comparable across contracts of different length and vocabulary, while
+the underlying magnitudes (cosine, `ts_rank`) are. The gold span is verbatim clause text, so a lexical
+magnitude was the cheapest span-directed signal to test: one run, no new code.
+
+**Method.** `--candidate-docs 20 --retriever lexical --ks 40 --chunk-table chunks_clause
+--no-generate`, 30 items, stage one unchanged (hybrid document ranking, 19/30 identified). Stage two
+ranks the candidate contracts' chunks by Postgres `ts_rank` alone across the union, with no RRF and no
+dense term.
+
+| arm | recall@40 | identified | MRR@40 | span_recall@40 | span/given-page | span_coverage@40 |
+|---|---|---|---|---|---|---|
+| pooled hybrid N=20 (D21) | **0.4000** | 19 | **0.1038** | **0.2333** | 0.5833 | **0.5421** |
+| lexical stage two N=20 | 0.1667 | 7 | 0.0696 | 0.1333 | **0.8000** | 0.2583 |
+
+**Findings.**
+
+1. **Coverage collapses.** Lexical magnitudes concentrate: the 40 slots contain the gold contract for
+   only 7/30 items, against 19/30 for the pooled rule over the same 19 stage-one candidates. Page
+   recall falls 12/30 → 5/30,
+   with seven page items in pooled's favour and none in lexical's (exact McNemar p=0.0156) — the only
+   significant paired result in the whole stage-two thread, and it is a loss.
+2. **Spans fall with the pages.** 7/30 → 4/30, four discordant items to pooled, one to lexical
+   (p=0.3750); `span_coverage@40` halves, 0.5421 → 0.2583.
+3. **Conditional on reaching the page, lexical is more span-precise.** `span_recall_given_page@40` is
+   0.8000 (4/5) against pooled's 0.5833 (7/12), and `span_recall_given_doc@40` 0.5714 against 0.3684.
+   So the magnitude does carry span information — the gold clause outranks the rest of its own
+   contract's chunks more often than under RRF — but the score is not comparable across contracts, so
+   it spends the budget on the few contracts whose `ts_rank` is highest. That is the same failure the
+   D38-D40 rules hit from the opposite direction: a signal that conditions on one contract cannot
+   decide *which* contract deserves the slots.
+
+**Decision.** Not adopted. The pre-registered rule asked for spans up ≥2 with pages not below 12/30;
+spans fell 3 and pages fell 7, so the run answers its question negatively on the aggregate metric.
+The conditional result is the one useful piece of evidence: magnitude beats rank *inside* a contract
+and loses *across* contracts, which is exactly what per-contract min-max normalisation followed by a
+pooled sort would test (untested, unmeasured — no code was written for it).
+
+**Limit.** One gold set, 30 items, so 5 pages and 4 spans give wide intervals; the p=0.0156 page test
+is the only significant result and the direction, not the size, is what should be trusted.
