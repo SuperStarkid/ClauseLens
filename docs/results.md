@@ -1844,3 +1844,50 @@ the pooled rule. Stage two needs a span-level score inside a contract.
 - One gold set (30 items), so one-item differences are inside noise and the paired tests cannot
   resolve them; the direction of every point estimate still favours pooled.
 - No generation, so answer metrics are unchanged and still blocked (D28).
+
+## 2026-12-04 — Lexical magnitude as a span-level stage two (N=20): loses the pages it needs
+
+**Question.** Stage two fuses by RRF rank, which is not comparable across contracts; magnitudes are.
+A gold span is verbatim clause text, so ranking the candidate union by `ts_rank` alone is the cheapest
+possible span-directed stage two. Does magnitude beat rank?
+
+**Method.** `--candidate-docs 20 --retriever lexical --ks 40 --chunk-table chunks_clause
+--no-generate`, 30 items. Stage one is unchanged (hybrid document ranking, 19/30 contracts
+identified), so only the stage-two ordering differs from the pooled arm.
+
+| arm | recall@40 | identified | MRR@40 | span_recall@40 | span/given-page | span_coverage@40 |
+|---|---|---|---|---|---|---|
+| pooled hybrid N=20 | **0.4000** | 19 | **0.1038** | **0.2333** | 0.5833 | **0.5421** |
+| lexical stage two N=20 | 0.1667 | 7 | 0.0696 | 0.1333 | **0.8000** | 0.2583 |
+
+**Answer.** No, not as a whole ordering. Pages fall 12/30 → 5/30 — seven items found only by pooled,
+none only by lexical, exact McNemar p=0.0156, the only significant paired difference measured in this
+stage-two thread. Spans fall 7/30 → 4/30 (4 vs 1, p=0.3750) and `span_coverage@40` halves, 0.5421 →
+0.2583.
+
+The mechanism is visible in the coverage column: `ts_rank` magnitudes are not comparable across
+contracts, so the 40 slots concentrate on the few contracts that score highest and reach the gold
+contract for only 7/30 items.
+
+**What does hold.** Conditional on reaching the page, the lexical order is the better span finder:
+`span_recall_given_page@40` 0.8000 (4/5) vs 0.5833 (7/12), and `span_recall_given_doc@40` 0.5714 vs
+0.3684. The magnitude therefore carries real span information *inside* a contract and loses it across
+contracts. Normalising per contract before the pooled sort would test that directly; it is unmeasured
+and no code was written for it.
+
+**Decision (D41).** Not adopted. The pre-registration asked for spans up ≥2 with pages ≥12/30; both
+fell.
+
+**Verification.**
+
+- Run file: `docs/runs/20261204T133457Z-twostage20-lex.json`, metrics read from its `metrics` block.
+- Paired tests: exact two-sided McNemar on the 30 shared `item_id`s against
+  `docs/runs/20261203T190959Z-twostage20-pooled.json`.
+- Offline suite: 79 tests OK (`uv run python -m unittest discover -s tests -t .`); this run adds no code.
+
+**Unmeasured.**
+
+- One gold set, 30 items: 5 pages and 4 spans give wide intervals, so only the direction is reliable.
+- `ts_rank` is normalised over each chunk here, not over contract text as in D21's stage one, so the
+  two lexical scores are not the same quantity.
+- No generation, so answer metrics are unchanged and still blocked (D28).
