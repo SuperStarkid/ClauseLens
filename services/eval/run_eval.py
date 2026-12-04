@@ -60,6 +60,7 @@ from packages.core.retrieve import (
     RERANK_POOL,
     identify_contracts,
     retrieve,
+    retrieve_expanded,
     retrieve_reranked,
 )
 from services.eval import cache as answer_cache
@@ -148,6 +149,7 @@ def _context(
     name_contract: bool = False,
     doc_titles: dict[str, str] | None = None,
     candidate_docs: int | None = None,
+    neighbours: int | None = None,
     rerank: bool = False,
     pool: int | None = None,
     chunk_table: str = "chunks",
@@ -206,9 +208,24 @@ def _context(
             "scope": scope,
             **({"stage1_rank": stage1_rank} if candidate_docs is not None else {}),
         }
-    hits = retrieve(
-        question, k=k, conn=conn, retriever=retriever, doc_id=doc_id, pool=pool, table=chunk_table
-    )
+    if neighbours is not None and isinstance(doc_id, list):
+        # D43: same selection and order as the pooled rule; each slot's text also carries its
+        # immediate neighbours from the same contract.
+        hits = retrieve_expanded(
+            question,
+            doc_id,
+            k=k,
+            conn=conn,
+            retriever=retriever,
+            table=chunk_table,
+            pool=pool,
+            radius=neighbours,
+        )
+    else:
+        hits = retrieve(
+            question, k=k, conn=conn, retriever=retriever, doc_id=doc_id, pool=pool,
+            table=chunk_table,
+        )
     return hits, {
         "page_rank": page_rank(hits, item["doc_id"], item["expected_page"]),
         "doc_rank": doc_rank(hits, item["doc_id"]),
@@ -263,6 +280,7 @@ def evaluate(
     name_contract: bool = False,
     doc_titles: dict[str, str] | None = None,
     candidate_docs: int | None = None,
+    neighbours: int | None = None,
     rerank: bool = False,
     pool: int | None = None,
     chunk_table: str = "chunks",
@@ -291,6 +309,7 @@ def evaluate(
                     name_contract=name_contract,
                     doc_titles=doc_titles,
                     candidate_docs=candidate_docs,
+                    neighbours=neighbours,
                     rerank=rerank,
                     pool=pool,
                     chunk_table=chunk_table,
@@ -414,6 +433,14 @@ def main(argv: list[str] | None = None) -> int:
         help="two-stage retrieval: rank contracts first, then chunks inside the top N (D21)",
     )
     parser.add_argument(
+        "--candidate-neighbours",
+        type=int,
+        default=None,
+        metavar="R",
+        help="two-stage only: widen each selected chunk's text by its R nearest chunks from the "
+        "same contract (read-time expansion, D43); requires --candidate-docs",
+    )
+    parser.add_argument(
         "--chunk-table",
         default=DEFAULT_CHUNK_TABLE,
         choices=("chunks", "chunks_clause", "chunks_clause_ov120"),
@@ -460,6 +487,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="print metrics, write no run file")
     args = parser.parse_args(argv)
 
+    if args.candidate_neighbours is not None:
+        if args.candidate_docs is None:
+            parser.error("--candidate-neighbours needs --candidate-docs: there is no candidate set")
+        if args.candidate_neighbours < 0:
+            parser.error("--candidate-neighbours must be 0 or more")
+        if args.rerank:
+            parser.error("--candidate-neighbours and --rerank are separate treatments; pick one")
+
     if args.mode == "oracle" and args.no_generate:
         raise SystemExit(
             "--mode oracle exists to measure generation, so it cannot be combined with "
@@ -503,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
         name_contract=args.name_contract,
         doc_titles=doc_titles,
         candidate_docs=args.candidate_docs,
+        neighbours=args.candidate_neighbours,
         rerank=args.rerank,
         pool=args.pool_depth,
         chunk_table=args.chunk_table,
@@ -592,6 +628,7 @@ def main(argv: list[str] | None = None) -> int:
         "scope": args.scope if args.mode == "retrieval" else None,
         "name_contract": args.name_contract if args.mode == "retrieval" else None,
         "candidate_docs": args.candidate_docs if args.mode == "retrieval" else None,
+        "candidate_neighbours": args.candidate_neighbours if args.mode == "retrieval" else None,
         "retrieval_pool": args.pool_depth if args.mode == "retrieval" else None,
         "chunk_table": args.chunk_table if args.mode == "retrieval" else None,
         "rerank": (
@@ -620,6 +657,12 @@ def main(argv: list[str] | None = None) -> int:
             + (
                 f"; two-stage: contracts ranked first (document-mean dense + document-lexical, "
                 f"RRF), chunks retrieved inside the top {args.candidate_docs} (D21)"
+                + (
+                    f"; each selected chunk's text widened by its {args.candidate_neighbours} "
+                    "neighbour(s) in the same contract (read-time expansion, D43)"
+                    if args.candidate_neighbours is not None
+                    else ""
+                )
                 if args.candidate_docs is not None
                 else ""
             )

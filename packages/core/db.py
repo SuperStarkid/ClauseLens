@@ -419,6 +419,54 @@ def chunk_texts(
         return {chunk_id: text for chunk_id, text in cur.fetchall()}
 
 
+def chunk_neighbourhood(
+    conn: psycopg.Connection,
+    hits: Sequence[dict[str, Any]],
+    radius: int = 1,
+    table: str = "chunks",
+) -> list[dict[str, Any]]:
+    """Every chunk within `radius` positions of each `hit` in the same contract, in reading order
+    (D43).
+
+    `chunk_index` restarts on every page of this corpus (D20), so an index range is not a
+    neighbourhood: joining on it would pull the same index from every page of the contract. The
+    positions are therefore recomputed per contract as `row_number() OVER (ORDER BY page,
+    chunk_index)`, which also lets a neighbourhood cross a page break -- the D34 page-boundary miss
+    needs its successor on the next page. Nothing is ranked here; these rows are the read-time
+    neighbourhood of a selected chunk, not new candidates, so the caller keeps the selected
+    chunk's own `score`, `page` and `chunk_id`.
+    """
+    if not hits or radius < 0:
+        return []
+    sql = (
+        "WITH k(parent_id, doc_id) AS ("
+        " SELECT * FROM unnest(%s::text[], %s::text[])),"
+        " pos AS ("
+        " SELECT chunk_id, doc_id, page, chunk_index, text, token_count,"
+        f" row_number() OVER (PARTITION BY doc_id ORDER BY page, chunk_index) AS pos"
+        f" FROM {_table(table)} WHERE doc_id = ANY(%s)),"
+        " centre AS ("
+        " SELECT k.parent_id, k.doc_id, p.pos FROM k JOIN pos p ON p.chunk_id = k.parent_id)"
+        " SELECT c.parent_id, p.chunk_id, p.doc_id, p.page, p.chunk_index, p.text, p.token_count"
+        " FROM centre c JOIN pos p"
+        " ON p.doc_id = c.doc_id AND p.pos BETWEEN c.pos - %s AND c.pos + %s"
+        " ORDER BY c.parent_id, p.pos"
+    )
+    with conn.cursor() as cur:
+        cur.execute(
+            sql,
+            (
+                [hit["chunk_id"] for hit in hits],
+                [hit["doc_id"] for hit in hits],
+                sorted({hit["doc_id"] for hit in hits}),
+                radius,
+                radius,
+            ),
+        )
+        columns = [c.name for c in cur.description]
+        return [dict(zip(columns, row)) for row in cur.fetchall()]
+
+
 def _main(argv: list[str] | None = None) -> int:
     import argparse
 

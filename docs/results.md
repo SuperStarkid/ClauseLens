@@ -1945,3 +1945,55 @@ been measured against this baseline and none improves `recall@40` or `span_recal
 - Only a 0.5/0.5 weighting and min-max were tested; z-scoring per contract, rank-invariant weights or a
   depth other than 50 are unmeasured and untested.
 - No generation, so answer metrics are unchanged and still blocked (D28).
+
+## 2026-12-04 — Read-time neighbour-window expansion (D43): three spans for 2.55× context
+
+Pre-registered in **D43**. Stage two and its order are the pooled N=20 rule unchanged; each of the
+40 selected slots is read as a passage carrying its neighbours from the same contract in
+`(page, chunk_index)` reading order, with the repeated 40-token window overlap removed. Retrieval
+only: `--candidate-docs 20 --candidate-neighbours 1 --ks 40 --chunk-table chunks_clause
+--no-generate`. No generation, no quota. Runs:
+`docs/runs/20261204T163605Z-twostage20-neighbour-merge.json` (corrected merge) and
+`docs/runs/20261204T161920Z-twostage20-neighbour.json` (raw concatenation, kept because it exposed a
+merge defect).
+
+| metric (30 items) | pooled N=20 | raw concatenation | corrected merge |
+|---|---|---|---|
+| `recall@40` (page guard) | 0.4000 (12/30) | 0.4000 | **0.4000** |
+| `doc_recall@40` | 0.6333 (19/30) | 0.6333 | 0.6333 |
+| `identified@40` | 19 | 19 | 19 |
+| `span_recall@40` | 0.2333 (7/30) | 0.2667 (8/30) | **0.3333 (10/30)** |
+| `span_recall_given_page@40` | 0.5833 | 0.6667 | **0.8333** |
+| `span_mrr@40` | 0.0511 | 0.0748 | 0.0879 |
+| `span_coverage@40` | 0.5421 | 0.6600 | 0.6511 |
+| median passage tokens/item | 6,151 | 18,463.5 (3.00×) | 15,665.5 (2.55×) |
+
+**Paired, same 30 items.** Page hits are identical in both arms (0 discordant items), which is the
+guard and is equal by construction: every row keeps its selected chunk's `page`. Span hits: raw
+7/30 → 8/30 (gained g011, p=1.0000); corrected merge 7/30 → 10/30 (gained g011, g016, g022, no
+losses, exact McNemar p=0.2500). Coverage rises on 23 items and falls on none.
+
+**What happened between the two arms.** The first arm joined the window texts as selected. Adjacent
+windows share their boundary text, so every seam read `[tail][tail][continuation]`: g016 and g022
+reached `span_coverage` 1.0 under token LCS but still failed `span_rank`'s verbatim containment,
+because the duplicated tokens break the contiguous span. Removing the shared suffix/prefix at each
+seam (`_merge_texts`) turned both into hits and lowered the passage-token total from 3.00× to 2.55×.
+The defective arm is published rather than discarded; no number above depends on it.
+
+**Verdict: the pre-registered rule fails on cost.** Conditions 1-3 hold (page recall exactly 0.4000,
+span recall +3 items, coverage up). Condition 4 does not: 15,665.5 token median against a 2.5× cap
+of 15,377.5, over by 288 tokens (1.9%). The +3 is also under the 6-item floor this gold set needs
+for p<0.05, which D43 recorded before the run. D43 therefore rejects the lever as measured and
+leaves the code as an explicit non-default flag.
+
+**What this says.** The chunking misses D34 measured are partly a *read* problem, not only a
+chunking problem: with the index untouched, three of the six chunking items now carry the span, and
+`span_recall_given_page@40` rises from 0.5833 to 0.8333 while page recall is unchanged. The price is
+the whole story: 2.55× the context for three spans in 30. A cheaper read (one-sided neighbour, or
+only the seam-adjacent chunk) is unmeasured. There is also a wall-clock cost: the corrected arm took
+300.6 s against 179.7 s for the baseline run, most of the extra time being the bge tokenizer count
+of 30 × 40 merged passages on CPU.
+
+**Unmeasured.** One gold set, 30 items; no significance at this n. Radius > 1, one-sided expansion,
+and merging only across seams (rather than every pair) are untested. No generation, so answer
+metrics stay blocked (D28).

@@ -2012,3 +2012,95 @@ these picks) left `packages/core/db.py`. `tests/test_normalised.py` is removed w
 The run file `docs/runs/20261204T135407Z-twostage20-normalised.json` still records
 `candidate_normalise: true` in its metadata, so every D42 number stays reproducible by reading its
 file; only re-running the arm needs the code again, from commit `42ae024`.
+
+## D43 — Read-time neighbour-window expansion: pre-registered
+
+**2026-12-04.** D42 closed stage-two ordering: every rule that trades contracts against each other
+loses to the pooled hybrid ranking. The measured loss is no longer ordering, though. Only 6 of 11
+page hits carry the clause (`span_recall_given_page@40` 0.5833), `span_coverage@40` is 0.5421, and
+the D34 taxonomy attributes 5 misses to window seams plus 1 to a page break. D35 and D36 attacked
+those seams by re-chunking and both paid in page recall or index size (rejected). This tests the
+other side: leave the index and the selection alone and widen what each selected chunk is *read
+as*.
+
+**Method.** `retrieve_expanded` (`packages/core/retrieve.py`, `--candidate-neighbours R`): run the
+pooled N=20 stage two exactly as the baseline (`--candidate-docs 20`, hybrid, k=40,
+`chunks_clause`), then for each of the 40 selected chunks fetch the chunks within R positions of it
+in the same contract's `(page, chunk_index)` reading order (one query, `db.chunk_neighbourhood`) and
+return one passage per selected slot whose `text` is those chunks in reading order. Positions rather
+than raw indices are required: this corpus restarts `chunk_index` on every page (D20), so a bare
+index range pulls the same index from every page of the contract. The probe that found this ran
+before the measurement; no number below depends on the defective query. The slot's `page`, `score` and `chunk_id` stay the
+selected chunk's: expansion never adds, drops or reorders a slot (40 rows, same order).
+`token_count` is the sum of the parts, so the 40-token window overlap is counted twice and the
+figure is an upper bound on new text.
+
+**Merge correction, made after the first full arm and before the second.** The first arm
+(`twostage20-neighbour`, run `20261204T161920Z`) concatenated the window texts as selected. Adjacent
+windows repeat their boundary text, so every seam read `[tail][tail][continuation]`: gold spans that
+crossed a seam reached `span_coverage` 1.0 under token LCS but still failed `span_rank`'s verbatim
+containment (g016 and g022 are the clear cases). That is a defect in the merge, not in the lever, so
+the merge now removes the shared suffix/prefix at each seam (`_merge_texts`) and `token_count` is
+measured on the merged text with the corpus's own bge tokenizer rather than summed from the parts.
+The adopt rule below is unchanged and applies to the corrected arm (`twostage20-neighbour-merge`);
+both runs are kept as evidence.
+
+**Pre-registered adopt rule.** Measured against `20261203T190959Z-twostage20-pooled.json` (N=20,
+k=40, same table, no pool override) on the same 30 items:
+
+1. `page_recall@40` must equal 0.4000. It is equal by construction (each row keeps its selected
+   chunk's page), so this is a verified no-op, not evidence of quality.
+2. `span_recall@40` must rise by at least 3 items (0.2333 → ≥0.3333). The mechanism can only reach
+   the chunk-boundary items (5 of 30), so 3 is the smallest rise that is not one item of noise.
+3. `span_coverage@40` must rise (0.5421 → >0.5421).
+4. The price must be reported and bounded: median passage tokens per item, computed from each
+   run's own hit rows, must not exceed 2.5× the baseline. The 6,164-token adopted context is
+   already the largest cost the project ships, so a wider read is only adoptable inside a stated
+   multiple of it.
+
+Adopt only if all four hold; otherwise record the point estimates, the paired McNemar result and
+the cost, and reject. **Power, stated before the run:** with 30 paired items the smallest
+one-directional difference exact McNemar can resolve at p<0.05 is 6 items, so a +3 to +5 result is
+a point estimate, not a significant gain, and the decision must rest on the pre-registered
+mechanism and cost rule rather than on the p-value.
+
+**Measured result.** Runs: `docs/runs/20261204T161920Z-twostage20-neighbour.json` (raw
+concatenation, the pre-correction arm) and `docs/runs/20261204T163605Z-twostage20-neighbour-merge.json`
+(corrected merge). Both are 30 items, N=20, hybrid, k=40, `chunks_clause`, no pool override, no
+generation, 179.7 s / wall clock for the corrected arm.
+
+| metric | pooled N=20 | raw concatenation | corrected merge |
+|---|---|---|---|
+| `recall@40` (page guard) | 0.4000 (12/30) | 0.4000 (12/30) | **0.4000 (12/30)** |
+| `doc_recall@40` | 0.6333 (19/30) | 0.6333 (19/30) | 0.6333 (19/30) |
+| `span_recall@40` | 0.2333 (7/30) | 0.2667 (8/30) | **0.3333 (10/30)** |
+| `span_recall_given_page@40` | 0.5833 | 0.6667 | **0.8333** |
+| `span_mrr@40` | 0.0511 | 0.0748 | 0.0879 |
+| `span_coverage@40` | 0.5421 | 0.6600 | **0.6511** |
+| median passage tokens per item | 6,151 | 18,463.5 (3.00×) | **15,665.5 (2.55×)** |
+
+**Paired against the pooled run** (exact two-sided McNemar, 30 shared `item_id`s):
+
+| arm | page hit | span hit | gained | lost | p |
+|---|---|---|---|---|---|
+| raw concatenation | 12/30 → 12/30 | 7/30 → 8/30 | g011 | — | 1.0000 |
+| corrected merge | 12/30 → 12/30 | 7/30 → 10/30 | g011, g016, g022 | — | 0.2500 |
+
+The corrected merge recovers three of the six items D34 attributed to chunking (g011, g016, g022).
+It does not recover g017 (the page-break item) or g023/g024, which are longer than a 160-token
+window (D36). `span_coverage@40` rises on 23 items and falls on none; the two items whose coverage
+reached 1.0 without a verbatim hit in the raw arm (g016, g022) become hits once the duplicated seam
+text is removed, which is what identified the merge defect.
+
+**Decision: not adopted.** The pre-registered rule fails on its fourth condition only. Conditions
+1-3 hold exactly: page recall is 0.4000 (equal by construction, no discordant item), span recall
+rises by 3 items, and coverage rises. Condition 4 fails: 15,665.5 median passage tokens is 2.55×
+the 6,151 baseline, above the 2.5× cap of 15,377.5 by 288 tokens (1.9%). The +3 span result is also
+below the 6-item floor this 30-item set needs for p<0.05 (p=0.2500), exactly as the entry stated
+before the run, so it is a point estimate with a measured mechanism, not a significant gain. The
+mechanism is real and concentrated where predicted -- `span_recall_given_page@40` rises from 0.5833
+to 0.8333 with the page metric untouched -- but the price is the decision: 2.55× the context for
+three spans. A cheaper read (one-sided neighbour, or only the seam-adjacent chunk) is unmeasured and
+not adopted here. The code stays available as an explicit non-default flag
+(`--candidate-neighbours`, `retrieve_expanded`) like `--candidate-docs` and `--rerank`; it can be
+cut with the run files left as evidence if the project stops carrying it.
