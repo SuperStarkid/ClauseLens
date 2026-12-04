@@ -2101,6 +2101,13 @@ before the run, so it is a point estimate with a measured mechanism, not a signi
 mechanism is real and concentrated where predicted -- `span_recall_given_page@40` rises from 0.5833
 to 0.8333 with the page metric untouched -- but the price is the decision: 2.55× the context for
 three spans. A cheaper read (one-sided neighbour, or only the seam-adjacent chunk) is unmeasured and
-not adopted here. The code stays available as an explicit non-default flag
-(`--candidate-neighbours`, `retrieve_expanded`) like `--candidate-docs` and `--rerank`; it can be
-cut with the run files left as evidence if the project stops carrying it.
+not adopted here.
+
+**Code status (2026-12-04).** The rejected path was deleted once this thread closed:
+`retrieve_expanded`, `_merge_texts` and `_passage_tokens` left `packages/core/retrieve.py`, the
+`--candidate-neighbours` flag with its validation and the `candidate_neighbours` metadata left
+`services/eval/run_eval.py`, `db.chunk_neighbourhood` left `packages/core/db.py`, and
+`tests/test_expand.py` is removed with its twelve tests. Both run files under `docs/runs/` still
+record `candidate_neighbours: 1`, so every D43 number stays readable; re-running the arm needs the
+code again, from commit `aec3544`, which is also where the raw-concatenation arm that exposed the
+merge defect is reproducible.
