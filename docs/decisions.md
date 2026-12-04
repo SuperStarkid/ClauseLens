@@ -1904,3 +1904,12 @@ spans. The next stage-two change must score chunks by a span-level signal inside
 **Count note.** Pooled N=30 gives 10/30 pages and 5/30 spans, below pooled N=20 (12/30, 7/30). The
 candidate count itself costs precision here, so a wider candidate set is not free even with the same
 40-slot budget.
+
+**Code status (2026-12-04).** The rejected stage-two paths were deleted once this branch closed:
+`retrieve_quota` and `retrieve_floor_then_pool` left `packages/core/retrieve.py`, the
+`--candidate-quota` and `--candidate-floor` flags and their paired validation left
+`services/eval/run_eval.py`, and `db.chunk_texts_with_counts` (added only to carry `token_count` for
+these picks) left `packages/core/db.py`. `tests/test_quota.py` is removed with its nine tests. The
+run files under `docs/runs/` still record `candidate_quota` and `candidate_floor` in their metadata,
+so every D38-D40 number stays reproducible by reading its file; only re-running the arms needs the
+code again, from commit `9af6e4c`.
