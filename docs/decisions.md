@@ -2003,3 +2003,12 @@ right contract).
 
 **Limit.** One gold set, 30 items; every difference here is one item and none is significant, so this
 is a tie recorded as a tie, not a small loss.
+
+**Code status (2026-12-04).** The rejected path was deleted once this branch closed:
+`retrieve_normalised` and `_normalise_per_contract` left `packages/core/retrieve.py`, the
+`--candidate-normalise` flag with its paired validation and the `normalise` plumbing left
+`services/eval/run_eval.py`, and `db.chunk_texts_with_counts` (re-added only to carry `token_count` for
+these picks) left `packages/core/db.py`. `tests/test_normalised.py` is removed with its eight tests.
+The run file `docs/runs/20261204T135407Z-twostage20-normalised.json` still records
+`candidate_normalise: true` in its metadata, so every D42 number stays reproducible by reading its
+file; only re-running the arm needs the code again, from commit `42ae024`.
