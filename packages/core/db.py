@@ -419,6 +419,26 @@ def chunk_texts(
         return {chunk_id: text for chunk_id, text in cur.fetchall()}
 
 
+def chunk_texts_with_counts(
+    conn: psycopg.Connection, chunk_ids: Sequence[str], table: str = "chunks"
+) -> dict[str, dict[str, Any]]:
+    """`chunk_id -> {text, token_count}` for callers that ranked ids without their rows (D42).
+
+    `chunk_texts` returns text only, which is all the citation re-grade needs; a stage-two hit
+    also needs `token_count` to travel as a normal retrieval row does.
+    """
+    ids = list(dict.fromkeys(chunk_ids))
+    if not ids:
+        return {}
+    sql = f"SELECT chunk_id, text, token_count FROM {_table(table)} WHERE chunk_id = ANY(%s)"
+    with conn.cursor() as cur:
+        cur.execute(sql, (ids,))
+        return {
+            chunk_id: {"text": text, "token_count": count}
+            for chunk_id, text, count in cur.fetchall()
+        }
+
+
 def _main(argv: list[str] | None = None) -> int:
     import argparse
 

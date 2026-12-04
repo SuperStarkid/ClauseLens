@@ -1955,4 +1955,51 @@ and loses *across* contracts, which is exactly what per-contract min-max normali
 pooled sort would test (untested, unmeasured — no code was written for it).
 
 **Limit.** One gold set, 30 items, so 5 pages and 4 spans give wide intervals; the p=0.0156 page test
-is the only significant result and the direction, not the size, is what should be trusted.
+is the only significant result and the direction, not the size, should be trusted.
+
+## D42 — Per-contract normalised magnitudes: repairs D41's collapse, adds nothing over rank fusion
+
+**2026-12-04.** D41 left one specific follow-up: its lexical order found the span more often than the
+pooled rule *conditional on reaching the page* (0.8000 vs 0.5833) but wasted the budget on the few
+contracts with the largest `ts_rank`. Normalising each signal inside its own contract should keep the
+conditional advantage and restore coverage.
+
+**Method.** `retrieve_normalised` (`packages/core/retrieve.py`, `--candidate-normalise`): drill every
+stage-one candidate 50 chunks deep by dense and by lexical (`candidate_dense_ranked`,
+`candidate_lexical_ranked`; 50 × 20 = 1000, the `hnsw.ef_search` ceiling), min-max normalise each
+signal within the row's own contract, average the two (a missing signal is 0.0), sort the union pooled,
+take k. Ties break on raw dense, then raw lexical, then chunk id. Run:
+`--candidate-docs 20 --candidate-normalise --ks 40 --chunk-table chunks_clause --no-generate`.
+
+| arm | recall@40 | identified | MRR@40 | span_recall@40 | span/given-page | span_coverage@40 |
+|---|---|---|---|---|---|---|
+| pooled hybrid N=20 (D21) | **0.4000** | 19 | 0.1038 | **0.2333** | 0.5833 | **0.5421** |
+| per-contract normalised N=20 | 0.3667 | 19 | **0.1094** | 0.2000 | 0.5455 | 0.5310 |
+| lexical magnitude N=20 (D41) | 0.1667 | 7 | 0.0696 | 0.1333 | 0.8000 | 0.2583 |
+
+**Findings.**
+
+1. **Coverage is repaired.** 11/30 pages and 19/30 contracts, against 5/30 and 7/30 for D41 — the
+   normalisation does what it was meant to do to the budget, seven page items recovered (p=0.0703).
+2. **Nothing is gained over the rank-fusion baseline.** 12/30 pages → 11/30 (one item, pooled's way,
+   p=1.0000) and 7/30 spans → 6/30 (one item, pooled's way, p=1.0000). MRR is marginally higher
+   (0.1094 vs 0.1038) and `span_coverage@40` marginally lower (0.5310 vs 0.5421).
+3. **D41's conditional advantage does not survive.** `span_recall_given_page@40` falls from 0.8000 to
+   0.5455, below pooled's 0.5833. The precision D41 saw came from the unnormalised scale concentrating
+   on contracts whose own chunks then competed against almost nothing; once contracts compete on equal
+   footing, the normalised magnitude carries no more span information than RRF rank does.
+4. **The construction reproduces D39 at the top of the order, as expected.** Min-max makes every
+   contract's best chunk 1.0, so the first 20 slots are one chunk per contract — exactly D39's floor.
+   The two arms land in the same place (19 identified; D39 11/30 pages, 7/30 spans; D42 11/30,
+   6/30), which is the point: only the fill ordering below rank 20 differs, and it changes nothing.
+
+**Decision.** Not adopted. Stage two stays the pooled hybrid rule (D21). The stage-two thread is now
+closed on its own terms: quota (D38), floor plus fill (D39, D40), lexical magnitude (D41) and
+per-contract normalised magnitude (D42) have all been measured against the same baseline, and none
+beats it on `recall@40` or `span_recall@40`. Remaining levers are outside stage-two ordering — the
+gold span's contract not being identified (11/30 pages lost at stage one at N=20), and the chunking
+ceiling (D34: 24/30 scoped at k=40, so six items are unreachable at this granularity even with the
+right contract).
+
+**Limit.** One gold set, 30 items; every difference here is one item and none is significant, so this
+is a tie recorded as a tie, not a small loss.

@@ -1891,3 +1891,57 @@ fell.
 - `ts_rank` is normalised over each chunk here, not over contract text as in D21's stage one, so the
   two lexical scores are not the same quantity.
 - No generation, so answer metrics are unchanged and still blocked (D28).
+
+## 2026-12-04 — Per-contract normalised magnitudes as stage two (N=20): coverage repaired, no gain
+
+**Question.** D41's lexical order found the span more often conditional on a page hit (0.8000 vs
+0.5833) but spent the budget on the few contracts with the largest `ts_rank`. Normalising each signal
+inside its own contract should keep that precision and restore coverage. Does it beat rank fusion?
+
+**Method.** `--candidate-docs 20 --candidate-normalise --ks 40 --chunk-table chunks_clause
+--no-generate`, 30 items, stage one unchanged. Stage two drills each candidate 50 chunks deep by dense
+and by lexical (50 × 20 = 1000 rows, the `hnsw.ef_search` ceiling), min-max normalises each signal
+within the row's own contract, averages the two, and sorts the union pooled; ties break on raw dense,
+then raw lexical, then chunk id.
+
+| arm | recall@40 | identified | MRR@40 | span_recall@40 | span/given-page | span_coverage@40 |
+|---|---|---|---|---|---|---|
+| pooled hybrid N=20 | **0.4000** | 19 | 0.1038 | **0.2333** | 0.5833 | **0.5421** |
+| per-contract normalised N=20 | 0.3667 | 19 | **0.1094** | 0.2000 | 0.5455 | 0.5310 |
+| lexical magnitude N=20 (D41) | 0.1667 | 7 | 0.0696 | 0.1333 | 0.8000 | 0.2583 |
+
+**Answer.** No. Normalisation does its mechanical job — 5/30 pages and 7/30 contracts become 11/30 and
+19/30, seven page items recovered (p=0.0703 against D41) — but against the pooled rule it is a tie
+with a slight negative tilt: 12/30 pages → 11/30 and 7/30 spans → 6/30, one item each, both in pooled's
+favour (exact McNemar p=1.0000 for both). MRR edges up (0.1038 → 0.1094); `span_coverage@40` edges down
+(0.5421 → 0.5310).
+
+D41's conditional advantage does not survive: `span_recall_given_page@40` falls from 0.8000 to 0.5455,
+below pooled's 0.5833. That precision came from the unnormalised scale letting a few contracts own the
+budget, not from a span signal the rank fusion is missing.
+
+**Why the arms are so close, structurally.** Min-max makes every contract's best chunk 1.0, so the
+first 20 slots are exactly one chunk per contract — D39's floor by another route. D39 measured
+11/30 pages, 19 identified and 7/30 spans at N=20; D42 measures 11/30, 19 and 6/30. Only the fill
+below rank 20 differs, and it changes nothing measurable.
+
+**Decision (D42).** Not adopted; stage two stays the pooled hybrid rule. The stage-two ordering thread
+is closed: quota, floor plus fill, lexical magnitude and per-contract normalised magnitude have all
+been measured against this baseline and none improves `recall@40` or `span_recall@40`.
+
+**Verification.**
+
+- Run file: `docs/runs/20261204T135407Z-twostage20-normalised.json`, metrics read from its `metrics`
+  block; `candidate_normalise: true` and `candidate_docs: 20` in its metadata.
+- Paired tests: exact two-sided McNemar on the 30 shared `item_id`s against the pooled
+  (`20261203T190959Z`), lexical (`20261204T133457Z`) and pooled-N=30 (`20261203T194120Z`) run files.
+- Offline suite: 87 tests OK, including eight new known-answer tests in `tests/test_normalised.py`
+  (per-contract vs global normalisation, degenerate contract, missing signal, averaging, tie-breaks,
+  `k` truncation, text attachment).
+
+**Unmeasured.**
+
+- One gold set, 30 items: every difference is one item, so the honest reading is a tie, not a loss.
+- Only a 0.5/0.5 weighting and min-max were tested; z-scoring per contract, rank-invariant weights or a
+  depth other than 50 are unmeasured and untested.
+- No generation, so answer metrics are unchanged and still blocked (D28).
