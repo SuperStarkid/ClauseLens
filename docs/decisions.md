@@ -2111,3 +2111,102 @@ not adopted here.
 record `candidate_neighbours: 1`, so every D43 number stays readable; re-running the arm needs the
 code again, from commit `aec3544`, which is also where the raw-concatenation arm that exposed the
 merge defect is reproducible.
+
+## D44 — Provider-independent generation: an OpenAI-compatible adapter for the k=40 answer arm
+**2026-12-05, written before the arm was run.**
+
+**Problem (D28).** No answer metric exists at the adopted K=40. Four attempts produced 0/20
+answers: the Gemini free tier allows 20 requests per day and 5 per minute, and failed calls count
+against the day, so one outage burns the whole allowance. D28's protocol is sound and unrun; the
+restriction is the provider's quota, not the harness. A paid key would remove it and is not
+available, so the answer step needs a second provider path, not another retry.
+
+**Decision.** Add a second adapter behind the existing seam (D1): `GENERATOR=openai` builds
+`packages/core/models/openai_compatible.py`, which speaks `POST {base}/chat/completions` with a
+system and a user message, `temperature=0`, and optional `response_format={"type":"json_object"}`.
+Ollama's `/v1` API, llama.cpp's server, LM Studio, vLLM and hosted OpenAI-compatible APIs all
+accept that shape, so one stdlib-only adapter covers a local model and a paid endpoint without a
+new dependency. `GENERATOR` defaults to `gemini`, so every committed answer number keeps the code
+path that produced it, and the Gemini adapter is unchanged.
+
+This is a transport change, not a second answer path. `SYSTEM`, `PROMPT_VERSION` (`v1`),
+`build_prompt`, `MAX_CONTEXT_CHARS`, the JSON `{answer, citations}` contract,
+`parse_model_json`, the citation filtering against the passages actually sent, and the answer
+cache are shared. The cache key already contains the model name, so an OpenAI-compatible answer
+can never be served to a Gemini run or vice versa.
+
+**Protocol (pre-registered; the command is the run).**
+
+```
+GENERATOR=openai OPENAI_BASE_URL=<endpoint> OPENAI_MODEL=<served model id> \
+  uv run python -m services.eval.run_eval --mode retrieval --chunk-table chunks_clause \
+  --k 40 --limit 20 --tag clause40-answers-openai
+```
+
+Same 20 items, retrieval setting, unscoped hybrid, no rerank, prompt `v1`, temperature 0, JSON
+mode, cache on, one generation attempt per item (`max_attempts = 1`, kept from D28 so a failure is
+recorded rather than retried away). The run file already records provider and model; the endpoint
+base URL is recorded in this entry when the endpoint is chosen, **before** the run, because the run
+file has no field for it.
+
+**Metrics (definitions unchanged, D14/D20/D22).** The D28 list, with the same denominators:
+`answer_coverage` over all 20; `answer_span_f1` over answered; `answer_span_hit@0.5` over all 20
+and over answered; `answer_citation_correct` over all 20 and over answered; `grounded` over
+answered; run-level input/output tokens; median generation latency. Wilson intervals from the run
+file.
+
+**Adoption/publish rule (all required to publish a rate).** (1) The run answers all 20 items
+(`answer_coverage = 1.0`); any failure is published as a provider outcome with its count, and no
+answer rate is quoted without its denominator. (2) Every number carries the served model string
+and `provider: openai`; none is labelled Gemini or compared to a Gemini number as if only the
+provider differed. (3) D28's TODO for K=40 may be closed as *measured on the OpenAI-compatible
+arm*; **Gemini at K=40 remains unmeasured** and stays `TODO` until the free tier or a paid key
+allows it. (4) No cross-provider conclusion: a difference between this arm and D24's oracle run
+mixes model and context, so it is not reported as an effect of either. The paired oracle
+comparison D28 pre-registered is therefore out of scope for this arm unless an oracle run with the
+*same* served model is also recorded; that second arm is not pre-registered here and would need
+its own entry before running.
+
+**Known limitations, recorded before the run.** (a) Two endpoints serving the same model string
+would share cache entries, because the key holds `model.name` and not the base URL -- `OPENAI_MODEL`
+must be the endpoint's own id. (b) `response_format` support varies; `OPENAI_JSON_MODE=0` drops the
+field and the prompt still demands JSON, so a server without JSON mode fails loudly in
+`parse_model_json` rather than returning prose. (c) `temperature=0` is sent, not enforced: a local
+sampler may not be exactly greedy, so answers are not bit-reproducible. (d) `OPENAI_API_KEY` is
+optional and sent as a bearer token when set; nothing else authenticates. (e) A local model's
+answer quality is that model's, not Gemini's, which is why rule (3) keeps Gemini's K=40 number
+open.
+
+**Status at writing: the adapter is implemented and verified offline; the arm has not run.** No
+endpoint answered on this machine when the entry was written (`127.0.0.1:11434` and
+`127.0.0.1:1234` refused, no local serving runtime installed), so no measurement exists and none
+is claimed. D28 remains blocked on Gemini quota; this entry removes the quota from the answer
+step's critical path as soon as an endpoint is configured.
+
+**Chosen endpoint (2026-12-06, recorded before the first k=40 item).** Local Ollama 0.40.21 on
+this machine, `OPENAI_BASE_URL=http://127.0.0.1:11434/v1`, `OPENAI_MODEL=clauselens-qwen3b`,
+`OPENAI_TIMEOUT=600`, JSON mode on, one attempt per item. `clauselens-qwen3b` is an Ollama model
+created from `qwen2.5:3b-instruct` (Q4_K_M, 1.9 GB, id `357c53fb659c`) with `num_ctx 16384` and
+`temperature 0`; `ollama show clauselens-qwen3b --parameters` returns both values. The context
+size is load-bearing rather than cosmetic: `num_ctx` is not a field of the OpenAI-compatible
+request, Ollama's server default is 4096 tokens, and 40 slots render 33,744-35,250 characters
+(~9k tokens), so without the custom model the endpoint would silently truncate the passages while
+the run still reported k=40. `max_tokens` is not sent, so the server's own output cap applies.
+A k=4 smoke test through `python -m packages.core.generate` returned a grounded answer with
+`model=clauselens-qwen3b prompt=v1` and 1022 input tokens before this line was written; it is a
+plumbing check, not an arm result.
+
+**Limitation added with the endpoint choice.** The model is 3B at Q4 on a 4 GB GPU, so latency is
+much higher than a hosted model's and is recorded per item rather than assumed; and this arm's
+answers are that model's, which rule (3) already separates from any Gemini number.
+
+**Update (2026-12-06): the arm ran and the coverage condition holds.**
+`docs/runs/20261206T162447Z-clause40-answers-openai.json`: 20/20 answered, `answer_span_f1`
+0.2538, `answer_span_hit` 2/20, `answer_citation_correct` 4/20, `grounded` 20/20, median 8.4 s per
+answer. Published under this rule's conditions, with `provider: openai` and model
+`clauselens-qwen3b` on every number; Gemini at K=40 remains `TODO`. One further fact belongs to
+the record: the gold set asks six distinct questions over 20 items, and unscoped retrieval makes
+a repeated question render the same prompt, so 15 of the 20 rows were cache hits and the arm holds
+six distinct generations, not 20. The item-row denominators are the ones D14/D20 define, so the
+rates stand as defined, but the effective sample is smaller than the row count implies and no
+significance is claimed. D28's paired oracle comparison is not run and remains out of scope.

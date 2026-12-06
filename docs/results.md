@@ -177,6 +177,11 @@ files record both under `identified@k` and `clause_recall_given_contract@k`.
   by retrieval, not by the model.
 - **Oracle generation on the full 30 items** — `TODO`: 13/20 answered on 2026-11-29, and the free
   tier's 20 requests/day cannot cover 30 items in one day.
+- **Answers at the adopted K=40** — measured 2026-12-06 on the OpenAI-compatible arm
+  (`provider: openai`, model `clauselens-qwen3b`, D44), not on Gemini: 20/20 answered, 0.2538 span
+  F1, 2/20 span hits, 4/20 citation-correct, 20/20 grounded. D28's Gemini attempts remain 0/20
+  (provider 503/429, not answer quality); **Gemini at K=40 stays `TODO`**, and no number here is
+  comparable to a Gemini number as if only the provider differed. See the D44 section at the end.
 - Latency percentiles under concurrency: **measured 2026-11-30 at the adopted default** — see the
   D29 section at the end of this file (2.4 s p50 at four workers, pooling worth ~2.6×).
 - Cost per question in currency: `TODO` — $0.00 on the free tier; token counts are recorded per
@@ -1997,3 +2002,54 @@ of 30 × 40 merged passages on CPU.
 **Unmeasured.** One gold set, 30 items; no significance at this n. Radius > 1, one-sided expansion,
 and merging only across seams (rather than every pair) are untested. No generation, so answer
 metrics stay blocked (D28).
+
+## D44 — the K=40 answer arm on a local OpenAI-compatible endpoint (2026-12-06)
+
+The answer step at the adopted K=40 was measured through the D44 adapter, on this machine's own
+endpoint, not on Gemini:
+
+```
+GENERATOR=openai OPENAI_BASE_URL=http://127.0.0.1:11434/v1 OPENAI_MODEL=clauselens-qwen3b \
+  OPENAI_TIMEOUT=600 uv run python -m services.eval.run_eval --mode retrieval \
+  --chunk-table chunks_clause --k 40 --limit 20 --tag clause40-answers-openai
+```
+
+Settings: Ollama 0.40.21, `clauselens-qwen3b` built from `qwen2.5:3b-instruct` (Q4_K_M, 1.9 GB)
+with `num_ctx 16384` and `temperature 0`; hybrid unscoped retrieval, pool 50, no rerank, prompt
+`v1`, JSON mode, one attempt per item, cache on. The context size was set deliberately: 40 slots
+render 33,744-35,250 characters and the endpoint's OpenAI-compatible path has no `num_ctx` field,
+so a default 4096-token context would have truncated the passages while the run still reported
+k=40. The run file's median input count is 8,687.5 tokens (range 8,235-8,784), which shows the
+whole context reached the model.
+
+| metric (20 gold items) | value | 95 % Wilson |
+|---|---|---|
+| `answer_coverage` | **20/20 (1.0000)** | [0.839, 1.000] |
+| `answer_span_f1` (mean over answered) | **0.2538** | — |
+| `answer_span_hit@0.5` | **2/20 (0.1000)** | [0.028, 0.301] |
+| `answer_containment` (legacy) | 2/20 (0.1000) | [0.028, 0.301] |
+| `answer_citation_correct` (all items) | **4/20 (0.2000)** | [0.081, 0.416] |
+| `grounded` (among answered) | **20/20 (1.0000)** | — |
+| `cited_retrieved_passage` | 20/20 (1.0000) | — |
+| input tokens per answer | median 8,687.5 (8,235-8,784); 172,637 total | — |
+| output tokens per answer | median 78 (37-128); 1,634 total | — |
+| generation latency | median 8.4 s (6.9-18.6 s) | — |
+
+Wall clock for the 20 items was 121.1 s with 15 cache hits and 5 fresh generations. The hits are
+not a caching artefact to hide: the gold set asks **six distinct questions** across its 20 items,
+and retrieval is unscoped, so the same question renders the same 40 passages and therefore the
+same prompt. The item-level denominators are the ones this project's metric definitions use, so
+the rates stand as defined, but the arm holds six distinct generations, no significance is
+claimed, and every number is `provider: openai`, model `clauselens-qwen3b`.
+
+**What it says, and what it does not.** Coverage is 1.0, so the answer pipeline can produce a
+grounded, passage-citing answer at K=40 on a model that costs nothing to call; citation
+correctness (4/20) and span hits (2/20) are low for a 3B model and are that model's, not
+Gemini's. Per D44 this is not compared with D24's oracle run: the model and the context differ,
+so a difference is not an effect of either. **Gemini at K=40 remains `TODO`**, and D28's paired
+oracle comparison was not run.
+
+**Checks run.** Unit suite 94 tests OK after the 429-retry cut and the unreachable-endpoint test
+(`tests/test_openai_compatible.py`); the k=4 smoke test and the k=40 probe both returned a
+grounded answer before the arm; `run_eval` exit 0. The endpoint was a local Ollama server with
+no key, and no network provider was called.

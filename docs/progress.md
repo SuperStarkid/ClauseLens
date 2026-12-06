@@ -30,7 +30,7 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 |---|---|---|
 | `question`, `k` | **DONE** | `k` validated `1..60` |
 | `retrieval_ms` | **MEASURED** | single-threaded only; median 275 ms dense (2026-11-28), 92.0 s / 30 items clause run |
-| `generation_ms` | **MEASURED** | k=8 median 64.4 s, oracle median 183.3 s; **not measured at k=40** |
+| `generation_ms` | **MEASURED** | k=8 median 64.4 s, oracle median 183.3 s; **k=40 median 8.4 s on the local openai arm (D44), not Gemini** |
 | `answer` | **DONE** | grounded, passages-only |
 | `answer_model`, `prompt_version` | **DONE** | `gemini-3.8-flash`, prompt `v1` |
 | `cited_ranks` | **DONE** | validated against the passages actually sent; model-invented ids discarded |
@@ -61,15 +61,15 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 
 | field | status | published value |
 |---|---|---|
-| `answer_coverage` | **MEASURED** | 12/30 (k=8 retrieval, 2026-11-28); 13/20 (oracle, 2026-11-29); **0/20 clause k=40 — quota, not model** |
-| `answer_span_f1` | **MEASURED** | 0.1834 (12 answered, k=8); **0.7049 (13 answered, oracle)**; **TODO at k=40** |
+| `answer_coverage` | **MEASURED** | 12/30 (k=8 retrieval, 2026-11-28); 13/20 (oracle, 2026-11-29); 0/20 Gemini clause k=40 (quota, not model); **20/20 k=40 openai arm** |
+| `answer_span_f1` | **MEASURED** | 0.1834 (12 answered, k=8); **0.7049 (13 answered, oracle)**; **0.2538 (20 answered, k=40 openai arm)** |
 | `citation_sentence_support_rate` | **MEASURED (partial)** | 0.3208 (17/53, k=8); **0.7000 (14/20, oracle)**; no k=40 answers (D32) |
 | `citation_answer_support_rate` | **MEASURED (partial)** | 0.0000 (0/12, k=8); **0.6154 (8/13, oracle)**; no k=40 answers (D32) |
-| `answer_span_hit@0.5` | **MEASURED** | 0/30 k=8; 10/20 oracle; **TODO at k=40** |
-| `answer_citation_correct` | **MEASURED** | 0/30 k=8; 13/20 oracle (given the page); **TODO at k=40** |
-| `grounded` | **MEASURED** | 12/12 k=8; 13/13 oracle; **TODO at k=40** |
+| `answer_span_hit@0.5` | **MEASURED** | 0/30 k=8; 10/20 oracle; **2/20 k=40 openai arm** |
+| `answer_citation_correct` | **MEASURED** | 0/30 k=8; 13/20 oracle (given the page); **4/20 k=40 openai arm** |
+| `grounded` | **MEASURED** | 12/12 k=8; 13/13 oracle; **20/20 k=40 openai arm** |
 | `answer_containment` (legacy) | **MEASURED** | 2/20 oracle — kept only for continuity with 2026-11-28 |
-| input/output tokens per answer | **MEASURED** | ≈1,078 in / 83 out oracle; ≈3,524 in / 150 out k=8 (retry-inflated); **TODO at k=40** |
+| input/output tokens per answer | **MEASURED** | ≈1,078 in / 83 out oracle; ≈3,524 in / 150 out k=8 (retry-inflated); **median 8,687.5 in / 78 out at k=40 (openai arm)** |
 | generation latency at the clause default | **TODO** | ~6.2k passage tokens, never generated |
 | cost per question in currency | **TODO** | free tier, $0.00; no paid price ever observed |
 | citation faithfulness (does the cited page support the claim?) | **MEASURED (partial)** | cross-encoder support, not entailment: 17/53 sentences, 0/12 answers (k=8); 14/20 sentences, 8/13 answers (oracle); no k=40 answers (D32) |
@@ -84,7 +84,7 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | cross-encoder reranker | D25 not adopted | 3/30 at k=8 vs 6/30; 18.5 s/query | **REJECTED** |
 | deeper context (page chunks, up to 60) | D26 not adopted | 16/30 at k=60, 7× the k=8 tokens | **REJECTED on price** |
 | clause-level chunks (160/40) | **D27 adopted** | 16/30 at k=40 for 6,164 tokens; k=8 parity at 1,273 | **DONE** |
-| generation at clause k=40 | D28 pre-registered | **no answer yet** — two attempts, 0/20 | **BLOCKED** |
+| generation at clause k=40 | D28 pre-registered | Gemini: 0/20 (quota). OpenAI-compatible arm (D44): 20/20 answered, span F1 0.2538, 2/20 span hits, 4/20 citation-correct, 20/20 grounded | **MEASURED** |
 | span metric + miss taxonomy (D34) | diagnostic, no lever changed | stage 1 18/30, chunking 6/30, gold set 0/30; all 18 stage-one items are span hits when scoped | **DONE** |
 | page-crossing windows (160/40, D35) | D35 not adopted, code removed | chunking ceiling 24/30 → 21/30, `span_recall@40` 6/30 → 7/30; 1 item gained at a page break, 4 lost at the new seams; 64 of 1,025 pages lose their own chunk start | **REJECTED** |
 | wider overlap (160/120, D36) | D36 not adopted | ceiling 24/30 → 28/30; `span_recall@40` 6/30 → 9/30 (+3, exact McNemar p=0.375); page recall 11/30 → 9/30, contract 23/30 → 19/30; index 2.6×; scoped 23/30 vs 24/30 | **REJECTED on cost** |
@@ -93,6 +93,8 @@ a subset or with a defect) · **TODO** (not measured) · **BLOCKED** (waiting on
 | lexical magnitude stage two (D41) | D41 not adopted | `recall@40` 0.4000 → 0.1667 (7 vs 0 page items, exact McNemar p=0.0156); `span_recall@40` 7/30 → 4/30 (4 vs 1, p=0.3750); identified 19 → 7; but `span_recall_given_page@40` 0.5833 → 0.8000 | **REJECTED** |
 | remove rejected stage-two paths (D38-D40) | deleted | `retrieve_quota`, `retrieve_floor_then_pool`, `--candidate-quota`, `--candidate-floor`, `db.chunk_texts_with_counts` and `tests/test_quota.py` (9 tests) gone; run files and D38-D40 kept as evidence | **DONE** |
 | remove rejected read-time expansion (D43) | deleted | `retrieve_expanded`, `_merge_texts`, `_passage_tokens`, `--candidate-neighbours`, `db.chunk_neighbourhood` and `tests/test_expand.py` (12 tests) gone; both run files and D43 kept as evidence, code at `aec3544` | **DONE** |
+| provider-independent generation path (D44) | adapter added, 429 retry cut | `GENERATOR=openai` builds `packages/core/models/openai_compatible.py` (stdlib HTTP, `/chat/completions`, temperature 0, optional JSON mode); prompt, JSON contract, citation validation and cache unchanged, Gemini stays the default; 14 fake-transport tests plus a loopback endpoint probe; a 429 is now recorded, not retried | **DONE** |
+| k=40 answer arm through the new path (D44) | run 2026-12-06 | `docs/runs/20261206T162447Z-clause40-answers-openai.json`: local Ollama 0.40.21, `clauselens-qwen3b` (qwen2.5:3b-instruct, num_ctx 16384), 20/20 answered; 15 of 20 rows were cache hits because the gold set asks 6 distinct questions; Gemini at k=40 stays `TODO` | **DONE** |
 | read-time neighbour-window expansion (D43) | D43 not adopted | pooled N=20 selection unchanged; merged neighbourhood keeps page `recall@40` 0.4000 (12/30) and lifts `span_recall@40` 7/30 → 10/30 (g011, g016, g022; exact McNemar p=0.2500), `span_coverage@40` 0.5421 → 0.6511, `span/given-page` 0.5833 → 0.8333; median passage tokens 6,151 → 15,665.5 (2.55×), over the pre-registered 2.5× cap | **REJECTED on cost** |
 | remove rejected normalised stage two (D42) | deleted | `retrieve_normalised`, `_normalise_per_contract`, `--candidate-normalise`, the `normalise` plumbing, `db.chunk_texts_with_counts` and `tests/test_normalised.py` (8 tests) gone; run file and D42 kept as evidence | **DONE** |
 | floor + fill at N=30 (D40), the rule's own regime | D40 not adopted | `recall@40` 0.3333 in both arms (1 vs 1 page, p=1.0000); `span_recall@40` 5/30 pooled vs 4/30 floor (1 vs 0, p=1.0000); MRR 0.1193 → 0.0942, span MRR 0.0711 → 0.0260; `identified@40` 21 → 25, which is stage-one's own 25/30 | **REJECTED** |

@@ -203,12 +203,21 @@ app = FastAPI(
 @app.get("/health")
 def health(conn: Conn) -> dict[str, Any]:
     """Cheap readiness probe: database reachable, what is loaded, whether answers can be generated."""
+    provider = settings.generator()
+    generation_model = (
+        settings.openai_model()
+        if provider == "openai"
+        else settings.gemini_model()
+        if settings.has_gemini_key()
+        else None
+    )
     return {
         "status": "ok",
         "chunks": db.count_chunks(conn),
         "embed_model": settings.embed_model(),
-        "generation_enabled": settings.has_gemini_key(),
-        "generation_model": settings.gemini_model() if settings.has_gemini_key() else None,
+        "generation_provider": provider,
+        "generation_enabled": bool(generation_model),
+        "generation_model": generation_model or None,
         "prompt_version": PROMPT_VERSION,
     }
 
@@ -230,10 +239,15 @@ def ask(request: AskRequest, conn: Conn) -> AskResponse:
     grounded: bool | None = None
     generation_ms: int | None = None
 
-    model = get_model()
+    try:
+        model = get_model()
+    except MissingKeyError as exc:
+        model = None
+        answer_error = f"generation unavailable: {exc}"
     if model is None:
-        answer_error = (
-            "generation unavailable: GEMINI_API_KEY is empty. Put it in .env and restart the "
+        answer_error = answer_error or (
+            "generation unavailable: no model is configured. Set GEMINI_API_KEY, or "
+            "GENERATOR=openai with OPENAI_BASE_URL and OPENAI_MODEL, in .env and restart the "
             "API; the citations below are retrieved but no answer was generated from them."
         )
     else:

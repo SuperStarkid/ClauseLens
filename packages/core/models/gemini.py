@@ -51,6 +51,8 @@ def _retry_after_seconds(exc: Exception) -> float:
 class GeminiModel:
     """Thin wrapper over `google-genai`'s `models.generate_content`."""
 
+    provider = "gemini"
+
     def __init__(
         self,
         model_name: str | None = None,

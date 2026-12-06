@@ -167,7 +167,8 @@ def generate_answer(
     model = model or get_model()
     if model is None:
         raise MissingKeyError(
-            "GEMINI_API_KEY is not set. Put it in .env (see .env.example) and restart the API."
+            "no generation model is configured: set GEMINI_API_KEY, or GENERATOR=openai with "
+            "OPENAI_BASE_URL and OPENAI_MODEL (see .env.example), and restart the API."
         )
 
     started = time.perf_counter()
@@ -202,13 +203,21 @@ def main(argv: list[str] | None = None) -> int:
         print(build_prompt(args.question, hits))
         return 0
 
-    if not settings.has_gemini_key():
-        print("GEMINI_API_KEY is empty: retrieval works, generation cannot run.")
-        print("Put the key in .env (see .env.example) and re-run.")
+    try:
+        model = get_model()
+    except MissingKeyError as exc:
+        print(f"generation unavailable: {exc}")
+        return 1
+    if model is None:
+        print("no generation model is configured: retrieval works, generation cannot run.")
+        print(
+            "Set GEMINI_API_KEY, or GENERATOR=openai with OPENAI_BASE_URL and OPENAI_MODEL, "
+            "in .env (see .env.example) and re-run."
+        )
         return 1
 
     try:
-        answer = generate_answer(args.question, hits)
+        answer = generate_answer(args.question, hits, model=model)
     except (MissingKeyError, ModelError) as exc:
         print(f"generation failed: {exc}")
         return 1

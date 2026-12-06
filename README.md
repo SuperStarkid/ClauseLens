@@ -15,7 +15,9 @@ Neon Postgres**: pgvector 0.8.7, `embedding vector(384)`, HNSW `vector_cosine_op
 1659 rows, 50 distinct `doc_id`, `token_count` 18–512, 0 rows over the ceiling, 0 empty `text`.
 Step 3: `services/api/app.py` serves `POST /ask`, which reuses `packages.core.retrieve`
 unchanged and returns doc/page/chunk citations. **Generation is wired (2026-11-28)**: with
-`GEMINI_API_KEY` in `.env`, `packages/core/generate.py` answers from the retrieved passages only
+`GEMINI_API_KEY` in `.env` (the default, `GENERATOR=gemini`) or any OpenAI-compatible endpoint
+(`GENERATOR=openai` with `OPENAI_BASE_URL` / `OPENAI_MODEL`, D44), `packages/core/generate.py`
+answers from the retrieved passages only
 and returns `answer`, `answer_model`, `prompt_version`, `cited_ranks` and `grounded` alongside
 the citations. Verified live on 2026-11-28: `/ask` returned a grounded answer with 4 cited
 pages (`grounded: true`, `cited_ranks: [1,2,3,4]`, `gemini-3.8-flash`). Retrieval is never
@@ -97,7 +99,8 @@ uv sync                     # base deps: pdfplumber, psycopg, pgvector, dotenv
 # later steps add: uv sync --all-groups   (torch for embeddings, Gemini SDK, FastAPI)
 
 # 2. Secrets
-cp .env.example .env        # then fill DATABASE_URL and GEMINI_API_KEY
+cp .env.example .env        # then fill DATABASE_URL and one generation provider:
+                            # GEMINI_API_KEY, or GENERATOR=openai with OPENAI_BASE_URL/OPENAI_MODEL
 ```
 
 ```bash
@@ -146,7 +149,7 @@ uv run python -m unittest discover -s tests_integration -t .   # or: make verify
 Startup loads bge-small-en-v1.5 (~10 s on CPU) before the port opens, so `retrieval_ms` measures
 the query rather than a one-off model load (observed warm: 305–352 ms including the Neon round
 trip). The model adapter is cached per process, so **restart the API after editing
-`GEMINI_API_KEY` / `GEMINI_MODEL` in `.env`**.
+`GENERATOR`, `GEMINI_API_KEY` / `GEMINI_MODEL` or the `OPENAI_*` variables in `.env`**.
 
 Generation can also be exercised without the API, which prints the answer, the model, token
 counts and the cited pages:

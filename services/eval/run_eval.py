@@ -480,13 +480,22 @@ def main(argv: list[str] | None = None) -> int:
         model = None
         print("--no-generate: running retrieval only, answer checks will be unmeasured.")
     else:
-        model = get_model()
+        try:
+            model = get_model()
+        except MissingKeyError as exc:
+            model = None
+            print(f"generation unavailable: {exc}")
         if model is not None and hasattr(model, "max_attempts"):
-            # The free tier counts requests, not tokens: a retry spends another item's slot in
-            # the 20/day allowance (measured 2026-11-30, D28). An eval run gets one per item.
+            # One request per item is the recorded run's rule, not the provider's: a retry hides
+            # whether the first call would have produced an answer (D28), and on Gemini's free
+            # tier it also spends another item's slot in the 20/day allowance. D44 keeps the
+            # same one-attempt policy for the quota-free arm so the arms stay comparable.
             model.max_attempts = 1
         if model is None:
-            print("GEMINI_API_KEY is empty: running retrieval only, answer checks will be unmeasured.")
+            print(
+                "no generation model is configured: running retrieval only, answer checks "
+                "will be unmeasured."
+            )
 
     cache_root = Path(args.cache_dir) if args.cache_dir else None
     started = time.perf_counter()
@@ -641,6 +650,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "generation": {
             "enabled": model is not None,
+            "provider": getattr(model, "provider", None),
             "model": getattr(model, "name", None),
             "prompt_version": PROMPT_VERSION if model is not None else None,
             "temperature": 0.0 if model is not None else None,
