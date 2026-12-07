@@ -111,15 +111,6 @@ main { padding-block: 48px 80px; }
 .panel h2 { font: 400 24px/1.2 var(--serif); }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
-.document-count {
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--quiet);
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
 .upload-control {
   display: flex;
   align-items: center;
@@ -186,7 +177,7 @@ code { font-size: .92em; color: var(--accent); }
 .reading-room { min-width: 0; padding: 28px; }
 .ask .row { margin-top: 16px; }
 
-textarea, select {
+select {
   display: block;
   min-width: 0;
   max-width: 100%;
@@ -196,9 +187,6 @@ textarea, select {
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-
-textarea { width: 100%; min-height: 92px; padding: 12px 16px; resize: vertical; }
-textarea::placeholder { color: var(--muted); opacity: 1; }
 
 .question-actions, .examples, .chips, .answer-head, .passage-head {
   display: flex;
@@ -211,24 +199,9 @@ textarea::placeholder { color: var(--muted); opacity: 1; }
 .question-actions select { font-size: 14px; }
 .examples { margin-top: 16px; }
 
-.primary-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 8px 16px;
-  margin-inline-start: auto;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--card);
-  background: var(--accent);
-  font-weight: 600;
-}
+.ask-submit { margin-inline-start: auto; }
 
-.primary-button:hover:enabled { background: var(--accent-hover); }
-
-.chip, .page-chip {
+.page-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -241,8 +214,7 @@ textarea::placeholder { color: var(--muted); opacity: 1; }
   text-decoration: none;
 }
 
-.chip:hover:enabled, .page-chip:hover { border-color: var(--accent); color: var(--accent); }
-.document-list .chip { border-color: transparent; }
+.page-chip:hover { border-color: var(--accent); color: var(--accent); }
 
 .answer-empty {
   display: grid;
@@ -326,5 +298,5 @@ textarea::placeholder { color: var(--muted); opacity: 1; }
 @media (max-width: 360px) {
   .workspace-label { font-size: 12px; }
   .wordmark { font-size: 20px; gap: 8px; }
-  .primary-button { margin-inline-start: 0; }
+  .ask-submit { margin-inline-start: 0; }
 }

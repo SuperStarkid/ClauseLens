@@ -130,13 +130,13 @@ curl -s -X POST 127.0.0.1:8000/ask -H 'content-type: application/json' \
 ```bash
 # 5. Web UI (Next.js App Router). It proxies /api/ask to the FastAPI service, so start the
 #    API first; API_BASE_URL overrides http://127.0.0.1:8000 if the API lives elsewhere.
-cd apps/web && bun install && bun run dev      # http://127.0.0.1:3000
+cd apps/web && npm ci && npm run dev          # http://127.0.0.1:3000
 
 # apps/web/dev/stub_api.py answers /ask with a fixed grounded response, so the answer card can
 # be checked with no API key or generation quota; a question containing "error" returns the
 # answer_error card. Next runs one dev server per app, so stop the real one first.
 #   uv run python apps/web/dev/stub_api.py                    # http://127.0.0.1:8001
-#   cd apps/web && API_BASE_URL=http://127.0.0.1:8001 bun run dev
+#   cd apps/web && API_BASE_URL=http://127.0.0.1:8001 npm run dev
 ```
 
 ```bash
@@ -144,7 +144,7 @@ cd apps/web && bun install && bun run dev      # http://127.0.0.1:3000
 uv run python -m unittest discover -s tests -t .   # or: make test
 
 # 7. Milestone B integration checks. `httpx` is in the `test` group:
-#    uv sync --group test. The data and UI checks need DATABASE_URL and Bun;
+#    uv sync --group test. The data and UI checks need DATABASE_URL and Node.js;
 #    the checks that need neither run now.
 uv run python -m unittest discover -s tests_integration -t .   # or: make verify-b
 ```

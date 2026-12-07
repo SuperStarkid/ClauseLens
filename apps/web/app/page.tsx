@@ -1,5 +1,8 @@
 "use client";
 
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { TextArea } from "@astryxdesign/core/TextArea";
 import { useEffect, useState } from "react";
 
 /** Mirrors services/api/app.py's response models. Kept local: the UI should fail loudly if
@@ -277,7 +280,7 @@ export default function Page() {
                 <div className="panel-heading">
                   <h2 id="documents-heading">Your documents</h2>
                   {documents !== null && (
-                    <span className="document-count">{documents.length}</span>
+                    <Badge label={documents.length} />
                   )}
                 </div>
                 <label className="upload-control" htmlFor="pdf">
@@ -342,15 +345,15 @@ export default function Page() {
                             {doc.name}
                             <small>{documentExtent(doc)}</small>
                           </span>
-                          <button
-                            type="button"
-                            className="chip"
-                            disabled={uploading || loading}
-                            aria-label={`Remove ${doc.name}`}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            isDisabled={uploading || loading}
+                            label={`Remove ${doc.name}`}
                             onClick={() => void removeDocument(doc.id)}
                           >
                             Remove
-                          </button>
+                          </Button>
                         </li>
                       ))}
                     </ul>
@@ -401,20 +404,20 @@ export default function Page() {
             aria-labelledby="question-heading"
           >
             <form className="ask" onSubmit={ask}>
-              <h2 id="question-heading">
-                <label htmlFor="question">Ask a question</label>
-              </h2>
+              <h2 id="question-heading">Ask a question</h2>
               <div className="row">
-                <textarea
-                  id="question"
+                <TextArea
+                  label="Ask a question"
+                  isLabelHidden
+                  width="100%"
                   value={question}
-                  onChange={(event) => setQuestion(event.target.value)}
+                  onChange={setQuestion}
                   placeholder={
                     UPLOADS
                       ? "What would you like to find out?"
                       : "What law governs this agreement?"
                   }
-                  maxLength={2000}
+                  htmlMaxLength={2000}
                   autoComplete="off"
                   rows={2}
                 />
@@ -435,30 +438,29 @@ export default function Page() {
                     </option>
                   ))}
                 </select>
-                <button
+                <Button
                   type="submit"
-                  className="primary-button"
-                  disabled={
-                    loading ||
+                  className="ask-submit"
+                  variant="primary"
+                  size="lg"
+                  label={loading ? "Asking…" : "Ask question"}
+                  isLoading={loading}
+                  isDisabled={
                     uploading ||
                     question.trim().length < 3 ||
                     (UPLOADS && !documents?.length)
                   }
-                >
-                  {loading ? "Asking…" : "Ask question"}{" "}
-                  <span aria-hidden="true">→</span>
-                </button>
+                />
               </div>
               <div className="examples">
                 {(UPLOADS ? WORKSPACE_EXAMPLES : EXAMPLES).map((example) => (
-                  <button
+                  <Button
                     key={example}
-                    type="button"
-                    className="chip"
+                    label={example}
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setQuestion(example)}
-                  >
-                    {example}
-                  </button>
+                  />
                 ))}
               </div>
             </form>
