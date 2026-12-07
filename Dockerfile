@@ -18,6 +18,7 @@ COPY packages packages
 COPY services services
 COPY --from=web /web/.next apps/web/.next
 COPY --from=web /web/node_modules apps/web/node_modules
+COPY --from=web /web/public apps/web/public
 COPY apps/web/package.json apps/web/package.json
 ENV NEXT_PUBLIC_CLAUSELENS_UPLOADS=1 API_BASE_URL=http://127.0.0.1:8000
 CMD ["bash", "services/api/start-hosted.sh"]

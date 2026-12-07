@@ -1,17 +1,16 @@
 :root {
-  --ink: #232620;
-  --muted: #64665e;
-  --paper: #f6f4ee;
-  --card: #fffefa;
-  --quiet: #eeece3;
-  --line: #dbd8cd;
-  --accent: #8c3e28;
-  --accent-hover: #722f1d;
-  --focus: #a4543d;
-  --forest: #293831;
+  --ink: #2e281f;
+  --muted: #625646;
+  --paper: #f5eee1;
+  --card: #faf4e9;
+  --quiet: #ede3d0;
+  --line: #cfbfa7;
+  --accent: #783e29;
+  --focus: #8d4c34;
+  --forest: #423227;
   --forest-text: #f6f4eb;
-  --forest-muted: #d0dacf;
-  --radius: 12px;
+  --forest-muted: #e3d5bc;
+  --radius: 4px;
   --serif: Georgia, "Times New Roman", serif;
 }
 
@@ -36,10 +35,15 @@ a { color: inherit; }
   margin-inline: auto;
 }
 
-.topbar { border-bottom: 1px solid var(--line); }
+.topbar {
+  position: relative;
+  z-index: 1;
+  background: #eee1c5;
+  border-bottom: 1px solid var(--line);
+}
 
 .topbar-inner {
-  min-height: 68px;
+  min-height: 76px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -74,14 +78,67 @@ a { color: inherit; }
 
 .brand-mark::before { top: 12px; width: 12px; }
 .brand-mark::after { top: 19px; width: 8px; }
-.workspace-label { color: var(--muted); font-size: 14px; }
+.topbar-nav { display: flex; gap: 28px; font: 16px/1.2 var(--serif); }
+.topbar-nav a { text-decoration: none; }
+.topbar-nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.topbar-action, .hero-action {
+  display: inline-flex;
+  gap: 16px;
+  align-items: center;
+  border-radius: 24px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.topbar-action { padding: 8px 16px; border: 1px solid var(--ink); }
+.topbar-action:hover { background: var(--quiet); }
+.hero-action { padding: 12px 20px; margin-top: 24px; background: var(--ink); color: var(--paper); }
+.hero-action:hover { background: var(--accent); }
 
-main { padding-block: 48px 80px; }
+.editorial-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 568px;
+  display: flex;
+  align-items: center;
+  background: #eee1c5;
+  border-bottom: 1px solid var(--line);
+}
+
+.editorial-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 26%;
+  background: url("/images/clauselens-archive.webp") center right / cover no-repeat;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(to right, transparent, #000 26%);
+}
+
+.hero-content { padding-block: 56px 72px; }
+.hero-lead, .hero-display { display: block; }
+.hero-lead { margin-inline-start: 8px; font: italic 400 clamp(32px, 4.5vw, 60px)/1 var(--serif); }
+.hero-display {
+  margin-top: 4px;
+  font-size: clamp(78px, 11vw, 162px);
+  font-weight: 750;
+  line-height: .92;
+  letter-spacing: -.055em;
+}
+.hero-note {
+  max-width: 34ch;
+  margin-top: 24px;
+  font: 400 20px/1.4 var(--serif);
+}
+.workspace-shell { padding-block: 52px 72px; }
+.workspace-shell, #documents-heading, #template-heading, #question-heading { scroll-margin-top: 24px; }
 .masthead { margin-bottom: 32px; }
 
-.masthead h1 {
-  font: 400 clamp(40px, 6vw, 68px)/1.03 var(--serif);
-  letter-spacing: -.05em;
+.masthead h2 {
+  font-size: clamp(32px, 4vw, 52px);
+  line-height: 1.04;
+  letter-spacing: -.045em;
 }
 
 .tagline {
@@ -288,8 +345,19 @@ select {
 
 @media (max-width: 760px) {
   .shell { width: min(540px, calc(100% - 32px)); }
-  .topbar-inner { min-height: 60px; }
-  main { padding-block: 32px 48px; }
+  .topbar-inner { min-height: 64px; }
+  .topbar-nav { display: none; }
+  .editorial-hero { min-height: 640px; align-items: flex-start; }
+  .editorial-hero::before {
+    inset: 232px 0 0;
+    background-position: bottom right;
+    mask-image: linear-gradient(to bottom, transparent, #000 26%);
+  }
+  .hero-content { padding-block: 40px 0; }
+  .hero-display { font-size: clamp(60px, 12vw, 96px); }
+  .hero-note { font-size: 17px; margin-top: 16px; }
+  .hero-action { margin-top: 16px; }
+  .workspace-shell { padding-block: 32px 48px; }
   .masthead { margin-bottom: 24px; }
   .workspace-grid, .workspace-grid.corpus { grid-template-columns: minmax(0, 1fr); }
   .reading-room, .panel { padding: 20px; }
@@ -297,7 +365,7 @@ select {
 }
 
 @media (max-width: 360px) {
-  .workspace-label { font-size: 12px; }
+  .topbar-action { font-size: 12px; }
   .wordmark { font-size: 20px; gap: 8px; }
   .ask-submit { margin-inline-start: 0; }
 }

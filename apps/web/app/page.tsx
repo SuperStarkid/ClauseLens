@@ -255,355 +255,391 @@ export default function Page() {
             <span className="brand-mark" aria-hidden="true" />
             ClauseLens
           </a>
-          <span className="workspace-label">
-            {UPLOADS ? "Document workspace" : "Contract workspace"}
-          </span>
+          <nav className="topbar-nav" aria-label="Workspace">
+            {UPLOADS && <a href="#documents-heading">Documents</a>}
+            <a href="#question-heading">Ask</a>
+            {UPLOADS && <a href="#template-heading">Fill a form</a>}
+          </nav>
+          <a className="topbar-action" href="#workspace">
+            Open workspace
+          </a>
         </div>
       </header>
-      <main className="shell">
-        <div className="masthead">
-          <h1>{UPLOADS ? "Ask your documents" : "Ask the contracts"}</h1>
-          <p className="tagline">
-            {UPLOADS
-              ? "Find answers with source citations, or use your documents to fill a form."
-              : "Find answers across 50 commercial contracts with citations to the source pages."}
-          </p>
-        </div>
+      <main>
+        <section className="editorial-hero" aria-labelledby="hero-title">
+          <div className="shell hero-content">
+            <h1 id="hero-title">
+              <span className="hero-lead">Read the</span>
+              <span className="hero-display">fine print.</span>
+            </h1>
+            <p className="hero-note">
+              {UPLOADS
+                ? "Ask questions, follow answers back to their sources, and fill forms from the documents you upload."
+                : "Search 50 commercial contracts and trace each answer to the source page."}
+            </p>
+            <a
+              className="hero-action"
+              href={UPLOADS ? "#documents-heading" : "#question-heading"}
+            >
+              {UPLOADS ? "Add a document" : "Ask a question"}{" "}
+              <span aria-hidden="true">↘</span>
+            </a>
+          </div>
+        </section>
+        <div className="shell workspace-shell" id="workspace">
+          <div className="masthead">
+            <h2>{UPLOADS ? "Ask your documents" : "Ask the contracts"}</h2>
+            <p className="tagline">
+              {UPLOADS
+                ? "Find answers with source citations, or use your documents to fill a form."
+                : "Find answers across 50 commercial contracts with citations to the source pages."}
+            </p>
+          </div>
 
-        <div className={UPLOADS ? "workspace-grid" : "workspace-grid corpus"}>
-          {UPLOADS && (
-            <aside className="library" aria-label="Document tools">
-              <section
-                className="panel documents"
-                aria-labelledby="documents-heading"
-              >
-                <div className="panel-heading">
-                  <h2 id="documents-heading">Your documents</h2>
-                  {documents !== null && (
-                    <Badge label={documents.length} />
-                  )}
-                </div>
-                <label className="upload-control" htmlFor="pdf">
-                  <span className="plus" aria-hidden="true">
-                    +
-                  </span>
-                  <span>
-                    {uploading
-                      ? "Updating workspace…"
-                      : "Add a source document"}
-                  </span>
-                </label>
-                <input
-                  id="pdf"
-                  className="file-input"
-                  type="file"
-                  aria-describedby="source-help"
-                  accept=".pdf,.docx,.txt"
-                  disabled={uploading || loading || documents === null}
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    if (file) void upload(file);
-                  }}
-                />
-                <p className="muted small file-help" id="source-help">
-                  PDF, DOCX, or TXT, up to 10 MB
-                </p>
-                <div role="status">
-                  {documentError && (
-                    <p className="notice error">{documentError}</p>
-                  )}
-                  {documents === null && !documentError && (
-                    <p className="muted small">Loading your documents…</p>
-                  )}
-                </div>
-                {!!documents?.length && (
-                  <>
-                    <label className="field-label" htmlFor="document-scope">
-                      Use as sources
-                    </label>
-                    <select
-                      id="document-scope"
-                      value={selected}
-                      disabled={loading || uploading}
-                      onChange={(event) => {
-                        setSelected(event.target.value);
-                        setResult(null);
-                      }}
-                    >
-                      <option value="">All uploaded documents</option>
-                      {documents.map((doc) => (
-                        <option key={doc.id} value={doc.id}>
-                          {doc.name}
-                        </option>
-                      ))}
-                    </select>
-                    <ul className="document-list">
-                      {documents.map((doc) => (
-                        <li key={doc.id}>
-                          <span className="document-name">
-                            {doc.name}
-                            <small>{documentExtent(doc)}</small>
-                          </span>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            isDisabled={uploading || loading}
-                            label={`Remove ${doc.name}`}
-                            onClick={() => void removeDocument(doc.id)}
-                          >
-                            Remove
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </section>
-              <section
-                className="panel template"
-                aria-labelledby="template-heading"
-              >
-                <h2 id="template-heading">Fill a template</h2>
-                <p className="muted small" id="template-help">
-                  Use a fillable PDF or a Word file with placeholders like{" "}
-                  <code>{"{{ full_name }}"}</code>.
-                </p>
-                <label className="upload-control secondary" htmlFor="template">
-                  Choose a template
-                </label>
-                <input
-                  id="template"
-                  className="file-input"
-                  type="file"
-                  accept=".pdf,.docx"
-                  disabled={uploading || loading || !documents?.length}
-                  aria-describedby="template-help"
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    if (file) void fill(file);
-                  }}
-                />
-                {!documents?.length && (
-                  <p className="muted small file-help">
-                    Add a source document first.
-                  </p>
-                )}
-                {fillStatus && (
-                  <p className="muted small" role="status">
-                    {fillStatus}
-                  </p>
-                )}
-              </section>
-            </aside>
-          )}
-
-          <section
-            className="panel reading-room"
-            aria-labelledby="question-heading"
-          >
-            <form className="ask" onSubmit={ask}>
-              <h2 id="question-heading">Ask a question</h2>
-              <div className="row">
-                <TextArea
-                  label="Ask a question"
-                  isLabelHidden
-                  width="100%"
-                  value={question}
-                  onChange={setQuestion}
-                  placeholder={
-                    UPLOADS
-                      ? "What would you like to find out?"
-                      : "What law governs this agreement?"
-                  }
-                  htmlMaxLength={2000}
-                  autoComplete="off"
-                  rows={2}
-                />
-              </div>
-              <div className="question-actions">
-                <label className="field-label" htmlFor="passage-count">
-                  Passages
-                </label>
-                <select
-                  id="passage-count"
-                  value={k}
-                  onChange={(event) => setK(event.target.value)}
+          <div className={UPLOADS ? "workspace-grid" : "workspace-grid corpus"}>
+            {UPLOADS && (
+              <aside className="library" aria-label="Document tools">
+                <section
+                  className="panel documents"
+                  aria-labelledby="documents-heading"
                 >
-                  <option value="">Default</option>
-                  {[3, 5, 8].map((value) => (
-                    <option key={value} value={value}>
-                      top {value}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  type="submit"
-                  className="ask-submit"
-                  variant="primary"
-                  size="lg"
-                  label={loading ? "Asking…" : "Ask question"}
-                  isLoading={loading}
-                  isDisabled={
-                    uploading ||
-                    question.trim().length < 3 ||
-                    (UPLOADS && !documents?.length)
-                  }
-                />
-              </div>
-              <div className="examples">
-                {(UPLOADS ? WORKSPACE_EXAMPLES : EXAMPLES).map((example) => (
-                  <Button
-                    key={example}
-                    label={example}
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setQuestion(example)}
-                  />
-                ))}
-              </div>
-            </form>
-
-            {(loading || error) && (
-              <div className="status" role="status" aria-live="polite">
-                {loading && (
-                  <p className="muted">
-                    Retrieving passages, then generating an answer…
-                  </p>
-                )}
-                {error && (
-                  <div className="notice error">
-                    <strong>Request failed.</strong> {error}
+                  <div className="panel-heading">
+                    <h2 id="documents-heading">Your documents</h2>
+                    {documents !== null && <Badge label={documents.length} />}
                   </div>
-                )}
-              </div>
-            )}
-
-            {!result && !loading && !error && (
-              <div className="answer-empty">
-                <span className="paper-mark" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <div>
-                  <h3>Answers with sources</h3>
-                  <p>
-                    {UPLOADS && !documents?.length
-                      ? "Add a document, then ask a question to see the answer and its supporting passages."
-                      : "Ask a question to see the answer and the passages it draws from."}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {result && (
-              <section className="result">
-                {result.answer ? (
-                  <article className="answer">
-                    <div className="answer-head">
-                      <span
-                        className={result.grounded ? "badge ok" : "badge warn"}
-                      >
-                        {result.grounded
-                          ? "Citations included"
-                          : "No citations"}
-                      </span>
-                    </div>
-                    <p>{result.answer}</p>
-                  </article>
-                ) : (
-                  <div className="notice warn">
-                    <strong>No answer generated.</strong>{" "}
-                    {result.answer_error ??
-                      "The response contained neither an answer nor an error."}
-                    <span className="muted">
-                      {" "}
-                      The retrieved passages below are still what the service
-                      would answer from.
+                  <label className="upload-control" htmlFor="pdf">
+                    <span className="plus" aria-hidden="true">
+                      +
                     </span>
+                    <span>
+                      {uploading
+                        ? "Updating workspace…"
+                        : "Add a source document"}
+                    </span>
+                  </label>
+                  <input
+                    id="pdf"
+                    className="file-input"
+                    type="file"
+                    aria-describedby="source-help"
+                    accept=".pdf,.docx,.txt"
+                    disabled={uploading || loading || documents === null}
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) void upload(file);
+                    }}
+                  />
+                  <p className="muted small file-help" id="source-help">
+                    PDF, DOCX, or TXT, up to 10 MB
+                  </p>
+                  <div role="status">
+                    {documentError && (
+                      <p className="notice error">{documentError}</p>
+                    )}
+                    {documents === null && !documentError && (
+                      <p className="muted small">Loading your documents…</p>
+                    )}
                   </div>
-                )}
-
-                <div className="cited-pages">
-                  <h3>Sources cited</h3>
-                  {result.cited_ranks.length > 0 ? (
-                    <ul className="chips">
-                      {result.cited_ranks.map((rank) => {
-                        const citation = result.citations[rank - 1];
-                        if (!citation) return null;
-                        return (
-                          <li key={rank}>
-                            <a href={`#passage-${rank}`} className="page-chip">
-                              <span className="rank">[{rank}]</span>{" "}
-                              {UPLOADS
-                                ? citation.doc_id
-                                : shortDoc(citation.doc_id)}{" "}
-                              {citation.locator ?? `p${citation.page}`}
-                            </a>
+                  {!!documents?.length && (
+                    <>
+                      <label className="field-label" htmlFor="document-scope">
+                        Use as sources
+                      </label>
+                      <select
+                        id="document-scope"
+                        value={selected}
+                        disabled={loading || uploading}
+                        onChange={(event) => {
+                          setSelected(event.target.value);
+                          setResult(null);
+                        }}
+                      >
+                        <option value="">All uploaded documents</option>
+                        {documents.map((doc) => (
+                          <option key={doc.id} value={doc.id}>
+                            {doc.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ul className="document-list">
+                        {documents.map((doc) => (
+                          <li key={doc.id}>
+                            <span className="document-name">
+                              {doc.name}
+                              <small>{documentExtent(doc)}</small>
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              isDisabled={uploading || loading}
+                              label={`Remove ${doc.name}`}
+                              onClick={() => void removeDocument(doc.id)}
+                            >
+                              Remove
+                            </Button>
                           </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <p className="muted">
-                      {result.answer
-                        ? "The answer cited no retrieved passage."
-                        : "No answer, so no pages were cited."}
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </section>
+                <section
+                  className="panel template"
+                  aria-labelledby="template-heading"
+                >
+                  <h2 id="template-heading">Fill a template</h2>
+                  <p className="muted small" id="template-help">
+                    Use a fillable PDF or a Word file with placeholders like{" "}
+                    <code>{"{{ full_name }}"}</code>.
+                  </p>
+                  <label
+                    className="upload-control secondary"
+                    htmlFor="template"
+                  >
+                    Choose a template
+                  </label>
+                  <input
+                    id="template"
+                    className="file-input"
+                    type="file"
+                    accept=".pdf,.docx"
+                    disabled={uploading || loading || !documents?.length}
+                    aria-describedby="template-help"
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) void fill(file);
+                    }}
+                  />
+                  {!documents?.length && (
+                    <p className="muted small file-help">
+                      Add a source document first.
                     </p>
                   )}
-                </div>
-
-                <h3>
-                  Retrieved passages{" "}
-                  <span className="muted small">
-                    ({result.citations.length})
-                  </span>
-                </h3>
-                <ol className="passages">
-                  {result.citations.map((citation) => (
-                    <li
-                      key={citation.chunk_id}
-                      id={`passage-${citation.rank}`}
-                      className={
-                        cited.has(citation.rank) ? "passage cited" : "passage"
-                      }
-                    >
-                      <div className="passage-head">
-                        <span className="rank">[{citation.rank}]</span>
-                        <span className="doc" title={citation.doc_id}>
-                          {UPLOADS
-                            ? citation.doc_id
-                            : shortDoc(citation.doc_id)}
-                        </span>
-                        <span className="page">
-                          {citation.locator ?? `page ${citation.page}`}
-                        </span>
-                        {cited.has(citation.rank) && (
-                          <span className="badge ok small">cited</span>
-                        )}
-                      </div>
-                      <p className="text">{citation.text}</p>
-                    </li>
-                  ))}
-                </ol>
-
-                <details className="timings muted small">
-                  <summary>Run details</summary>
-                  <p>
-                    Retrieval {result.retrieval_ms} ms
-                    {generationLabel ? ` · generation ${generationLabel}` : ""}
-                    {result.answer_model ? ` · ${result.answer_model}` : ""}
-                  </p>
-                </details>
-              </section>
+                  {fillStatus && (
+                    <p className="muted small" role="status">
+                      {fillStatus}
+                    </p>
+                  )}
+                </section>
+              </aside>
             )}
-          </section>
+
+            <section
+              className="panel reading-room"
+              aria-labelledby="question-heading"
+            >
+              <form className="ask" onSubmit={ask}>
+                <h2 id="question-heading">Ask a question</h2>
+                <div className="row">
+                  <TextArea
+                    label="Ask a question"
+                    isLabelHidden
+                    width="100%"
+                    value={question}
+                    onChange={setQuestion}
+                    placeholder={
+                      UPLOADS
+                        ? "What would you like to find out?"
+                        : "What law governs this agreement?"
+                    }
+                    htmlMaxLength={2000}
+                    autoComplete="off"
+                    rows={2}
+                  />
+                </div>
+                <div className="question-actions">
+                  <label className="field-label" htmlFor="passage-count">
+                    Passages
+                  </label>
+                  <select
+                    id="passage-count"
+                    value={k}
+                    onChange={(event) => setK(event.target.value)}
+                  >
+                    <option value="">Default</option>
+                    {[3, 5, 8].map((value) => (
+                      <option key={value} value={value}>
+                        top {value}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="submit"
+                    className="ask-submit"
+                    variant="primary"
+                    size="lg"
+                    label={loading ? "Asking…" : "Ask question"}
+                    isLoading={loading}
+                    isDisabled={
+                      uploading ||
+                      question.trim().length < 3 ||
+                      (UPLOADS && !documents?.length)
+                    }
+                  />
+                </div>
+                <div className="examples">
+                  {(UPLOADS ? WORKSPACE_EXAMPLES : EXAMPLES).map((example) => (
+                    <Button
+                      key={example}
+                      label={example}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setQuestion(example)}
+                    />
+                  ))}
+                </div>
+              </form>
+
+              {(loading || error) && (
+                <div className="status" role="status" aria-live="polite">
+                  {loading && (
+                    <p className="muted">
+                      Retrieving passages, then generating an answer…
+                    </p>
+                  )}
+                  {error && (
+                    <div className="notice error">
+                      <strong>Request failed.</strong> {error}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!result && !loading && !error && (
+                <div className="answer-empty">
+                  <span className="paper-mark" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <div>
+                    <h3>Answers with sources</h3>
+                    <p>
+                      {UPLOADS && !documents?.length
+                        ? "Add a document, then ask a question to see the answer and its supporting passages."
+                        : "Ask a question to see the answer and the passages it draws from."}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {result && (
+                <section className="result">
+                  {result.answer ? (
+                    <article className="answer">
+                      <div className="answer-head">
+                        <span
+                          className={
+                            result.grounded ? "badge ok" : "badge warn"
+                          }
+                        >
+                          {result.grounded
+                            ? "Citations included"
+                            : "No citations"}
+                        </span>
+                      </div>
+                      <p>{result.answer}</p>
+                    </article>
+                  ) : (
+                    <div className="notice warn">
+                      <strong>No answer generated.</strong>{" "}
+                      {result.answer_error ??
+                        "The response contained neither an answer nor an error."}
+                      <span className="muted">
+                        {" "}
+                        The retrieved passages below are still what the service
+                        would answer from.
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="cited-pages">
+                    <h3>Sources cited</h3>
+                    {result.cited_ranks.length > 0 ? (
+                      <ul className="chips">
+                        {result.cited_ranks.map((rank) => {
+                          const citation = result.citations[rank - 1];
+                          if (!citation) return null;
+                          return (
+                            <li key={rank}>
+                              <a
+                                href={`#passage-${rank}`}
+                                className="page-chip"
+                              >
+                                <span className="rank">[{rank}]</span>{" "}
+                                {UPLOADS
+                                  ? citation.doc_id
+                                  : shortDoc(citation.doc_id)}{" "}
+                                {citation.locator ?? `p${citation.page}`}
+                              </a>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="muted">
+                        {result.answer
+                          ? "The answer cited no retrieved passage."
+                          : "No answer, so no pages were cited."}
+                      </p>
+                    )}
+                  </div>
+
+                  <h3>
+                    Retrieved passages{" "}
+                    <span className="muted small">
+                      ({result.citations.length})
+                    </span>
+                  </h3>
+                  <ol className="passages">
+                    {result.citations.map((citation) => (
+                      <li
+                        key={citation.chunk_id}
+                        id={`passage-${citation.rank}`}
+                        className={
+                          cited.has(citation.rank) ? "passage cited" : "passage"
+                        }
+                      >
+                        <div className="passage-head">
+                          <span className="rank">[{citation.rank}]</span>
+                          <span className="doc" title={citation.doc_id}>
+                            {UPLOADS
+                              ? citation.doc_id
+                              : shortDoc(citation.doc_id)}
+                          </span>
+                          <span className="page">
+                            {citation.locator ?? `page ${citation.page}`}
+                          </span>
+                          {cited.has(citation.rank) && (
+                            <span className="badge ok small">cited</span>
+                          )}
+                        </div>
+                        <p className="text">{citation.text}</p>
+                      </li>
+                    ))}
+                  </ol>
+
+                  <details className="timings muted small">
+                    <summary>Run details</summary>
+                    <p>
+                      Retrieval {result.retrieval_ms} ms
+                      {generationLabel
+                        ? ` · generation ${generationLabel}`
+                        : ""}
+                      {result.answer_model ? ` · ${result.answer_model}` : ""}
+                    </p>
+                  </details>
+                </section>
+              )}
+            </section>
+          </div>
+          <footer className="workspace-footer muted small">
+            For informational use only. Seek qualified legal advice before
+            relying on an answer.
+          </footer>
         </div>
-        <footer className="workspace-footer muted small">
-          For informational use only. Seek qualified legal advice before relying on an answer.
-        </footer>
       </main>
     </>
   );
