@@ -47,8 +47,8 @@ from packages.core.generate import (
     PROMPT_VERSION,
     SYSTEM,
     Answer,
-    build_prompt,
     generate_answer,
+    render_prompt,
 )
 from packages.core.models import get_model
 from packages.core.models.base import MissingKeyError, ModelError
@@ -340,8 +340,8 @@ def evaluate(
                 continue
 
             if generate and model is not None:
-                prompt = build_prompt(item["question"], hits)
-                key = answer_cache.answer_cache_key(prompt, model.name, PROMPT_VERSION, SYSTEM)
+                prompt = render_prompt(item["question"], hits)
+                key = answer_cache.answer_cache_key(prompt.text, model.name, PROMPT_VERSION, SYSTEM)
                 answer = None
                 if use_cache:
                     try:

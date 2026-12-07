@@ -9,6 +9,7 @@ from packages.core.generate import (
     build_prompt,
     generate_answer,
     parse_model_json,
+    render_prompt,
 )
 from packages.core.models.base import ModelError
 from packages.core.models.stub import StubModel
@@ -50,6 +51,15 @@ class ParseModelJsonTests(unittest.TestCase):
     def test_non_numeric_citation_is_skipped(self):
         _, ranks = parse_model_json('{"answer":"ok","citations":[1,"x",null,2]}')
         self.assertEqual(ranks, [1, 2])
+
+    def test_non_array_citations_raise(self):
+        for raw in ("1", '"12"', '{"1": true}', "null"):
+            with self.subTest(raw=raw), self.assertRaisesRegex(ModelError, "must be an array"):
+                parse_model_json(f'{{"answer":"ok","citations":{raw}}}')
+
+    def test_fractional_and_nonfinite_citations_are_skipped(self):
+        _, ranks = parse_model_json('{"answer":"ok","citations":[1.9,2.0,1e999]}')
+        self.assertEqual(ranks, [2])
 
     def test_text_before_json_is_tolerated(self):
         answer, ranks = parse_model_json('Answer follows.\n{"answer":"ok","citations":[1]}')
@@ -102,6 +112,13 @@ class GenerateAnswerTests(unittest.TestCase):
     def test_empty_hits_raise(self):
         with self.assertRaises(ModelError):
             generate_answer("q", [], model=StubModel('{"answer":"x","citations":[1]}'))
+
+    def test_model_cannot_cite_a_passage_omitted_from_the_prompt(self):
+        model = StubModel('{"answer":"Answer.","citations":[2]}')
+        prompt = render_prompt("q", HITS, max_chars=5)
+        answer = generate_answer("q", HITS, model=model, prompt=prompt)
+        self.assertEqual(answer.cited_ranks, [])
+        self.assertFalse(answer.grounded)
 
 
 if __name__ == "__main__":

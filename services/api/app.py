@@ -37,12 +37,12 @@ from __future__ import annotations
 
 import os
 import time
-from contextlib import asynccontextmanager
-from typing import Annotated, Any, AsyncIterator, Iterator
+from contextlib import asynccontextmanager, closing, contextmanager
+from typing import Any, AsyncIterator, Iterator
 
 import psycopg
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field, field_validator
 
@@ -50,7 +50,7 @@ from packages.core import db, settings
 from packages.core.generate import PROMPT_VERSION, generate_answer
 from packages.core.models import get_model
 from packages.core.models.base import MissingKeyError, ModelError
-from packages.core.retrieve import DEFAULT_K, retrieve, warm
+from packages.core.retrieve import DEFAULT_CHUNK_TABLE, DEFAULT_K, retrieve, warm
 
 MAX_QUESTION_CHARS = 2000
 # D27: the default depth is 40 clause-level chunks (~6.2k passage tokens), and the deepest
@@ -139,36 +139,23 @@ def _build_pool() -> ConnectionPool:
     )
 
 
+@contextmanager
 def get_conn(request: Request) -> Iterator[psycopg.Connection]:
     """A pooled connection, or the old per-request one when `CLAUSELENS_DB_POOL=0`."""
     pool = request.app.state.pool
-    if pool is not None:
-        try:
-            with pool.connection() as conn:
-                yield conn
-        except psycopg.Error as exc:
-            raise HTTPException(
-                status_code=503, detail=f"database unavailable: {exc}"
-            ) from exc
-        return
     if request.app.state.pool_error:
         raise HTTPException(
             status_code=503,
             detail=f"database unavailable: {request.app.state.pool_error}",
         )
     try:
-        conn = db.connect()
+        connection = pool.connection() if pool is not None else closing(db.connect())
+        with connection as conn:
+            yield conn
     except SystemExit as exc:  # db.dsn() raises when DATABASE_URL is missing
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except psycopg.Error as exc:
         raise HTTPException(status_code=503, detail=f"database unavailable: {exc}") from exc
-    try:
-        yield conn
-    finally:
-        conn.close()
-
-
-Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 
 
 @asynccontextmanager
@@ -201,8 +188,13 @@ app = FastAPI(
 
 
 @app.get("/health")
-def health(conn: Conn) -> dict[str, Any]:
+def health(request: Request) -> dict[str, Any]:
     """Cheap readiness probe: database reachable, what is loaded, whether answers can be generated."""
+    with get_conn(request) as conn:
+        chunks = db.count_chunks(conn, table=DEFAULT_CHUNK_TABLE)
+    if chunks == 0:
+        raise HTTPException(status_code=503, detail=f"retrieval table {DEFAULT_CHUNK_TABLE} is empty")
+
     provider = settings.generator()
     generation_model = (
         settings.openai_model()
@@ -213,7 +205,7 @@ def health(conn: Conn) -> dict[str, Any]:
     )
     return {
         "status": "ok",
-        "chunks": db.count_chunks(conn),
+        "chunks": chunks,
         "embed_model": settings.embed_model(),
         "generation_provider": provider,
         "generation_enabled": bool(generation_model),
@@ -223,14 +215,12 @@ def health(conn: Conn) -> dict[str, Any]:
 
 
 @app.post("/ask", response_model=AskResponse)
-def ask(request: AskRequest, conn: Conn) -> AskResponse:
+def ask(request: AskRequest, http_request: Request) -> AskResponse:
     """Retrieve the top-k chunks, then answer from them and report which ones were used."""
-    started = time.perf_counter()
-    try:
+    with get_conn(http_request) as conn:
+        started = time.perf_counter()
         hits = retrieve(request.question, k=request.k, conn=conn)
-    except psycopg.Error as exc:  # connection died mid-query, e.g. Neon idle suspend
-        raise HTTPException(status_code=503, detail=f"database unavailable: {exc}") from exc
-    retrieval_ms = round((time.perf_counter() - started) * 1000)
+        retrieval_ms = round((time.perf_counter() - started) * 1000)
 
     answer: str | None = None
     answer_model: str | None = None

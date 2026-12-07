@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import socket
 import unittest
+from contextlib import contextmanager
 from unittest import mock
 
+import psycopg
 from fastapi.testclient import TestClient
 
 import services.api.app as api
 from packages.core.models.base import ModelError
+from packages.core.models.stub import StubModel
 
 HITS = [
     {
@@ -95,9 +98,22 @@ class DegradedAskTests(unittest.TestCase):
         self.enterContext(
             mock.patch.object(socket, "create_connection", _blocked_connection)
         )
-        api.app.dependency_overrides[api.get_conn] = lambda: object()
-        self.addCleanup(api.app.dependency_overrides.clear)
-        self.client = TestClient(api.app)
+        self.conn = object()
+        self.connection_in_use = False
+        pool = mock.Mock()
+        pool.connection.side_effect = self._connection
+        self.enterContext(mock.patch.object(api, "_pool_enabled", return_value=True))
+        self.enterContext(mock.patch.object(api, "_build_pool", return_value=pool))
+        self.enterContext(mock.patch.object(api, "warm"))
+        self.client = self.enterContext(TestClient(api.app))
+
+    @contextmanager
+    def _connection(self):
+        self.connection_in_use = True
+        try:
+            yield self.conn
+        finally:
+            self.connection_in_use = False
 
     def _post(self, model) -> dict:
         with (
@@ -127,6 +143,58 @@ class DegradedAskTests(unittest.TestCase):
         self.assertIsNone(body["answer"])
         self.assertIn("generation failed", body["answer_error"])
         self.assertEqual(len(body["citations"]), 2)
+
+    def test_malformed_model_citations_return_retrieved_passages(self) -> None:
+        body = self._post(StubModel('{"answer":"Answer.","citations":2}'))
+        self.assertIsNone(body["answer"])
+        self.assertIn("must be an array", body["answer_error"])
+        self.assertEqual(len(body["citations"]), 2)
+
+    def test_default_depth_and_connection_release_before_generation(self) -> None:
+        def retrieve_hits(question, *, k, conn):
+            self.assertTrue(self.connection_in_use)
+            self.assertIs(conn, self.conn)
+            self.assertEqual(k, api.DEFAULT_K)
+            return HITS
+
+        def generate(system, prompt):
+            self.assertFalse(self.connection_in_use)
+            return StubModel('{"answer":"Answer.","citations":[1]}').generate(system, prompt)
+
+        model = mock.Mock()
+        model.generate.side_effect = generate
+        with (
+            mock.patch.object(api, "retrieve", side_effect=retrieve_hits),
+            mock.patch.object(api, "get_model", return_value=model),
+        ):
+            response = self.client.post("/ask", json={"question": QUESTION["question"]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["cited_ranks"], [1])
+        self.assertFalse(self.connection_in_use)
+
+    def test_health_counts_the_active_index(self) -> None:
+        with mock.patch.object(api.db, "count_chunks", return_value=42) as count:
+            response = self.client.get("/health")
+        count.assert_called_once_with(self.conn, table=api.DEFAULT_CHUNK_TABLE)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["chunks"], 42)
+
+    def test_unpooled_query_failure_closes_connection_and_returns_503(self) -> None:
+        conn = mock.Mock()
+        with (
+            mock.patch.object(api.app.state, "pool", None),
+            mock.patch.object(api.db, "connect", return_value=conn),
+            mock.patch.object(api, "retrieve", side_effect=psycopg.OperationalError("query failed")),
+        ):
+            response = self.client.post("/ask", json=QUESTION)
+        conn.close.assert_called_once_with()
+        self.assertEqual(response.status_code, 503)
+
+    def test_health_reports_an_empty_active_index(self) -> None:
+        with mock.patch.object(api.db, "count_chunks", return_value=0):
+            response = self.client.get("/health")
+        self.assertEqual(response.status_code, 503)
+        self.assertIn(api.DEFAULT_CHUNK_TABLE, response.json()["detail"])
 
 
 if __name__ == "__main__":

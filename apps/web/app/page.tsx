@@ -68,7 +68,7 @@ function errorMessage(payload: unknown, status: number): string {
 
 export default function Page() {
   const [question, setQuestion] = useState(EXAMPLES[0]);
-  const [k, setK] = useState(8);
+  const [k, setK] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AskResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export default function Page() {
       const response = await fetch("/api/ask", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: trimmed, k }),
+        body: JSON.stringify(k ? { question: trimmed, k: Number(k) } : { question: trimmed }),
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) {
@@ -127,8 +127,9 @@ export default function Page() {
           <select
             aria-label="passages to retrieve"
             value={k}
-            onChange={(event) => setK(Number(event.target.value))}
+            onChange={(event) => setK(event.target.value)}
           >
+            <option value="">Default</option>
             {[3, 5, 8].map((value) => (
               <option key={value} value={value}>
                 top {value}
