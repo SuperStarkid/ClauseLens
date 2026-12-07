@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ClauseLens",
-  description: "Cited question answering over 50 commercial contracts (CUAD v1).",
+  description: "Ask questions about your documents, trace answers to their sources, and fill templates.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

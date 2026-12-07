@@ -121,7 +121,8 @@ def render_prompt(
         if len(text) > budget:
             text = text[:budget].rstrip() + " ..."
         used += len(text)
-        lines.append(f"[{rank}] doc_id={hit['doc_id']} page={hit['page']} chunk={hit['chunk_index']}")
+        location = hit.get("locator") or f"page={hit['page']}"
+        lines.append(f"[{rank}] doc_id={hit['doc_id']} {location} chunk={hit['chunk_index']}")
         lines.append(text)
         lines.append("")
         passage_count = rank
@@ -175,6 +176,8 @@ def generate_answer(
     hits: list[dict[str, Any]],
     model: Model | None = None,
     prompt: RenderedPrompt | None = None,
+    *,
+    extra_instruction: str = "",
 ) -> Answer:
     """Answer `question` from `hits` alone. Raises MissingKeyError / ModelError.
 
@@ -195,7 +198,8 @@ def generate_answer(
         raise ModelError("no passages fit in the generation prompt")
 
     started = time.perf_counter()
-    generation: Generation = model.generate(SYSTEM, rendered.text)
+    system = f"{SYSTEM}\n{extra_instruction}" if extra_instruction else SYSTEM
+    generation: Generation = model.generate(system, rendered.text)
     text, raw_ranks = parse_model_json(generation.text)
     last_rank = min(rendered.passage_count, len(hits))
     valid_ranks = sorted({rank for rank in raw_ranks if 1 <= rank <= last_rank})

@@ -1,5 +1,8 @@
 # ClauseLens
 
+To run an app where users upload their own PDFs and ask questions over them, see
+[Host a ClauseLens document workspace on Railway](docs/hosted-workspace.md).
+
 Cited question answering over commercial contracts, with a published evaluation harness.
 **Week 1 status: deliberately naive end-to-end baseline.** No answer verification, no
 reranking, no dashboard. Hybrid retrieval (D19) and the clause index (D27) are adopted, but
