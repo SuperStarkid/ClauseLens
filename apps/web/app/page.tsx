@@ -601,6 +601,9 @@ export default function Page() {
             )}
           </section>
         </div>
+        <footer className="workspace-footer muted small">
+          For informational use only. Seek qualified legal advice before relying on an answer.
+        </footer>
       </main>
     </>
   );

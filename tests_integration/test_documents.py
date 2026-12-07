@@ -1,8 +1,11 @@
 """Exercise the uploaded PDF API against a real PDF and a temporary SQLite index."""
 
 import io
+import sqlite3
 import tempfile
+import time
 import unittest
+from contextlib import closing
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -137,6 +140,87 @@ class DocumentWorkspaceTests(unittest.TestCase):
             self.assertEqual(
                 self.client.delete("/documents/" + uploaded.json()["id"]).status_code, 404
             )
+
+    def test_workspace_retrieval_and_abstention(self):
+        notice = self.upload("Service.pdf", "Termination notice requires thirty days.")
+        warranty = self.upload("Warranty.pdf", "The product warranty lasts five years.")
+        cases = (
+            (notice, "How much termination notice is required?", "Service.pdf"),
+            (warranty, "How much termination notice is required?", None),
+            (None, "How long does the product warranty last?", "Warranty.pdf"),
+            (None, "What is the termination arbitration forum?", None),
+            (None, "Who provides cybersecurity insurance coverage?", None),
+        )
+        with patch.object(documents, "get_model", return_value=None):
+            for doc_id, question, expected in cases:
+                with self.subTest(question=question, doc_id=doc_id):
+                    response = self.client.post("/ask", json={
+                        "question": question, "document_id": doc_id,
+                    }, auth=self.auth)
+                    self.assertEqual(response.status_code, 200)
+                    result = response.json()
+                    if expected:
+                        self.assertEqual(result["citations"][0]["doc_id"], expected)
+                        self.assertTrue(result["citations"][0]["source_verified"])
+                    else:
+                        self.assertEqual(result["citations"], [])
+                        self.assertIn("Not found", result["answer_error"])
+
+    def test_mismatched_quote_is_suppressed(self):
+        source = self.upload("Terms.pdf", "Termination notice requires thirty days.")
+        with patch.object(documents, "get_model", return_value=StubModel(
+            '{"answer":"The required notice is “ten days”.","citations":[1]}'
+        )):
+            response = self.client.post("/ask", json={
+                "question": "How much termination notice is required?", "document_id": source,
+            }, auth=self.auth)
+        body = response.json()
+        self.assertIsNone(body["answer"])
+        self.assertIn("quotation", body["answer_error"])
+
+    def test_indexed_excerpt_must_match_the_extracted_page(self):
+        source = self.upload("Terms.pdf", "Termination notice requires thirty days.")
+        with closing(sqlite3.connect(documents.app.state.db_path)) as conn, conn:
+            conn.execute("UPDATE passages SET text = ? WHERE doc_id = ?",
+                         ("Termination notice requires ten days.", source.replace("-", "")))
+        with patch.object(documents, "get_model") as model:
+            response = self.client.post("/ask", json={
+                "question": "How much termination notice is required?", "document_id": source,
+            }, auth=self.auth)
+        self.assertEqual(response.json()["citations"], [])
+        model.assert_not_called()
+
+    def test_expired_sources_are_hidden_and_cleaned(self):
+        source = self.upload("Terms.pdf", "Termination notice requires thirty days.")
+        doc_id = source.replace("-", "")
+        db_path = documents.app.state.db_path
+        with closing(sqlite3.connect(db_path)) as conn, conn:
+            conn.execute("UPDATE documents SET created_at = ? WHERE id = ?",
+                         (int(time.time()) - documents.RETENTION_SECONDS - 1, doc_id))
+        self.assertEqual(self.client.get("/documents", auth=self.auth).json(), [])
+        documents.remove_expired_documents(db_path)
+        with closing(sqlite3.connect(db_path)) as conn:
+            for table in ("documents", "passages", "extracted_sections"):
+                self.assertEqual(conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
+
+    def test_site_generation_limit_survives_workspace_switch(self):
+        payload = {"question": "How much termination notice is required?"}
+        with (
+            patch.object(documents, "SITE_GENERATIONS_PER_DAY", 1),
+            patch.object(documents, "get_model", return_value=StubModel(
+                '{"answer":"Thirty days.","citations":[1]}'
+            )),
+        ):
+            self.upload("First.pdf", "Termination notice requires thirty days.")
+            first = self.client.post("/ask", json=payload, auth=self.auth)
+            self.assertEqual(first.json()["answer"], "Thirty days.")
+            self.client.cookies.clear()
+            self.upload("Second.pdf", "Termination notice requires thirty days.")
+            second = self.client.post("/ask", json=payload, auth=self.auth)
+            self.assertIsNone(second.json()["answer"])
+            self.assertIn("generation limit", second.json()["answer_error"])
+            self.assertTrue(second.json()["citations"])
+            self.assertGreater(int(second.headers["Retry-After"]), 0)
 
     def test_upload_word_text_and_scans_with_accurate_locations(self):
         word = WordDocument()

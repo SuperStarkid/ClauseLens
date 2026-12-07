@@ -21,5 +21,8 @@ The hosted mode lets an invited user upload PDFs, Word documents, and plain text
 
 - Browser sessions have separate document collections. Each collection is tied to that browser's workspace cookie, including when public access is enabled.
 - Uploads support up to 20 documents per browser and 10 MB per file. PDFs may contain up to 100 pages, including up to 10 scanned pages. The Docker image includes English Tesseract OCR. Word files use `.docx` and text files use UTF-8 `.txt`. A 200-document limit applies across the deployment.
-- ClauseLens stores extracted text and page metadata in SQLite. Removing a document removes its stored passages. Uploads clear documents older than 30 days from the index.
+- ClauseLens holds the original upload in memory during extraction. It stores extracted sections, indexed excerpts, and page metadata in SQLite on the Railway volume.
+- Use **Remove** in **Your documents** to delete the document's extracted text and index entries from the active database. The workspace hides documents after 30 days and purges expired entries at startup, on uploads, and hourly while the service runs. Railway backups, if configured, follow the host's backup retention.
+- Generated answers and form filling share limits of 12 model requests per workspace per hour and 100 site-wide per UTC day. Search and excerpts remain available when generation reaches a limit.
+- New uploads are checked against the extracted source section before an excerpt can support generation. Quoted answer text must appear in a cited excerpt. Re-upload older documents to enable verified answers. These checks confirm text provenance, while interpretation still needs review.
 - Retrieval uses full-text ranking over the uploaded excerpts. Matching excerpts may be sent to the configured model provider. If generation is unavailable, the site can still show those excerpts.

@@ -284,6 +284,7 @@ select {
 .small { font-size: 13px; }
 .passage .text { margin-top: 8px; font: 400 16px/1.6 var(--serif); overflow-wrap: anywhere; }
 .timings { margin-top: 16px; font-variant-numeric: tabular-nums; }
+.workspace-footer { margin-top: 24px; }
 
 @media (max-width: 760px) {
   .shell { width: min(540px, calc(100% - 32px)); }

@@ -37,6 +37,7 @@ async function forward(request: NextRequest, context: RouteContext<"/api/documen
     for (const key of [
       "content-type", "www-authenticate", "set-cookie", "content-disposition",
       "x-clauselens-filled", "x-clauselens-unfilled",
+      "retry-after",
     ]) {
       const value = upstream.headers.get(key);
       if (value) responseHeaders.set(key, value);

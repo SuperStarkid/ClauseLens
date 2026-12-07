@@ -1,12 +1,14 @@
 # ClauseLens
 
-To run an app where users upload their own PDFs and ask questions over them, see
-[Host a ClauseLens document workspace on Railway](docs/hosted-workspace.md).
+ClauseLens answers questions with cited excerpts and can fill editable templates from your
+source documents. The hosted workspace searches the documents in your browser's collection.
+See the [workspace guide](docs/hosted-workspace.md) for storage, retention, and deletion.
 
-Cited question answering over commercial contracts, with a published evaluation harness.
-**Week 1 status: deliberately naive end-to-end baseline.** No answer verification, no
-reranking, no dashboard. Hybrid retrieval (D19) and the clause index (D27) are adopted, but
-only after each was measured. Citations are returned but **unverified**.
+For informational use only. Seek qualified legal advice before relying on an answer.
+
+See [the latest benchmark results](docs/results.md) for the offline CUAD clause-index
+study and the separate workspace checks. The 2/30 recall figure below is the historical
+page-window baseline. The hosted workspace uses its own scoped full-text index.
 
 Progress (field-by-field status and what remains: `docs/progress.md`): Step 1 (corpus),
 Step 2a (extraction + chunking) and Step 2b (schema, offline

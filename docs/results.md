@@ -1,5 +1,42 @@
 # Results
 
+## Current retrieval setup
+
+The hosted workspace searches the owner's uploaded documents, with an optional single-file
+scope. Its retrieval uses SQLite full-text search. The CUAD benchmark measures a separate
+hybrid retrieval path over the 50-contract corpus. The default offline CUAD path is
+`chunks_clause`, hybrid, unscoped, `k=40`, with the normal 50-deep per-signal pool.
+
+| Recorded experiment | Exact page recall | Document recall | Answer outcome |
+|---|---:|---:|---|
+| [Clause index, normal pool, 30 items across six clause types](runs/20261202T175117Z-sixtype-retrieval.json) | 11/30 (37%, 95% Wilson CI 22–54%) | 23/30 (77%) | Retrieval only |
+| [Clause index, normal pool, 20-item D44 arm](runs/20261206T162447Z-clause40-answers-openai.json) | 6/20 (30%, 95% Wilson CI 15–52%) | 14/20 (70%, 48–85%) | 20/20 answered; 2/20 span hits; 4/20 correct page citations |
+| [Clause index, fixed 60-deep pool, 30 items](runs/20261130T084706Z-clause60-fix.json) at k=40 | 16/30 (53%, 36–70%) | 22/30 (73%, 56–86%) | Retrieval only |
+| [Historical oracle, gold page supplied](runs/20261129T134037Z-oracle20.json) | Gold page supplied | Gold document supplied | 13/20 answered and 13/20 cited the gold page correctly; 7 generation failures |
+
+These small samples give wide intervals. The oracle's 13/13 conditional citation score applies
+to answered items only. D44 used `clauselens-qwen3b` through an OpenAI-compatible endpoint and
+completed all 20 items on that arm. A full 30-item paid generation run remains unmeasured here.
+
+In the D44 default-depth arm, six questions missed the document altogether and eight more
+found the document but missed the expected page. The workspace accepts an explicit document
+scope to remove the identification step when the user knows the source. Unscoped CUAD
+document-first experiments are recorded in [the run index](runs/README.md).
+
+### Workspace checks
+
+The [workspace integration fixtures](../tests_integration/test_documents.py) cover one-file
+questions, a two-file workspace, questions with no evidence, and a question whose correct file
+is outside the selected scope. These two positive and three abstention cases are regression
+checks. They measure retrieved source selection and abstention with generation disabled.
+Additional integration checks cover quote validation, retention, and the shared model limit.
+
+On the same six-clause CUAD questions and gold-set hash as the 30-item scope-free baseline,
+[supplying the correct contract](runs/20261202T180110Z-sixtype-scoped.json) yielded 30/30 exact
+pages, and [ranking 20 candidate contracts first](runs/20261203T145723Z-sixtype-twostage20.json)
+yielded 12/30. That one-item change in exact-page hits is within the uncertainty of the
+sample. The hosted workspace uses the document picker to scope retrieval when the source is known.
+
 Every number below comes from a run file committed under `docs/runs/` (the run JSON is the
 record: it carries the timestamp, model, k, gold-set hash and per-item ranks). New runs are
 written to `services/eval/runs/`, which is gitignored; a run is copied into `docs/runs/` when its
