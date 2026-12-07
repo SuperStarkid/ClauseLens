@@ -16,7 +16,7 @@ from urllib.parse import quote
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.security import HTTPBasic
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -45,7 +45,14 @@ CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(
 basic = HTTPBasic()
 
 
-def require_access(credentials: HTTPBasicCredentials = Depends(basic)) -> None:
+def public_access() -> bool:
+    return os.environ.get("CLAUSELENS_PUBLIC_ACCESS") == "1"
+
+
+async def require_access(request: Request) -> None:
+    if public_access():
+        return
+    credentials = await basic(request)
     secret = os.environ["CLAUSELENS_ACCESS_CODE"]
     matches = hmac.compare_digest(credentials.password.encode(), secret.encode())
     if credentials.username != "clauselens" or not matches:
@@ -54,7 +61,7 @@ def require_access(credentials: HTTPBasicCredentials = Depends(basic)) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if not os.environ.get("CLAUSELENS_ACCESS_CODE"):
+    if not public_access() and not os.environ.get("CLAUSELENS_ACCESS_CODE"):
         raise RuntimeError("Set CLAUSELENS_ACCESS_CODE to a shared access password.")
     data = Path(os.environ.get("CLAUSELENS_DATA_DIR", "data/workspaces"))
     data.mkdir(parents=True, exist_ok=True)

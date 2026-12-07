@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${CLAUSELENS_ACCESS_CODE:?Set the workspace password in the service environment}"
+if [[ "${CLAUSELENS_PUBLIC_ACCESS:-0}" != 1 ]]; then
+  : "${CLAUSELENS_ACCESS_CODE:?Set the workspace password in the service environment}"
+fi
 export CLAUSELENS_DATA_DIR="${CLAUSELENS_DATA_DIR:-${RAILWAY_VOLUME_MOUNT_PATH:-/app/data/workspaces}}"
 
 .venv/bin/python -m uvicorn services.api.documents:app --host 127.0.0.1 --port 8000 &

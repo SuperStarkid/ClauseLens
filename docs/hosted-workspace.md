@@ -6,7 +6,7 @@ The hosted mode lets an invited user upload PDFs, Word documents, and plain text
 
 1. Connect the repository and branch containing this feature to a new Railway service. Leave the root directory at the repository root so Railway uses the checked-in Dockerfile.
 2. Attach a persistent volume to the service at `/data`. The startup script uses the volume mount path for the SQLite index. Run a single replica with this local index.
-3. Set `CLAUSELENS_ACCESS_CODE` to a strong, randomly generated ASCII password in the service's private variables. Use the username `clauselens` and that password to open the site.
+3. Set `CLAUSELENS_PUBLIC_ACCESS=1` to open the site without sign-in. For an invite-only site, leave public access disabled and set `CLAUSELENS_ACCESS_CODE` to a strong, randomly generated ASCII password. Invited users sign in as `clauselens`.
 4. For generated answers, set `GEMINI_API_KEY` and `GEMINI_MODEL` to a model enabled for your account. Alternatively set `GENERATOR=openai`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_API_KEY` for an OpenAI-compatible provider. Keep provider keys in the host's variables.
 5. Deploy and generate a Railway public HTTPS domain for the service. Confirm that `/api/health` returns HTTP 200 before sharing the link and the access password with invited users.
 6. Sign in, upload a small document with a known answer, and ask for that fact. Check the cited excerpt. Upload an editable PDF or Word template and check the downloaded copy. Open the site in a private window and confirm that the previous browser's files are absent.
@@ -19,7 +19,7 @@ The hosted mode lets an invited user upload PDFs, Word documents, and plain text
 
 ## Workspace behavior
 
-- Browser sessions have separate document collections. The shared password admits users to the site. Each collection is tied to that browser's workspace cookie.
+- Browser sessions have separate document collections. Each collection is tied to that browser's workspace cookie, including when public access is enabled.
 - Uploads support up to 20 documents per browser and 10 MB per file. PDFs may contain up to 100 pages, including up to 10 scanned pages. The Docker image includes English Tesseract OCR. Word files use `.docx` and text files use UTF-8 `.txt`. A 200-document limit applies across the deployment.
 - ClauseLens stores extracted text and page metadata in SQLite. Removing a document removes its stored passages. Uploads clear documents older than 30 days from the index.
 - Retrieval uses full-text ranking over the uploaded excerpts. Matching excerpts may be sent to the configured model provider. If generation is unavailable, the site can still show those excerpts.

@@ -68,6 +68,7 @@ class DocumentWorkspaceTests(unittest.TestCase):
         self.enterContext(patch.dict("os.environ", {
             "CLAUSELENS_DATA_DIR": path, "CLAUSELENS_ACCESS_CODE": "test-code",
             "CLAUSELENS_SECURE_COOKIES": "0",
+            "CLAUSELENS_PUBLIC_ACCESS": "0",
         }))
         self.client = self.enterContext(TestClient(documents.app))
         self.auth = ("clauselens", "test-code")
@@ -120,6 +121,22 @@ class DocumentWorkspaceTests(unittest.TestCase):
             headers={"content-type": "application/pdf"}, auth=self.auth,
         )
         self.assertEqual(invalid.status_code, 415)
+
+    def test_public_access_keeps_document_collections_separate(self):
+        with patch.dict("os.environ", {"CLAUSELENS_PUBLIC_ACCESS": "1", "CLAUSELENS_ACCESS_CODE": ""}):
+            self.assertEqual(self.client.get("/documents").json(), [])
+            uploaded = self.client.post(
+                "/documents", params={"name": "Public-source.txt"},
+                content=b"Termination requires a notice period.",
+                headers={"content-type": "text/plain"},
+            )
+            self.assertEqual(uploaded.status_code, 201, uploaded.text)
+            self.assertEqual(len(self.client.get("/documents").json()), 1)
+            self.client.cookies.clear()
+            self.assertEqual(self.client.get("/documents").json(), [])
+            self.assertEqual(
+                self.client.delete("/documents/" + uploaded.json()["id"]).status_code, 404
+            )
 
     def test_upload_word_text_and_scans_with_accurate_locations(self):
         word = WordDocument()
