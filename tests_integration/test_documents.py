@@ -178,6 +178,37 @@ class DocumentWorkspaceTests(unittest.TestCase):
         self.assertIsNone(body["answer"])
         self.assertIn("quotation", body["answer_error"])
 
+    def test_no_model_returns_a_short_exact_excerpt(self):
+        source = self.upload(
+            "Terms.pdf",
+            "This file has common terms. Termination notice requires thirty days. Payment is due Monday.",
+        )
+        with patch.object(documents, "get_model", return_value=None):
+            response = self.client.post("/ask", json={
+                "question": "How much termination notice is required?", "document_id": source,
+            }, auth=self.auth)
+        result = response.json()
+        self.assertIsNone(result["answer"])
+        self.assertEqual(result["quick_excerpt"], {
+            "rank": 1, "text": "Termination notice requires thirty days.",
+        })
+        self.assertIn(result["quick_excerpt"]["text"], result["citations"][0]["text"])
+
+    def test_workspace_generation_asks_for_plain_language(self):
+        source = self.upload("Terms.pdf", "Termination notice requires thirty days.")
+        model = StubModel('{"answer":"Give thirty days of notice.","citations":[1]}')
+        with (
+            patch.object(documents, "get_model", return_value=model),
+            patch.object(model, "generate", wraps=model.generate) as generate,
+        ):
+            response = self.client.post("/ask", json={
+                "question": "How much termination notice is required?", "document_id": source,
+            }, auth=self.auth)
+        result = response.json()
+        self.assertEqual(result["answer"], "Give thirty days of notice.")
+        self.assertEqual(result["prompt_version"], "workspace-v3")
+        self.assertIn("direct answer in everyday words", generate.call_args.args[0])
+
     def test_indexed_excerpt_must_match_the_extracted_page(self):
         source = self.upload("Terms.pdf", "Termination notice requires thirty days.")
         with closing(sqlite3.connect(documents.app.state.db_path)) as conn, conn:

@@ -316,7 +316,9 @@ select {
 }
 
 .answer p { margin-top: 12px; font: 400 20px/1.5 var(--serif); }
-.answer-head .muted { font-size: 13px; }
+.result .answer-label { margin: 0; font: 600 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+.excerpt-link, .excerpt-note { display: block; margin-top: 8px; font-size: 13px; }
+.excerpt-link { color: var(--accent); }
 .badge { padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
 .badge.ok { color: #214c34; background: #e6eee5; }
 .badge.warn { color: #674e25; background: #f3e9d3; }

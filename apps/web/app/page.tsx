@@ -30,6 +30,7 @@ type AskResponse = {
   cited_ranks: number[];
   grounded: boolean | null;
   answer_error: string | null;
+  quick_excerpt?: { rank: number; text: string } | null;
   citations: Citation[];
 };
 
@@ -529,35 +530,33 @@ export default function Page() {
                 <section className="result">
                   {result.answer ? (
                     <article className="answer">
-                      <div className="answer-head">
-                        <span
-                          className={
-                            result.grounded ? "badge ok" : "badge warn"
-                          }
-                        >
-                          {result.grounded
-                            ? "Citations included"
-                            : "No citations"}
-                        </span>
-                      </div>
+                      <h3 className="answer-label">Short answer</h3>
                       <p>{result.answer}</p>
+                    </article>
+                  ) : result.quick_excerpt ? (
+                    <article className="answer">
+                      <h3 className="answer-label">Best matching excerpt</h3>
+                      <p>{result.quick_excerpt.text}</p>
+                      <a
+                        className="excerpt-link"
+                        href={`#passage-${result.quick_excerpt.rank}`}
+                      >
+                        Read the source passage
+                      </a>
+                      <small className="excerpt-note muted">
+                        {result.answer_error}
+                      </small>
                     </article>
                   ) : (
                     <div className="notice warn">
-                      <strong>No answer generated.</strong>{" "}
                       {result.answer_error ??
-                        "The response contained neither an answer nor an error."}
-                      <span className="muted">
-                        {" "}
-                        The retrieved passages below are still what the service
-                        would answer from.
-                      </span>
+                        "No answer is available for this question."}
                     </div>
                   )}
 
-                  <div className="cited-pages">
-                    <h3>Sources cited</h3>
-                    {result.cited_ranks.length > 0 ? (
+                  {!!result.cited_ranks.length && (
+                    <div className="cited-pages">
+                      <h3>Sources cited</h3>
                       <ul className="chips">
                         {result.cited_ranks.map((rank) => {
                           const citation = result.citations[rank - 1];
@@ -578,14 +577,8 @@ export default function Page() {
                           );
                         })}
                       </ul>
-                    ) : (
-                      <p className="muted">
-                        {result.answer
-                          ? "The answer cited no retrieved passage."
-                          : "No answer, so no pages were cited."}
-                      </p>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   <h3>
                     Retrieved passages{" "}
