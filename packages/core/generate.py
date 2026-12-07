@@ -32,7 +32,7 @@ from packages.core import settings
 from packages.core.models import get_model
 from packages.core.models.base import Generation, Model, ModelError, MissingKeyError
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 # ~15k tokens including the passage labels. Sized for the deepest depth anything asks for: the
 # API's MAX_K = 60 and `run_eval --k 60`. Measured offline over the 30 gold items' clause hits:
 # 40 slots render 33,744-35,250 chars, 60 slots render 50,647-52,244 chars (median 51,445), so a
@@ -94,16 +94,25 @@ class Answer:
         return cls(**{name: payload[name] for name in PAYLOAD_FIELDS})
 
 
-def build_prompt(question: str, hits: list[dict[str, Any]], max_chars: int = MAX_CONTEXT_CHARS) -> str:
+@dataclass(frozen=True, slots=True)
+class RenderedPrompt:
+    text: str
+    passage_count: int
+
+
+def render_prompt(
+    question: str, hits: list[dict[str, Any]], max_chars: int = MAX_CONTEXT_CHARS
+) -> RenderedPrompt:
     """Render the retrieved chunks as numbered passages under a size budget.
 
     Chunk text is verbatim contract text: it is quoted, not paraphrased, so the model can
-    copy the operative wording and a reader can check it against the cited page. `max_chars` is
-    a safety valve above every supported k (k=60 renders at most 52,244 chars, D28), so raising
-    a retrieval depth never silently drops the passages it reports.
+    copy the operative wording and a reader can check it against the cited page. The default
+    budget fit the measured k=60 prompts (D28). The returned count records which ranks made it
+    into the prompt if a longer set of passages exhausts the budget.
     """
     lines = [f"Question: {' '.join(question.split())}", "", "Passages:"]
     used = 0
+    passage_count = 0
     for rank, hit in enumerate(hits, start=1):
         text = " ".join(hit["text"].split())
         budget = max_chars - used
@@ -115,8 +124,14 @@ def build_prompt(question: str, hits: list[dict[str, Any]], max_chars: int = MAX
         lines.append(f"[{rank}] doc_id={hit['doc_id']} page={hit['page']} chunk={hit['chunk_index']}")
         lines.append(text)
         lines.append("")
+        passage_count = rank
     lines.append("JSON answer:")
-    return "\n".join(lines)
+    return RenderedPrompt("\n".join(lines), passage_count)
+
+
+def build_prompt(question: str, hits: list[dict[str, Any]], max_chars: int = MAX_CONTEXT_CHARS) -> str:
+    """Return the prompt text for display."""
+    return render_prompt(question, hits, max_chars).text
 
 
 def parse_model_json(raw: str) -> tuple[str, list[int]]:
@@ -124,7 +139,7 @@ def parse_model_json(raw: str) -> tuple[str, list[int]]:
 
     Tolerant about wrappers (a stray sentence before the JSON) and about citation types
     (`3`, `"3"`, `3.0`), strict about the two things that matter: there is answer text, and
-    every citation can be compared to a passage number.
+    the citation field is an array when present.
     """
     start = raw.find("{")
     if start < 0:
@@ -140,9 +155,13 @@ def parse_model_json(raw: str) -> tuple[str, list[int]]:
     if not isinstance(answer, str) or not answer.strip():
         raise ModelError("model JSON had no non-empty 'answer' string")
 
+    citations = payload.get("citations", [])
+    if not isinstance(citations, list):
+        raise ModelError("model JSON 'citations' must be an array")
+
     ranks: list[int] = []
-    for value in payload.get("citations") or []:
-        if isinstance(value, bool):
+    for value in citations:
+        if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
             continue
         try:
             ranks.append(int(value))
@@ -155,12 +174,12 @@ def generate_answer(
     question: str,
     hits: list[dict[str, Any]],
     model: Model | None = None,
-    prompt: str | None = None,
+    prompt: RenderedPrompt | None = None,
 ) -> Answer:
     """Answer `question` from `hits` alone. Raises MissingKeyError / ModelError.
 
-    `prompt` lets a caller pass the exact rendered prompt it already built (the eval caches on
-    that text, so it must be the same string that was sent); it is rebuilt when omitted.
+    `prompt` lets the eval pass the exact prompt it used as its cache key, along with the
+    passage count needed to validate citations. It is rendered here when omitted.
     """
     if not hits:
         raise ModelError("no passages were retrieved, so there is nothing to ground an answer in")
@@ -171,10 +190,15 @@ def generate_answer(
             "OPENAI_BASE_URL and OPENAI_MODEL (see .env.example), and restart the API."
         )
 
+    rendered = prompt or render_prompt(question, hits)
+    if not rendered.passage_count:
+        raise ModelError("no passages fit in the generation prompt")
+
     started = time.perf_counter()
-    generation: Generation = model.generate(SYSTEM, prompt or build_prompt(question, hits))
+    generation: Generation = model.generate(SYSTEM, rendered.text)
     text, raw_ranks = parse_model_json(generation.text)
-    valid_ranks = sorted({rank for rank in raw_ranks if 1 <= rank <= len(hits)})
+    last_rank = min(rendered.passage_count, len(hits))
+    valid_ranks = sorted({rank for rank in raw_ranks if 1 <= rank <= last_rank})
 
     return Answer(
         text=text,

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
+from unittest import mock
 
 from packages.core import db
 from packages.core.db import _table, set_corpus_meta, vector_literal
@@ -52,6 +54,59 @@ class _FakeConnection:
 
 PAGE = {"chunks": 1659, "chunk_source": "data/chunks/chunks.jsonl"}
 CLAUSE = {"chunks": 4657, "chunk_source": "data/chunks/clause-chunks.jsonl"}
+
+
+class ReplaceChunksTests(unittest.TestCase):
+    def test_replacement_and_provenance_share_one_transaction(self):
+        row = {
+            "chunk_id": "doc:p1:c0",
+            "doc_id": "doc",
+            "page": 1,
+            "chunk_index": 0,
+            "text": "governing law",
+            "word_pieces": 2,
+            "token_count": 2,
+            "embedding": [0.1],
+        }
+        for failure_at in (None, "insert", "metadata"):
+            with self.subTest(failure_at=failure_at):
+                events = []
+                conn = mock.MagicMock()
+                cursor = conn.cursor.return_value.__enter__.return_value
+
+                @contextmanager
+                def transact():
+                    events.append("begin")
+                    try:
+                        yield
+                    except RuntimeError:
+                        events.append("rollback")
+                        raise
+                    else:
+                        events.append("commit")
+
+                def record(operation):
+                    events.append(operation)
+                    if operation == failure_at:
+                        raise RuntimeError("could not write")
+
+                conn.transaction.side_effect = transact
+                conn.execute.side_effect = lambda *_: record("truncate")
+                cursor.executemany.side_effect = lambda *_: record("insert")
+                cursor.execute.side_effect = lambda *_: record("metadata")
+
+                if failure_at is None:
+                    self.assertEqual(
+                        db.replace_chunks(conn, [row], "chunks_clause", meta={"chunks": 1}), 1
+                    )
+                    self.assertEqual(events, ["begin", "truncate", "insert", "metadata", "commit"])
+                else:
+                    with self.assertRaises(RuntimeError):
+                        db.replace_chunks(conn, [row], "chunks_clause", meta={"chunks": 1})
+                    expected = ["begin", "truncate", "insert"]
+                    if failure_at == "metadata":
+                        expected.append("metadata")
+                    self.assertEqual(events, [*expected, "rollback"])
 
 
 class CorpusMetaTests(unittest.TestCase):

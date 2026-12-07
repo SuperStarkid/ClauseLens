@@ -107,13 +107,16 @@ def count_chunks(conn: psycopg.Connection, table: str = "chunks") -> int:
 
 
 def replace_chunks(
-    conn: psycopg.Connection, rows: Iterable[dict[str, Any]], table: str = "chunks"
+    conn: psycopg.Connection,
+    rows: Iterable[dict[str, Any]],
+    table: str = "chunks",
+    *,
+    meta: dict[str, Any] | None = None,
 ) -> int:
-    """Truncate `chunks` and insert `rows`. Returns rows written.
+    """Replace the target table and its supplied provenance in one transaction.
 
-    Truncate-then-insert rather than upsert: the embedder owns the whole table, and a
-    partial update would leave vectors from two different models in one index, which
-    would quietly corrupt every retrieval score.
+    The embedder owns the whole table. Replacing it wholesale keeps vectors from
+    different embedding runs from mixing in the same index. Returns rows written.
     """
     payload = [
         (
@@ -131,13 +134,16 @@ def replace_chunks(
     if not payload:
         raise SystemExit("refusing to truncate chunks: no rows to load")
     target = _table(table)
-    conn.execute(f"TRUNCATE {target}")
-    with conn.cursor() as cur:
-        cur.executemany(
-            f"INSERT INTO {target} (chunk_id, doc_id, page, chunk_index, text, word_pieces,"
-            " token_count, embedding) VALUES (%s,%s,%s,%s,%s,%s,%s,%s::vector)",
-            payload,
-        )
+    with conn.transaction():
+        conn.execute(f"TRUNCATE {target}")
+        with conn.cursor() as cur:
+            cur.executemany(
+                f"INSERT INTO {target} (chunk_id, doc_id, page, chunk_index, text, word_pieces,"
+                " token_count, embedding) VALUES (%s,%s,%s,%s,%s,%s,%s,%s::vector)",
+                payload,
+            )
+        if meta is not None:
+            set_corpus_meta(conn, target, meta)
     return len(payload)
 
 

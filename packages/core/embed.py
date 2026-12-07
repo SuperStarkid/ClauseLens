@@ -111,9 +111,7 @@ def load_into_postgres(
             }
             for index, row in enumerate(rows)
         ]
-        written = db.replace_chunks(conn, payload, table=table)
-        db.set_corpus_meta(conn, table, meta)
-        return written
+        return db.replace_chunks(conn, payload, table=table, meta=meta)
     finally:
         conn.close()
 
