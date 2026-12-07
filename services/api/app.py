@@ -93,9 +93,10 @@ class Citation(BaseModel):
     chunk_id: str
     doc_id: str
     page: int = Field(..., description="1-based PDF page the chunk was cut from.")
+    locator: str | None = None
     chunk_index: int
     score: float = Field(..., description="RRF fusion score (higher is closer).")
-    token_count: int = Field(..., description="bge tokens; always <= 512.")
+    token_count: int | None = Field(..., description="bge tokens when available.")
     text: str = Field(..., description="Verbatim page substring -- what the citation points at.")
 
 

@@ -18,6 +18,7 @@ out/
 data/raw/
 data/chunks/
 data/embeddings/
+data/workspaces/
 
 # ---- eval run outputs (numbers live in docs/results.md, not in committed runs) ----
 services/eval/runs/

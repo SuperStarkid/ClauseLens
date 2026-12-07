@@ -96,13 +96,13 @@ api:              ## FastAPI on 127.0.0.1:8000 (retrieval + generation)
 	$(PY) -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000 --reload
 
 web:              ## Next.js dev server on 127.0.0.1:3000
-	cd apps/web && bun run dev
+	cd apps/web && npm run dev
 
 dev:              ## both of the above; the API is killed when the web server exits
 	@$(PY) -m uvicorn services.api.app:app --host 127.0.0.1 --port 8000 & \
 	API_PID=$$!; \
 	trap 'kill $$API_PID 2>/dev/null || true' EXIT INT TERM; \
-	cd apps/web && bun run dev
+	cd apps/web && npm run dev
 
 clean:            ## remove derived data and eval runs (keeps data/raw)
 	rm -rf data/chunks services/eval/runs .venv apps/web/.next
